@@ -1,8 +1,14 @@
 /**
  * When the public site's marketing scripts (GTM and its tags, the Meta, TikTok
- * and GA pixels, Clarity) may load: on the visitor's first real interaction.
+ * and GA pixels, Clarity) may load: on the visitor's first real interaction —
+ * except for a visit that landed from an ad click (gclid, fbclid, ttclid…),
+ * which keeps the earlier rule (a few seconds after `load`, or the first
+ * interaction). The Google Ads conversion fires from the browser on the success
+ * page and is attributed through the `_gcl_aw` cookie, which gtag only writes
+ * while the click ID is still in the address bar; an ad visitor whose first tap
+ * navigates elsewhere must not lose it.
  *
- * There is no timer fallback any more. A timer that opened a few seconds after
+ * Organic visits get no timer fallback. A timer that opened a few seconds after
  * `load` still landed inside every PageSpeed run and inside the first seconds of
  * a real phone visit: ~700 KB of third-party script (gtag plus every Google
  * destination linked to it, Meta, TikTok, Clarity) competing with the page.
@@ -18,6 +24,14 @@
  */
 
 const INTERACTIONS = ["pointerdown", "keydown", "touchstart", "wheel"] as const;
+
+/** Ad-click landings keep the earlier after-load rule so gtag sees the click ID. */
+export const AD_CLICK_FALLBACK_DELAY_MS = 4000;
+const AD_CLICK_KEYS = /[?&](gclid|gbraid|wbraid|dclid|fbclid|ttclid|msclkid|twclid)=/i;
+
+export function landedFromAdClick(search: string): boolean {
+  return AD_CLICK_KEYS.test(search);
+}
 
 let opened = false;
 let started = false;
@@ -54,6 +68,15 @@ function start() {
   if (started) return;
   started = true;
   for (const event of INTERACTIONS) window.addEventListener(event, onInteraction, { capture: true, passive: true });
+  if (!landedFromAdClick(window.location?.search ?? "")) return;
+  const afterLoad = () => {
+    window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(open, { timeout: 2000 });
+      else open();
+    }, AD_CLICK_FALLBACK_DELAY_MS);
+  };
+  if (document.readyState === "complete") afterLoad();
+  else window.addEventListener("load", afterLoad, { once: true });
 }
 
 /** Runs `cb` once the gate opens (soon after, if it already has). Browser only. */

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { whenMarketingAllowed } from "../../lib/tracking/marketing-gate";
+import { landedFromAdClick, whenMarketingAllowed } from "../../lib/tracking/marketing-gate";
 
 type Listener = (event: { isTrusted: boolean }) => void;
 
@@ -43,4 +43,9 @@ test("marketing scripts wait for a real interaction and never run inside it", ()
   assert.equal(ran, 2);
   whenMarketingAllowed(() => { ran++; });
   assert.equal(ran, 3, "a loader mounted after opening runs at once");
+});
+
+test("ad-click landings are recognised so their gtag sees the click ID", () => {
+  for (const q of ["?gclid=abc", "?utm_source=x&gbraid=1", "?wbraid=1", "?fbclid=IwAR", "?ttclid=E", "?a=1&msclkid=2"]) assert.equal(landedFromAdClick(q), true, q);
+  for (const q of ["", "?utm_source=newsletter", "?ref=abc", "?q=gclid"]) assert.equal(landedFromAdClick(q), false, q);
 });
