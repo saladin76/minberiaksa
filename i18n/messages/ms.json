@@ -2870,5 +2870,54 @@
       "date": "Choose a time at least 5 minutes from now and within a year",
       "generic": "The gift could not be added to the basket. Check the details and try again."
     }
+  },
+  "Navbar": {
+    "siteSearch": {
+      "toggleLabel": "Cari di laman",
+      "toggleTitle": "Cari",
+      "label": "Cari projek, artikel dan berita",
+      "placeholder": "Apa yang anda cari?",
+      "submit": "Cari",
+      "searching": "Sedang mencari...",
+      "unavailable": "Carian tidak tersedia",
+      "empty": "Tiada hasil. Cuba perkataan lain.",
+      "typeProject": "Projek",
+      "typeNews": "Berita",
+      "typeArticle": "Artikel",
+      "viewAll": "Lihat semua hasil"
+    },
+    "topStrip": {
+      "aria": "Pautan pantas",
+      "bank": "Akaun bank kami",
+      "gift": "Hadiahkan derma",
+      "zakat": "Tunaikan zakat anda"
+    },
+    "donorLogin": {
+      "loadFailed": "Kaedah log masuk tidak dapat dimuatkan.",
+      "primaryFailed": "E-mel utama tidak dapat ditukar.",
+      "linkedTitle": "Kaedah log masuk dan akaun dipautkan",
+      "primaryEmail": "E-mel utama",
+      "setPrimary": "Jadikan utama",
+      "rateLimited": "Sila tunggu sebentar sebelum meminta kod baharu.",
+      "accountConflict": "Akaun ini tidak dapat dipautkan secara automatik. Hubungi sokongan.",
+      "deliveryUnavailable": "Kod tidak dapat dihantar sekarang. Cuba e-mel atau Google.",
+      "checkDetails": "Semak butiran dan kod anda, kemudian cuba lagi.",
+      "codeSent": "Kod dihantar. Sah selama 10 minit.",
+      "linked": "Berjaya dipautkan.",
+      "regionLabel": "Log masuk dengan kod",
+      "addMethod": "Tambah kaedah log masuk",
+      "signInEmailWa": "Log masuk dengan e-mel atau WhatsApp",
+      "receiveBy": "Terima kod melalui",
+      "channelEmail": "E-mel",
+      "emailLabel": "Alamat e-mel",
+      "waLabel": "Nombor WhatsApp dengan kod negara",
+      "codeLabel": "Kod log masuk",
+      "verifyLink": "Sahkan dan pautkan",
+      "signIn": "Log masuk",
+      "sendCode": "Hantar kod log masuk",
+      "changeDetails": "Tukar butiran atau minta kod baharu",
+      "requestNew": "Minta kod baharu",
+      "haveCode": "Saya sudah ada kod log masuk"
+    }
   }
 }

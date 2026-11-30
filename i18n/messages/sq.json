@@ -2870,5 +2870,54 @@
       "date": "Choose a time at least 5 minutes from now and within a year",
       "generic": "The gift could not be added to the basket. Check the details and try again."
     }
+  },
+  "Navbar": {
+    "siteSearch": {
+      "toggleLabel": "Kërko në faqe",
+      "toggleTitle": "Kërko",
+      "label": "Kërkoni projekte, artikuj dhe lajme",
+      "placeholder": "Çfarë po kërkoni?",
+      "submit": "Kërko",
+      "searching": "Duke kërkuar...",
+      "unavailable": "Kërkimi nuk është i disponueshëm",
+      "empty": "Asnjë rezultat. Provoni një fjalë tjetër.",
+      "typeProject": "Projekt",
+      "typeNews": "Lajm",
+      "typeArticle": "Artikull",
+      "viewAll": "Shiko të gjitha rezultatet"
+    },
+    "topStrip": {
+      "aria": "Lidhje të shpejta",
+      "bank": "Llogaritë tona bankare",
+      "gift": "Dhuro një donacion",
+      "zakat": "Jepni zekatin tuaj"
+    },
+    "donorLogin": {
+      "loadFailed": "Metodat e hyrjes nuk u ngarkuan.",
+      "primaryFailed": "Email-i kryesor nuk u ndryshua.",
+      "linkedTitle": "Metodat e hyrjes dhe llogaritë e lidhura",
+      "primaryEmail": "Email-i kryesor",
+      "setPrimary": "Bëje kryesor",
+      "rateLimited": "Prisni pak para se të kërkoni një kod të ri.",
+      "accountConflict": "Këto llogari nuk u lidhën automatikisht. Kontaktoni mbështetjen.",
+      "deliveryUnavailable": "Kodi nuk mund të dërgohet tani. Provoni me email ose Google.",
+      "checkDetails": "Kontrolloni të dhënat dhe kodin, pastaj provoni përsëri.",
+      "codeSent": "Kodi u dërgua. Skadon pas 10 minutash.",
+      "linked": "U lidh me sukses.",
+      "regionLabel": "Hyr me kod",
+      "addMethod": "Shto metodë hyrjeje",
+      "signInEmailWa": "Hyr me email ose WhatsApp",
+      "receiveBy": "Merre kodin me",
+      "channelEmail": "Email",
+      "emailLabel": "Adresa e email-it",
+      "waLabel": "Numri i WhatsApp me kodin e shtetit",
+      "codeLabel": "Kodi i hyrjes",
+      "verifyLink": "Verifiko dhe lidh",
+      "signIn": "Hyr",
+      "sendCode": "Dërgo kodin e hyrjes",
+      "changeDetails": "Ndrysho të dhënat ose kërko kod të ri",
+      "requestNew": "Kërko kod të ri",
+      "haveCode": "Kam tashmë një kod hyrjeje"
+    }
   }
 }

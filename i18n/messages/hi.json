@@ -2870,5 +2870,54 @@
       "date": "Choose a time at least 5 minutes from now and within a year",
       "generic": "The gift could not be added to the basket. Check the details and try again."
     }
+  },
+  "Navbar": {
+    "siteSearch": {
+      "toggleLabel": "साइट में खोजें",
+      "toggleTitle": "खोजें",
+      "label": "परियोजनाएँ, लेख और समाचार खोजें",
+      "placeholder": "आप क्या खोज रहे हैं?",
+      "submit": "खोजें",
+      "searching": "खोजा जा रहा है...",
+      "unavailable": "खोज अभी उपलब्ध नहीं है",
+      "empty": "कोई परिणाम नहीं। कोई दूसरा शब्द आज़माएँ।",
+      "typeProject": "परियोजना",
+      "typeNews": "समाचार",
+      "typeArticle": "लेख",
+      "viewAll": "सभी परिणाम देखें"
+    },
+    "topStrip": {
+      "aria": "त्वरित लिंक",
+      "bank": "हमारे बैंक खाते",
+      "gift": "दान उपहार में दें",
+      "zakat": "अपनी ज़कात अदा करें"
+    },
+    "donorLogin": {
+      "loadFailed": "लॉग-इन के तरीके लोड नहीं हो सके।",
+      "primaryFailed": "मुख्य ईमेल नहीं बदला जा सका।",
+      "linkedTitle": "लॉग-इन के तरीके और जुड़े खाते",
+      "primaryEmail": "मुख्य ईमेल",
+      "setPrimary": "मुख्य बनाएँ",
+      "rateLimited": "नया कोड माँगने से पहले कृपया थोड़ा रुकें।",
+      "accountConflict": "ये खाते अपने-आप नहीं जुड़ सके। सहायता टीम से संपर्क करें।",
+      "deliveryUnavailable": "अभी कोड नहीं भेजा जा सकता। ईमेल या Google आज़माएँ।",
+      "checkDetails": "अपनी जानकारी और कोड जाँचें, फिर दोबारा कोशिश करें।",
+      "codeSent": "कोड भेज दिया गया। यह 10 मिनट तक मान्य है।",
+      "linked": "सफलतापूर्वक जुड़ गया।",
+      "regionLabel": "कोड से लॉग-इन",
+      "addMethod": "लॉग-इन का तरीका जोड़ें",
+      "signInEmailWa": "ईमेल या WhatsApp से लॉग-इन",
+      "receiveBy": "कोड कैसे प्राप्त करें",
+      "channelEmail": "ईमेल",
+      "emailLabel": "ईमेल पता",
+      "waLabel": "देश कोड के साथ WhatsApp नंबर",
+      "codeLabel": "लॉग-इन कोड",
+      "verifyLink": "सत्यापित करें और जोड़ें",
+      "signIn": "लॉग-इन",
+      "sendCode": "लॉग-इन कोड भेजें",
+      "changeDetails": "जानकारी बदलें या नया कोड माँगें",
+      "requestNew": "नया कोड माँगें",
+      "haveCode": "मेरे पास पहले से लॉग-इन कोड है"
+    }
   }
 }

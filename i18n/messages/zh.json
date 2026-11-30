@@ -2870,5 +2870,54 @@
       "date": "Choose a time at least 5 minutes from now and within a year",
       "generic": "The gift could not be added to the basket. Check the details and try again."
     }
+  },
+  "Navbar": {
+    "siteSearch": {
+      "toggleLabel": "站内搜索",
+      "toggleTitle": "搜索",
+      "label": "搜索项目、文章和新闻",
+      "placeholder": "您在找什么？",
+      "submit": "搜索",
+      "searching": "正在搜索...",
+      "unavailable": "搜索暂不可用",
+      "empty": "没有结果，请换一个词试试。",
+      "typeProject": "项目",
+      "typeNews": "新闻",
+      "typeArticle": "文章",
+      "viewAll": "查看全部结果"
+    },
+    "topStrip": {
+      "aria": "快捷链接",
+      "bank": "我们的银行账户",
+      "gift": "赠送捐款",
+      "zakat": "缴纳天课"
+    },
+    "donorLogin": {
+      "loadFailed": "无法加载登录方式。",
+      "primaryFailed": "无法更改主邮箱。",
+      "linkedTitle": "登录方式和关联账户",
+      "primaryEmail": "主邮箱",
+      "setPrimary": "设为主邮箱",
+      "rateLimited": "请稍等片刻再申请新验证码。",
+      "accountConflict": "无法自动关联这些账户，请联系客服。",
+      "deliveryUnavailable": "目前无法发送验证码，请尝试邮箱或Google。",
+      "checkDetails": "请检查您的信息和验证码，然后重试。",
+      "codeSent": "验证码已发送，10分钟内有效。",
+      "linked": "关联成功。",
+      "regionLabel": "使用验证码登录",
+      "addMethod": "添加登录方式",
+      "signInEmailWa": "使用邮箱或WhatsApp登录",
+      "receiveBy": "接收验证码的方式",
+      "channelEmail": "邮箱",
+      "emailLabel": "邮箱地址",
+      "waLabel": "带国家区号的WhatsApp号码",
+      "codeLabel": "登录验证码",
+      "verifyLink": "验证并关联",
+      "signIn": "登录",
+      "sendCode": "发送登录验证码",
+      "changeDetails": "修改信息或申请新验证码",
+      "requestNew": "申请新验证码",
+      "haveCode": "我已有登录验证码"
+    }
   }
 }

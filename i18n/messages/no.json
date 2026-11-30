@@ -2870,5 +2870,54 @@
       "date": "Choose a time at least 5 minutes from now and within a year",
       "generic": "The gift could not be added to the basket. Check the details and try again."
     }
+  },
+  "Navbar": {
+    "siteSearch": {
+      "toggleLabel": "Søk på nettstedet",
+      "toggleTitle": "Søk",
+      "label": "Søk etter prosjekter, artikler og nyheter",
+      "placeholder": "Hva leter du etter?",
+      "submit": "Søk",
+      "searching": "Søker...",
+      "unavailable": "Søket er ikke tilgjengelig",
+      "empty": "Ingen resultater. Prøv et annet ord.",
+      "typeProject": "Prosjekt",
+      "typeNews": "Nyhet",
+      "typeArticle": "Artikkel",
+      "viewAll": "Se alle resultater"
+    },
+    "topStrip": {
+      "aria": "Hurtiglenker",
+      "bank": "Våre bankkontoer",
+      "gift": "Gi bort en gave",
+      "zakat": "Betal din zakat"
+    },
+    "donorLogin": {
+      "loadFailed": "Kunne ikke laste innloggingsmetodene.",
+      "primaryFailed": "Kunne ikke endre primær e-post.",
+      "linkedTitle": "Innloggingsmetoder og koblede kontoer",
+      "primaryEmail": "Primær e-post",
+      "setPrimary": "Angi som primær",
+      "rateLimited": "Vent litt før du ber om en ny kode.",
+      "accountConflict": "Kontoene kunne ikke kobles automatisk. Kontakt støtte.",
+      "deliveryUnavailable": "Koden kan ikke sendes nå. Prøv e-post eller Google.",
+      "checkDetails": "Sjekk opplysningene og koden, og prøv igjen.",
+      "codeSent": "Koden er sendt. Den utløper om 10 minutter.",
+      "linked": "Koblet til.",
+      "regionLabel": "Logg inn med kode",
+      "addMethod": "Legg til innloggingsmetode",
+      "signInEmailWa": "Logg inn med e-post eller WhatsApp",
+      "receiveBy": "Motta koden via",
+      "channelEmail": "E-post",
+      "emailLabel": "E-postadresse",
+      "waLabel": "WhatsApp-nummer med landskode",
+      "codeLabel": "Innloggingskode",
+      "verifyLink": "Bekreft og koble",
+      "signIn": "Logg inn",
+      "sendCode": "Send innloggingskode",
+      "changeDetails": "Endre opplysninger eller be om ny kode",
+      "requestNew": "Be om ny kode",
+      "haveCode": "Jeg har allerede en innloggingskode"
+    }
   }
 }

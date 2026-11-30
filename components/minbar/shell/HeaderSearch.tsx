@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { localeDirection } from "@/lib/locales";
 import type { PublicSearchItem } from "@/lib/minbar/public-search";
@@ -18,7 +18,7 @@ export default function HeaderSearch({ variant = "toggle", onNavigate }: { varia
   const locale = useLocale();
   const router = useRouter();
   const direction = localeDirection(locale);
-  const isArabic = locale === "ar";
+  const t = useTranslations("Navbar.siteSearch");
   const [openState, setOpen] = useState(false);
   const open = inline || openState;
   const [query, setQuery] = useState("");
@@ -62,16 +62,16 @@ export default function HeaderSearch({ variant = "toggle", onNavigate }: { varia
     router.push(`/${locale}/search?q=${encodeURIComponent(query.trim().slice(0, 90))}`);
   };
   return <div className={inline ? "mia-header-search mia-header-search--inline" : "mia-header-search"} ref={wrapRef} dir={direction}>
-    {!inline && <button type="button" className="mia-header-search__toggle" aria-expanded={open} aria-controls="mia-header-search-panel" aria-label={isArabic ? "البحث في الموقع" : "Search site"} title={isArabic ? "بحث" : "Search"} onClick={() => setOpen(v => !v)}>{magnifier}</button>}
+    {!inline && <button type="button" className="mia-header-search__toggle" aria-expanded={open} aria-controls="mia-header-search-panel" aria-label={t("toggleLabel")} title={t("toggleTitle")} onClick={() => setOpen(v => !v)}>{magnifier}</button>}
     {open && <div className="mia-header-search__panel" id={inline ? undefined : "mia-header-search-panel"}>
       <form role="search" onSubmit={event => { event.preventDefault(); submit(); }} className="mia-header-search__form">
-        <label htmlFor={inline ? "mia-menu-query" : "mia-header-query"}>{isArabic ? "ابحث عن مشروع أو مقال أو خبر" : "Search projects, articles and news"}</label>
-        <div className="mia-header-search__input"><span aria-hidden="true">{magnifier}</span><input id={inline ? "mia-menu-query" : "mia-header-query"} ref={inputRef} value={query} maxLength={90} onChange={event => { setQuery(event.target.value); setItems([]); }} autoComplete="off" placeholder={isArabic ? "اكتب ما تبحث عنه..." : "What are you looking for?"}/><button disabled={short} type="submit">{isArabic ? "بحث" : "Search"}</button></div>
+        <label htmlFor={inline ? "mia-menu-query" : "mia-header-query"}>{t("label")}</label>
+        <div className="mia-header-search__input"><span aria-hidden="true">{magnifier}</span><input id={inline ? "mia-menu-query" : "mia-header-query"} ref={inputRef} value={query} maxLength={90} onChange={event => { setQuery(event.target.value); setItems([]); }} autoComplete="off" placeholder={t("placeholder")}/><button disabled={short} type="submit">{t("submit")}</button></div>
       </form>
       <div className="mia-header-search__results" aria-live="polite">
-        {!short && loading ? <p>{isArabic ? "جارٍ البحث..." : "Searching..."}</p> : failed ? <p>{isArabic ? "تعذر البحث مؤقتًا" : "Search unavailable"}</p> : !short && !loading && !items.length ? <p>{isArabic ? "لا توجد نتائج. جرّب كلمة أخرى." : "No results. Try another term."}</p> : items.map(item => <Link key={item.id} href={item.href} onClick={() => { setOpen(false); onNavigate?.(); }}><small>{item.type === "project" ? (isArabic ? "مشروع" : "Project") : item.type === "news" ? (isArabic ? "خبر" : "News") : (isArabic ? "مقال" : "Article")}</small><b>{item.title}</b></Link>)}
+        {!short && loading ? <p>{t("searching")}</p> : failed ? <p>{t("unavailable")}</p> : !short && !loading && !items.length ? <p>{t("empty")}</p> : items.map(item => <Link key={item.id} href={item.href} onClick={() => { setOpen(false); onNavigate?.(); }}><small>{item.type === "project" ? t("typeProject") : item.type === "news" ? t("typeNews") : t("typeArticle")}</small><b>{item.title}</b></Link>)}
       </div>
-      {!short && <button className="mia-header-search__all" type="button" onClick={submit}>{isArabic ? "عرض كل النتائج" : "View all results"}</button>}
+      {!short && <button className="mia-header-search__all" type="button" onClick={submit}>{t("viewAll")}</button>}
     </div>}
   </div>;
 }

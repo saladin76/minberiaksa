@@ -144,6 +144,7 @@ export default function Header({
   const locale = useLocale();
   const dir = localeDirection(locale);
   const tNav = useTranslations("navigation");
+  const tStrip = useTranslations("Navbar.topStrip");
   const tCommon = useTranslations("common");
   const tCats = useTranslations("CategoryNav");
   const label = useMinbarLabel();
@@ -318,6 +319,25 @@ export default function Header({
       <div ref={spacerRef} className="mia-head-spacer" aria-hidden="true" />
 
       <header ref={headRef} className="mia-head" dir={dir} data-dir={dir}>
+
+        {/* ── Top strip (owner, 2026-11-30): bank accounts, gift, zakat ─────
+            A div, not <nav>: the header hides its nav elements on phones. */}
+        <div className="mia-topstrip" role="navigation" aria-label={tStrip("aria")}>
+          <div className="mia-topstrip__in">
+            <Link href={miaPath("bankAccounts", locale)}>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10h18L12 4 3 10Z" /><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" /></svg>
+              <span>{tStrip("bank")}</span>
+            </Link>
+            <Link href={`/${locale}/gift`}>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M5 12v9h14v-9M12 8c-1.5-3.5-5.5-3.5-5.5-1 0 1 1 1 5.5 1ZM12 8c1.5-3.5 5.5-3.5 5.5-1 0 1-1 1-5.5 1Z" /></svg>
+              <span>{tStrip("gift")}</span>
+            </Link>
+            <Link href={miaPath("zakat", locale)}>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="5" /><path d="M14.5 5.6A5 5 0 1 1 9.6 14.5" /><path d="M9 7v4M7 9h4" /></svg>
+              <span>{tStrip("zakat")}</span>
+            </Link>
+          </div>
+        </div>
 
         {/* ── Main row ────────────────────────────────────────────────────── */}
         <div

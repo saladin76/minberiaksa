@@ -11,6 +11,7 @@ import { LOCALES } from "@/lib/locales";
 import { miaPath } from "@/lib/minbar/routes";
 import { addToCart, type CartFreqKey, type CartRecurringSchedule } from "@/lib/minbar/cart";
 import { verseBlock } from "@/lib/minbar/quran";
+import { imageSrcSet, imageUrl } from "@/lib/minbar/image-url";
 import { useMinbarMoney } from "@/hooks/useMinbarMoney";
 import { useDonationAmount } from "@/hooks/useDonationAmount";
 import type { MinbarProject } from "@/lib/minbar/projects";
@@ -208,6 +209,17 @@ export default function RecurringPage({ projects, settings = DEFAULT_RECURRING_P
         <div aria-hidden="true" data-aqsa-pattern="" style={pattern(520)} />
         <div style={{ position: "relative", maxWidth: 1240, margin: "0 auto", padding: "54px 24px 56px", display: "grid", gap: 30 }}>
           <div style={{ display: "grid", gap: 16, justifyItems: "center", textAlign: "center" }}>
+            {/* The Zad programme logo (owner, 2026-11-30): its wordmark carries Arabic, Turkish and English. */}
+            {/* eslint-disable-next-line @next/next/no-img-element -- local asset through the site's own image resizer */}
+            <img
+              src={imageUrl("/minbar/assets/zad-logo.png", 520)}
+              srcSet={imageSrcSet("/minbar/assets/zad-logo.png", [384, 640, 1040])}
+              sizes="(max-width: 480px) 180px, 230px"
+              alt="زاد للتبرع الدوري · Zad Düzenli Bağış İçin · Zad for Recurring Donations"
+              width={1040}
+              height={282}
+              style={{ display: "block", width: "clamp(170px, 19vw, 230px)", height: "auto", marginBottom: 4 }}
+            />
             {/* Al-Baqarah 261  the verse on multiplied reward. Arabic always. */}
             <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 14, maxWidth: "74ch", fontFamily: "var(--font-quran)", color: "var(--deep)", fontSize: "clamp(15px,1.5vw,17px)", lineHeight: 1.9 }}>
               <span aria-hidden="true" style={{ flex: "1 1 auto", height: 1, background: "rgba(211,154,39,.4)", maxWidth: 60 }} />

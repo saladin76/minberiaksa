@@ -26,7 +26,54 @@
     "searchPlaceholder": "Ara...",
     "donate": "Şimdi Bağış Yap",
     "signIn": "Giriş Yap",
-    "bankAccounts": "Banka Hesaplarımız"
+    "bankAccounts": "Banka Hesaplarımız",
+    "siteSearch": {
+      "toggleLabel": "Sitede ara",
+      "toggleTitle": "Ara",
+      "label": "Proje, makale ve haber arayın",
+      "placeholder": "Ne aramıştınız?",
+      "submit": "Ara",
+      "searching": "Aranıyor...",
+      "unavailable": "Arama şu an kullanılamıyor",
+      "empty": "Sonuç bulunamadı. Başka bir kelime deneyin.",
+      "typeProject": "Proje",
+      "typeNews": "Haber",
+      "typeArticle": "Makale",
+      "viewAll": "Tüm sonuçları gör"
+    },
+    "topStrip": {
+      "aria": "Hızlı bağlantılar",
+      "bank": "Banka hesaplarımız",
+      "gift": "Bağış hediye et",
+      "zakat": "Zekâtını ver"
+    },
+    "donorLogin": {
+      "loadFailed": "Giriş yöntemleri yüklenemedi.",
+      "primaryFailed": "Birincil e-posta değiştirilemedi.",
+      "linkedTitle": "Giriş yöntemleri ve bağlı hesaplar",
+      "primaryEmail": "Birincil e-posta",
+      "setPrimary": "Birincil yap",
+      "rateLimited": "Yeni kod istemeden önce lütfen bir dakika bekleyin.",
+      "accountConflict": "Hesaplar otomatik olarak bağlanamadı. Destek ekibiyle iletişime geçin.",
+      "deliveryUnavailable": "Kod şu an gönderilemiyor. E-posta veya Google ile deneyin.",
+      "checkDetails": "Bilgilerinizi ve kodu kontrol edip tekrar deneyin.",
+      "codeSent": "Kod gönderildi. 10 dakika geçerlidir.",
+      "linked": "Bağlantı başarıyla kuruldu.",
+      "regionLabel": "Kodla giriş",
+      "addMethod": "Giriş yöntemi ekle",
+      "signInEmailWa": "E-posta veya WhatsApp ile giriş",
+      "receiveBy": "Kodu nasıl almak istersiniz?",
+      "channelEmail": "E-posta",
+      "emailLabel": "E-posta adresi",
+      "waLabel": "Ülke koduyla WhatsApp numarası",
+      "codeLabel": "Giriş kodu",
+      "verifyLink": "Doğrula ve bağla",
+      "signIn": "Giriş yap",
+      "sendCode": "Giriş kodunu gönder",
+      "changeDetails": "Bilgileri değiştir veya yeni kod iste",
+      "requestNew": "Yeni kod iste",
+      "haveCode": "Zaten bir giriş kodum var"
+    }
   },
   "BankTransfer": {
     "badge": "Banka Havalesi ile Bağış",
@@ -48,114 +95,114 @@
     "description": "Ödeme işlemini tamamlayamadık. Bunun nedeni kart reddi, ağ hatası veya ödeme sağlayıcısıyla yaşanan bir kesinti olabilir. Hesabınızdan herhangi bir tutar tahsil edilmemiştir.",
     "tryAgain": "Tekrar bağış yap",
     "manualFallback": "Kartla tekrar denemek istemiyorsanız, aşağıdaki banka hesaplarından birine havale yaparak bağışınızı tamamlayabilirsiniz.",
-    "reassurance": "You haven't been charged for the attempt. Let's get this fixed.",
-    "loading": "Looking up your donation…",
-    "severitySoft": "Card issue",
-    "severityHard": "Bank declined",
-    "howToFixTitle": "How to fix it",
-    "rawMessageToggle": "Technical details from the bank",
-    "rawCodeLabel": "Code",
+    "reassurance": "Bu deneme için hesabınızdan ücret alınmadı. Birlikte çözelim.",
+    "loading": "Bağışınız kontrol ediliyor…",
+    "severitySoft": "Kart sorunu",
+    "severityHard": "Banka reddetti",
+    "howToFixTitle": "Nasıl çözülür?",
+    "rawMessageToggle": "Bankadan gelen teknik ayrıntılar",
+    "rawCodeLabel": "Kod",
     "retry": {
-      "title": "Try this donation again",
-      "description": "One tap retries the exact same donation through our secure checkout  no need to re-enter the details.",
-      "cta": "Retry donation now",
-      "ctaMonthly": "Continue to monthly checkout",
-      "amountLabel": "Amount",
-      "perMonth": "/ month",
-      "moreItems": "+{count} more project(s)",
-      "monthly": "Monthly",
-      "oneTime": "One-time",
-      "securedBy": "Secure checkout powered by Stripe.",
-      "failed": "We couldn't restart your donation. Please try again or use the bank transfer below.",
-      "payforHint": "Please re-enter your card on the campaign page to complete the donation."
+      "title": "Bu bağışı yeniden deneyin",
+      "description": "Tek dokunuşla aynı bağışı güvenli ödeme sayfamız üzerinden yeniden başlatırsınız; bilgileri tekrar girmenize gerek yok.",
+      "cta": "Bağışı şimdi yeniden dene",
+      "ctaMonthly": "Aylık ödeme sayfasına devam et",
+      "amountLabel": "Tutar",
+      "perMonth": "/ ay",
+      "moreItems": "+{count} proje daha",
+      "monthly": "Aylık",
+      "oneTime": "Tek seferlik",
+      "securedBy": "Güvenli ödeme sayfası üzerinden.",
+      "failed": "Bağışınızı yeniden başlatamadık. Lütfen tekrar deneyin ya da aşağıdaki banka havalesini kullanın.",
+      "payforHint": "Bağışı tamamlamak için lütfen proje sayfasında kart bilgilerinizi yeniden girin."
     },
     "noDonation": {
-      "title": "Pick a project to support",
-      "description": "We couldn't find the failed donation. You can start a new donation from any of our projects.",
-      "cta": "Browse projects"
+      "title": "Desteklemek için bir proje seçin",
+      "description": "Başarısız bağışı bulamadık. Projelerimizden herhangi birinden yeni bir bağış başlatabilirsiniz.",
+      "cta": "Projelere göz atın"
     },
     "errors": {
       "commonTips": {
-        "tipRetry": "Try the same card again  temporary errors usually clear within a few minutes.",
-        "tipCheckBalance": "Make sure your card has enough balance for the donation amount.",
-        "tipUseAnotherCard": "Try a different card or payment method.",
-        "tipContactBank": "Call your bank to ask why the payment was blocked.",
-        "tipUseTransfer": "Use the bank transfer option below  it always works."
+        "tipRetry": "Aynı kartla tekrar deneyin; geçici hatalar genellikle birkaç dakika içinde düzelir.",
+        "tipCheckBalance": "Kartınızda bağış tutarı kadar bakiye olduğundan emin olun.",
+        "tipUseAnotherCard": "Farklı bir kart ya da ödeme yöntemi deneyin.",
+        "tipContactBank": "Ödemenin neden engellendiğini öğrenmek için bankanızı arayın.",
+        "tipUseTransfer": "Aşağıdaki banka havalesi seçeneğini kullanın; her zaman çalışır."
       },
       "insufficientFunds": {
-        "title": "Insufficient funds",
-        "reason": "Your bank reported that the card doesn't have enough balance to complete this donation.",
-        "fix": "Top up your card, lower the donation amount, or try a different card."
+        "title": "Yetersiz bakiye",
+        "reason": "Bankanız, kartta bu bağışı tamamlamaya yetecek bakiye olmadığını bildirdi.",
+        "fix": "Kartınıza bakiye yükleyin, bağış tutarını düşürün ya da farklı bir kart deneyin."
       },
       "cardDeclined": {
-        "title": "Your bank declined the card",
-        "reason": "Your card issuer refused this transaction. This is the bank's call, not ours  they don't always share the exact reason.",
-        "fix": "Try another card, or contact your bank to find out why it was blocked."
+        "title": "Bankanız kartı reddetti",
+        "reason": "Kartınızı veren banka bu işlemi reddetti. Bu karar bizim değil bankanındır; bankalar kesin nedeni her zaman paylaşmaz.",
+        "fix": "Başka bir kart deneyin ya da işlemin neden engellendiğini bankanıza sorun."
       },
       "expiredCard": {
-        "title": "The card has expired",
-        "reason": "The card you used is past its expiry date. Banks won't process payments on expired cards.",
-        "fix": "Switch to a valid card. Your bank can issue a replacement if needed."
+        "title": "Kartın süresi dolmuş",
+        "reason": "Kullandığınız kartın son kullanma tarihi geçmiş. Bankalar süresi dolmuş kartlarla ödeme işlemez.",
+        "fix": "Geçerli bir kart kullanın. Gerekirse bankanız yeni bir kart verebilir."
       },
       "invalidCvc": {
-        "title": "The security code (CVV) was wrong",
-        "reason": "The 3- or 4-digit CVV/CVC didn't match what your bank has on file.",
-        "fix": "Double-check the security code on the back of your card and try again."
+        "title": "Güvenlik kodu (CVV) hatalı",
+        "reason": "Girilen 3 veya 4 haneli CVV/CVC kodu bankanızdaki kayıtla eşleşmedi.",
+        "fix": "Kartınızın arkasındaki güvenlik kodunu kontrol edip tekrar deneyin."
       },
       "incorrectNumber": {
-        "title": "The card number looks wrong",
-        "reason": "The card number we sent didn't match a valid card at your bank.",
-        "fix": "Re-enter the 16-digit card number carefully and try again."
+        "title": "Kart numarası hatalı görünüyor",
+        "reason": "Gönderilen kart numarası bankanızda geçerli bir kartla eşleşmedi.",
+        "fix": "16 haneli kart numarasını dikkatlice yeniden girip tekrar deneyin."
       },
       "lostOrStolen": {
-        "title": "Card reported lost or stolen",
-        "reason": "Your bank flagged this card as lost or stolen and won't allow new payments on it.",
-        "fix": "Contact your bank for a replacement, then try a different card here."
+        "title": "Kart kayıp veya çalıntı olarak bildirilmiş",
+        "reason": "Bankanız bu kartı kayıp veya çalıntı olarak işaretlemiş ve yeni ödemelere izin vermiyor.",
+        "fix": "Yeni kart için bankanızla iletişime geçin, ardından burada farklı bir kart deneyin."
       },
       "doNotHonor": {
-        "title": "Generic decline by your bank",
-        "reason": "Your bank refused the transaction without telling us exactly why. This is often a fraud-prevention block on cross-border donations.",
-        "fix": "Call the number on the back of your card and ask them to approve this charity donation, then retry."
+        "title": "Bankanız işlemi genel olarak reddetti",
+        "reason": "Bankanız işlemi kesin bir neden belirtmeden reddetti. Bu çoğu zaman yurt dışı bağışlarda uygulanan bir dolandırıcılık önleme engelidir.",
+        "fix": "Kartınızın arkasındaki numarayı arayıp bu hayır bağışına onay vermelerini isteyin, ardından tekrar deneyin."
       },
       "limitExceeded": {
-        "title": "Daily or monthly limit reached",
-        "reason": "Your card's daily spend limit or transaction count for the month has been exceeded.",
-        "fix": "Lower the donation amount, wait until tomorrow, or try a different card."
+        "title": "Günlük veya aylık limit doldu",
+        "reason": "Kartınızın günlük harcama limiti ya da aylık işlem sayısı aşıldı.",
+        "fix": "Bağış tutarını düşürün, yarını bekleyin ya da farklı bir kart deneyin."
       },
       "currencyNotSupported": {
-        "title": "Currency not supported by your card",
-        "reason": "Your card can't process payments in the donation currency.",
-        "fix": "Switch the currency from the top-right of the site, or use a card that supports international payments."
+        "title": "Kartınız bu para birimini desteklemiyor",
+        "reason": "Kartınız bağışın para biriminde ödeme yapamıyor.",
+        "fix": "Sitenin üst kısmından para birimini değiştirin ya da uluslararası ödemeleri destekleyen bir kart kullanın."
       },
       "authenticationFailed": {
-        "title": "3-D Secure check failed",
-        "reason": "Your bank's 3-D Secure verification didn't go through. This usually means the SMS/app code was wrong or timed out.",
-        "fix": "Make sure your phone is reachable, then retry. Have the bank's 3DS app ready before you tap retry."
+        "title": "3D Secure doğrulaması başarısız",
+        "reason": "Bankanızın 3D Secure doğrulaması tamamlanamadı. Bu genellikle SMS/uygulama kodunun hatalı girildiği ya da süresinin dolduğu anlamına gelir.",
+        "fix": "Telefonunuzun ulaşılabilir olduğundan emin olup tekrar deneyin. Yeniden denemeden önce bankanızın doğrulama uygulamasını hazır tutun."
       },
       "processingError": {
-        "title": "Temporary processing error",
-        "reason": "The payment didn't go through, but it's not a problem with your card  something on the bank's side glitched.",
-        "fix": "Wait a minute and retry. Most processing errors clear by themselves."
+        "title": "Geçici işlem hatası",
+        "reason": "Ödeme gerçekleşmedi, ancak sorun kartınızda değil; banka tarafında geçici bir aksaklık oldu.",
+        "fix": "Bir dakika bekleyip tekrar deneyin. İşlem hatalarının çoğu kendiliğinden düzelir."
       },
       "networkError": {
-        "title": "Connection problem",
-        "reason": "We couldn't reach the bank to process the payment. This is almost always a transient network issue.",
-        "fix": "Check your internet connection, then retry. The exact same card will most likely succeed."
+        "title": "Bağlantı sorunu",
+        "reason": "Ödemeyi işlemek için bankaya ulaşamadık. Bu neredeyse her zaman geçici bir ağ sorunudur.",
+        "fix": "İnternet bağlantınızı kontrol edip tekrar deneyin. Aynı kartla büyük olasılıkla başarılı olacaktır."
       },
       "issuerUnavailable": {
-        "title": "Your bank's system is unavailable",
-        "reason": "Your card issuer's payment system is temporarily down or unreachable.",
-        "fix": "Wait a few minutes and try again, or use a different card from another bank."
+        "title": "Bankanızın sistemine ulaşılamıyor",
+        "reason": "Kartınızı veren bankanın ödeme sistemi geçici olarak kapalı ya da erişilemez durumda.",
+        "fix": "Birkaç dakika bekleyip tekrar deneyin ya da başka bir bankanın kartını kullanın."
       },
       "fraudSuspected": {
-        "title": "Blocked as suspected fraud",
-        "reason": "Your bank's fraud system flagged the donation. Charity donations from a new merchant can trigger this  it's a false positive most of the time.",
-        "fix": "Call the number on the back of your card, confirm it's really you, and ask them to whitelist this merchant."
+        "title": "Şüpheli işlem olarak engellendi",
+        "reason": "Bankanızın dolandırıcılık sistemi bağışı işaretledi. Yeni bir kuruma yapılan hayır bağışları bunu tetikleyebilir; çoğu zaman yanlış alarmdır.",
+        "fix": "Kartınızın arkasındaki numarayı arayın, işlemi sizin yaptığınızı onaylayın ve bu kuruma yapılan ödemelere izin vermelerini isteyin."
       },
       "generic": {
-        "title": "Payment didn't go through",
-        "reason": "Something stopped the payment from completing. We weren't given a specific reason.",
-        "fix": "Try again, switch to a different card, or use the bank transfer option below."
+        "title": "Ödeme gerçekleşmedi",
+        "reason": "Ödemenin tamamlanmasını bir şey engelledi. Bize belirli bir neden iletilmedi.",
+        "fix": "Tekrar deneyin, farklı bir kart kullanın ya da aşağıdaki banka havalesi seçeneğini seçin."
       }
     },
     "alternate": {
@@ -761,7 +808,7 @@
       "support": "Destek",
       "supportDesc": "Yardım ve destek alın",
       "logout": "Çıkış Yap",
-      "settingsDesc": "Security, password and notification preferences"
+      "settingsDesc": "Güvenlik, şifre ve bildirim tercihleri"
     },
     "toast": {
       "accountDeleted": "Hesap silindi",
@@ -776,7 +823,7 @@
       "allReceiptsDownloadSuccess": "Tüm makbuzlar başarıyla indirildi",
       "allReceiptsDownloadFailed": "Bazı makbuzlar indirilemedi",
       "subscriptionCancelled": "Abonelik iptal edildi",
-      "notificationsUpdated": "Notification preferences saved"
+      "notificationsUpdated": "Bildirim tercihleri kaydedildi"
     },
     "account": {
       "name": "Ad",
@@ -793,8 +840,8 @@
       "personalInfo": "Kişisel Bilgiler",
       "security": "Güvenlik ve Tercihler",
       "gender": "Cinsiyet",
-      "namePlaceholder": "Your name",
-      "addressTitle": "Address"
+      "namePlaceholder": "Adınız",
+      "addressTitle": "Adres"
     },
     "editDialog": {
       "notSpecified": "Belirtilmemiş",
@@ -812,7 +859,7 @@
       "deleteAccount": "Hesabı Sil",
       "deleteAccountWarning": "Hesabınızı silmek tüm verilerinizi kalıcı olarak kaldıracaktır. Bu işlem geri alınamaz.",
       "deleteAccountButton": "Hesabı Sil",
-      "securityTitle": "Security & password"
+      "securityTitle": "Güvenlik ve şifre"
     },
     "deleteDialog": {
       "title": "Hesabınızı silmek istediğinizden emin misiniz?",
@@ -957,26 +1004,26 @@
       "requestLabel": "Talep #{id}",
       "closed": "Kapalı",
       "requestDetailsPreview": "Talep detayları burada görünür...",
-      "newTitle": "Open a support request",
-      "newSubtitle": "Our team will get back to you by email.",
-      "subjectLabel": "Topic",
-      "bodyLabel": "Your message",
-      "bodyPlaceholder": "Tell us what's going on…",
-      "bodyHint": "{remaining} characters remaining",
-      "submit": "Send request",
-      "sent": "Your message was sent",
-      "failed": "Could not send your message",
-      "errorMin": "Message must be at least 3 characters",
-      "historyTitle": "Your previous requests",
-      "historySubtitle": "The last 50 messages you've sent through this form.",
-      "historyEmpty": "You haven't sent any support messages yet.",
+      "newTitle": "Destek talebi oluşturun",
+      "newSubtitle": "Ekibimiz size e-posta ile dönüş yapacaktır.",
+      "subjectLabel": "Konu",
+      "bodyLabel": "Mesajınız",
+      "bodyPlaceholder": "Neler olduğunu bize anlatın…",
+      "bodyHint": "{remaining} karakter kaldı",
+      "submit": "Talebi gönder",
+      "sent": "Mesajınız gönderildi",
+      "failed": "Mesajınız gönderilemedi",
+      "errorMin": "Mesaj en az 3 karakter olmalıdır",
+      "historyTitle": "Önceki talepleriniz",
+      "historySubtitle": "Bu form üzerinden gönderdiğiniz son 50 mesaj.",
+      "historyEmpty": "Henüz bir destek mesajı göndermediniz.",
       "subjects": {
-        "COMPLAINT": "Complaint",
-        "DONATION_ISSUE": "Donation issue",
-        "CAMPAIGN_SUPPORT": "Project / campaign question",
-        "PARTNERSHIP": "Partnership",
-        "VOLUNTEERING": "Volunteering",
-        "GENERAL": "General"
+        "COMPLAINT": "Şikâyet",
+        "DONATION_ISSUE": "Bağışla ilgili sorun",
+        "CAMPAIGN_SUPPORT": "Proje / kampanya sorusu",
+        "PARTNERSHIP": "İş birliği",
+        "VOLUNTEERING": "Gönüllülük",
+        "GENERAL": "Genel"
       }
     },
     "misc": {
@@ -987,55 +1034,55 @@
       "closeMenu": "Menüyü kapat"
     },
     "avatar": {
-      "change": "Change photo",
-      "remove": "Remove photo",
-      "updated": "Profile photo updated",
-      "removed": "Profile photo removed",
-      "failed": "Could not update your photo",
-      "notImage": "Please pick an image file",
-      "tooLarge": "Image must be smaller than 2 MB"
+      "change": "Fotoğrafı değiştir",
+      "remove": "Fotoğrafı kaldır",
+      "updated": "Profil fotoğrafı güncellendi",
+      "removed": "Profil fotoğrafı kaldırıldı",
+      "failed": "Fotoğrafınız güncellenemedi",
+      "notImage": "Lütfen bir resim dosyası seçin",
+      "tooLarge": "Resim 2 MB'den küçük olmalıdır"
     },
     "countryPicker": {
-      "title": "Choose your country",
-      "search": "Search countries…",
-      "noResults": "No countries match your search",
-      "none": "Not specified"
+      "title": "Ülkenizi seçin",
+      "search": "Ülke ara…",
+      "noResults": "Aramanızla eşleşen ülke yok",
+      "none": "Belirtilmemiş"
     },
     "password": {
-      "label": "Password",
-      "descSet": "Your account is protected with a password. You can change it any time.",
-      "descUnset": "You signed in with a social provider. Set a password to also sign in with email.",
-      "change": "Change password",
-      "set": "Set a password",
-      "currentLabel": "Current password",
-      "newLabel": "New password",
-      "confirmLabel": "Confirm new password",
-      "hint": "At least 8 characters. Mix letters, numbers and a symbol for a strong password.",
-      "show": "Show password",
-      "hide": "Hide password",
-      "save": "Save password",
-      "cancel": "Cancel",
-      "success": "Password updated",
-      "failed": "Could not update your password",
-      "errorMinLength": "Password must be at least 8 characters",
-      "errorMismatch": "New passwords do not match",
-      "strengthWeak": "Weak",
-      "strengthOk": "OK",
-      "strengthStrong": "Strong"
+      "label": "Şifre",
+      "descSet": "Hesabınız bir şifreyle korunuyor. Dilediğiniz zaman değiştirebilirsiniz.",
+      "descUnset": "Bir sosyal hesapla giriş yaptınız. E-postayla da giriş yapabilmek için bir şifre belirleyin.",
+      "change": "Şifreyi değiştir",
+      "set": "Şifre belirle",
+      "currentLabel": "Mevcut şifre",
+      "newLabel": "Yeni şifre",
+      "confirmLabel": "Yeni şifreyi onaylayın",
+      "hint": "En az 8 karakter. Güçlü bir şifre için harf, rakam ve sembol kullanın.",
+      "show": "Şifreyi göster",
+      "hide": "Şifreyi gizle",
+      "save": "Şifreyi kaydet",
+      "cancel": "Vazgeç",
+      "success": "Şifre güncellendi",
+      "failed": "Şifreniz güncellenemedi",
+      "errorMinLength": "Şifre en az 8 karakter olmalıdır",
+      "errorMismatch": "Yeni şifreler eşleşmiyor",
+      "strengthWeak": "Zayıf",
+      "strengthOk": "Orta",
+      "strengthStrong": "Güçlü"
     },
     "impact": {
-      "totalGiven": "Total given",
-      "monthlyMrr": "Monthly giving",
-      "supportedCampaigns": "Supported projects",
-      "streak": "Streak",
-      "acrossDonations": "across {count} donation(s)",
-      "acrossSubs": "across {count} subscription(s)",
-      "distinctCampaigns": "Distinct projects you've supported",
-      "monthsStreak": "{count} month(s) in a row",
-      "noStreak": "Start a streak",
-      "lastDonation": "Last donation",
-      "badgesEarned": "{count} badge(s) earned",
-      "badgesHint": "View your badges on the homepage donor board"
+      "totalGiven": "Toplam bağış",
+      "monthlyMrr": "Aylık bağış",
+      "supportedCampaigns": "Desteklenen projeler",
+      "streak": "Seri",
+      "acrossDonations": "{count} bağışta",
+      "acrossSubs": "{count} abonelikte",
+      "distinctCampaigns": "Desteklediğiniz farklı projeler",
+      "monthsStreak": "Art arda {count} ay",
+      "noStreak": "Bir seri başlatın",
+      "lastDonation": "Son bağış",
+      "badgesEarned": "{count} rozet kazanıldı",
+      "badgesHint": "Rozetlerinizi ana sayfadaki bağışçı panosunda görün"
     }
   },
   "MessageSubjects": {
@@ -1856,7 +1903,7 @@
     "contributeWaqf": "Vakfa Katkı Sun",
     "prev": "Önceki",
     "freeAmount": "Diğer",
-    "startRecurring": "Düzenli Bağış Başlat",
+    "startRecurring": "Düzenli Bağışı Başlat",
     "quickDonate": "Hızlı Bağış",
     "frequency": "Sıklık",
     "freqOnce": "Tek Seferlik Bağış",
@@ -1945,11 +1992,11 @@
     "notesPlaceholder": "Notlarınızı buraya yazın…",
     "addedToCart": "Sepete Eklendi",
     "allRightsReserved": "Tüm Hakları Saklıdır",
-    "bookletTagFoundation": "Association Publication",
-    "bookletIsharatSummary": "A reading of the Qur'anic signs concerning the Children of Israel and the qualities of those raised against them, in a plain, foundational style.",
-    "readBooklet": "Read the Booklet",
-    "bookletFormatPdf": "Booklet · PDF",
-    "bookletLanguageArabic": "In Arabic"
+    "bookletTagFoundation": "Dernek Yayını",
+    "bookletIsharatSummary": "İsrailoğulları hakkındaki Kur’an işaretlerinin ve onlara karşı gönderilenlerin niteliklerinin sade ve temel bir üslupla okunuşu.",
+    "readBooklet": "Kitapçığı Oku",
+    "bookletFormatPdf": "Kitapçık · PDF",
+    "bookletLanguageArabic": "Arapça"
   },
   "contact": {
     "nameLabel": "Ad Soyad",
@@ -2142,11 +2189,11 @@
     "heroTitleAccent": "Kudüs",
     "heroTitle": "Kudüs ve orada nöbet tutan halkının hizmetinde",
     "heroSubtitle": "Mübarek Mescid-i Aksâ Çevresinde",
-    "heroLead": "Beytülmakdis davasına hizmet için âlimleri, hatipleri ve davetçileri bir araya getiren uluslararası bir kurum; projeleri Kudüs'teki ailelere ve Gazze halkına ulaşıyor.",
+    "heroLead": "Kudüs’ün ve Mescid-i Aksâ’nın hizmetinde, ortak dava bilinciyle alimleri ve hatipleri buluşturan uluslararası bir dayanışma köprüsüyüz. Hayata geçirdiğimiz projelerle Kudüs ve Gazze’deki kardeşlerimize umut oluyoruz.",
     "videoCaption": "Tanıtım videosu · Uluslararası Minber-i Aksâ Derneği",
     "activitiesLead": "Kurumun Kudüs ve Mescid-i Aksâ hizmetindeki etkinlik ve programlarından kareler",
-    "waqfLead": "Kudüs'e, Mescid-i Aksâ'ya ve halkına hizmet için bir vakıf; kurumun onaylı programları kapsamında sürekli fayda alanlarını destekler.",
-    "recurringLead": "Bağış fonunu seçin, size uygun tutarı ve sıklığı belirleyin: günlük, her cuma veya aylık.",
+    "waqfLead": "Kudüs’e, Mescid-i Aksâ’ya ve bölge halkına hizmet eden bu vakıflar; onaylanmış sürdürülebilir programlar kapsamında ihtiyaç duyulan alanlara kesintisiz destek sağlamaktadır.",
+    "recurringLead": "Dilediğiniz bağış fonunu seçin; günlük, her Cuma veya aylık periyotlarla size en uygun tutar ve sıklıkta desteğinizi ulaştırın.",
     "accountLead": "Bağışlarınız, belgeleriniz ve bağış planlarınız tek bir yerde; istediğiniz zaman takip edin.",
     "faqLead": "Bağışçının bağış öncesi ve sonrası en çok ihtiyaç duyduğu konulara net cevaplar.",
     "fridayQuote": "Her cuma, Mescid-i Aksâ'da namaz kılan birinin sevabı sizin olsun",
@@ -2167,7 +2214,7 @@
     "zakatCta": "Zekâtınızı Şimdi Verin",
     "waqfTitle": "Minberi Aksa Vakıf Fonu",
     "waqfCta": "Şimdi Kudüs'te Vakıf Kurun",
-    "recurringTitle": "Etkisi Süren Düzenli Bir Bağış",
+    "recurringTitle": "Kalıcı Bir İyiliğe Dönüşen Düzenli Bağış",
     "recurringCta": "Düzenli Bağışa Başla",
     "blogTitle": "Bilgi Köşesi",
     "faqTitle": "Sıkça Sorulan Sorular",
@@ -2357,18 +2404,18 @@
   },
   "jerusalem": {
     "pageTitle": "Kudüs ve Eski Şehir",
-    "heroLead": "Halkının orada kalarak koruduğu şehrimiz. İşte surları, kapıları, mahalleleri ve simgeleri; bugün ona ne yapılmak istendiği ve halkıyla birlikte neler yaptığımız.",
+    "heroLead": "Halkının dirençle muhafaza ettiği kadim şehrimiz... Surları, kapıları, mahalleleri ve simgeleriyle Kudüs’ün bugün karşı karşıya olduğu tehditleri ve halkıyla omuz omuza yürüttüğümüz çalışmaları inceliyoruz.",
     "supportQudsPeople": "Kudüs Halkına Destek Olun",
     "oldCityMap": "Eski Şehir Planı",
     "ourOldCity": "Eski Şehrimiz",
-    "wallBuiltBy": "Bugünkü surları inşa eden sultan:",
+    "wallBuiltBy": "Bugün ayakta duran surlar, 1535–1542 yılları arasında",
     "suleiman": "Kanuni Sultan Süleyman",
-    "wallDetails": "1535–1542 yılları arasında; yaklaşık 4,3 kilometre uzunluğunda, on ile on beş metre arasında yükseklikte ve otuz beş burçlu  çoğu, saldırıya en açık olan kuzey surunda.",
-    "newestGate": "En Yeni Kapısı İse",
+    "wallDetails": "tarafından inşa edilmiştir. Yaklaşık 4,3 kilometre uzunluğundaki bu surların yüksekliği 10 ila 15 metre arasında değişir ve özellikle saldırılara en açık olan kuzey cephesinde 35 burç yer alır.",
+    "newestGate": "Surlardaki en yeni geçit ise II. Abdülhamid döneminde, 1887 yılında açılan",
     "newGate": "Yeni Kapı",
-    "newGateDetails": "; 1887'de Sultan Abdülhamid II döneminde şehir ve komşu köy halkının girişini kolaylaştırmak için açıldı, 1948'de kapatıldı ve sonra yeniden açıldı.",
+    "newGateDetails": "’dır. Şehir halkının ve komşu köylerin giriş çıkışlarını kolaylaştırmak için yapılan bu kapı, 1948’deki olayların ardından kapatılmış ve daha sonra yeniden ulaşıma açılmıştır.",
     "stayingIsBattle": "Kalmak, Mücadelenin Kendisidir",
-    "stayingText": "Onarılan her Kudüs evi, sur içinde kalan her aile, şehrin hâlâ halkına ait olduğu anlamına gelir. Amaç, eski şehri sakinlerinden boşaltmaktır; orada kalmak ise cevabın kendisidir.",
+    "stayingText": "Onarılan her Kudüs evi, surların içinde tutunan her aile; bu şehrin hâlâ asıl sahiplerine ait olduğunun en büyük kanıtıdır. Amaçları Eski Şehir’i insansız bırakmak, orayı boşaltmaktır; bizim için ise orada kalmak, verilebilecek en büyük cevaptır.",
     "quarterMuslim": "Müslüman Mahallesi",
     "quarterChristian": "Hristiyan Mahallesi",
     "quarterArmenian": "Ermeni Mahallesi",
@@ -2377,18 +2424,18 @@
     "ourFourQuarters": "Dört Mahallemiz",
     "quartersLead": "Sur içindeki şehrin eski bir bölümlemesi; sınırları duvar değil, birbirine bağlı sokaklar ve çarşılardır.",
     "wallGates": "Sur Kapıları",
-    "gatesLead": "Şehrin halkının ve ziyaretçilerinin girdiği yedi açık kapı; doğudaki Rahmet Kapısı ise yüzyıllardır kapalı. Her kapı, haritada bir işaret olmadan önce Kudüslülerin dilinde bir addır.",
+    "gatesLead": "Şehir sakinlerinin ve ziyaretçilerin adımladığı yedi açık kapı... Doğudaki Rahmet Kapısı ise yüzyıllardır kapalı duruyor. Çünkü her kapı, haritada birer koordinattan ibaret olmaktan öte, Kudüslülerin dilinde yaşayan birer hatıra, birer isimdir.",
     "seeOnMap": "Konumlarını Plan Üzerinde Gör",
     "landmarksInside": "Sur İçindeki Simgeler",
     "landmarksLead": "Camiler, çarşılar, medreseler ve sebiller; ve haritadan silinen ama hafızadan silinmeyen bir mahalle.",
     "mapCaption": "Sur içindeki dört mahalle, kapılar ve simgeler. Konumları tanıtmak için bir çizim; mühendislik ölçümü değil.",
-    "whatIsWanted": "Eski Şehrimizle ne Yapılmak İsteniyor",
-    "pressureLead": "Eski şehir halkı üzerindeki baskı her gün sürüyor; buldozerden önce idari ve hukuki biçimlerde:",
+    "whatIsWanted": "Eski Şehir’de Ne Yapılmak İsteniyor?",
+    "pressureLead": "Yerli halk üzerindeki kuşatma kesintisiz sürüyor. Fiziksel yıkımlardan ve buldozerlerden önce, sistematik idari ve hukuki baskılarla kendini gösteriyor.",
     "figuresNote": "Ayrıntılı sayılar ve tarihler, yayımlanmadan önce Kudüs'teki yetkili kurumlarla teyit edilir.",
     "cityStatus": "Şehrin Statüsü",
     "cityStatusText": "Doğu Kudüs  Eski Şehir ve Mescid-i Aksâ dâhil  uluslararası hukuka göre 1967'den beri işgal altındaki topraktır; statüsündeki hiçbir değişiklik uluslararası düzeyde tanınmamıştır. Eski Şehir ve surları 1981'de UNESCO Dünya Mirası Listesi'ne, 1982'de ise Tehlike Altındaki Miras Listesi'ne alınmıştır.",
     "ourRole": "Kudüs Halkıyla Birlikte Rolümüz",
-    "ourRoleLead": "Kudüslünün evinde kalması için çalışıyoruz: onarım, yardım, eğitim ve omuzlara yük olanın ödenmesi.",
+    "ourRoleLead": "Kudüslülerin kendi evlerinde onurlu bir şekilde kalabilmesi için var gücümüzle çalışıyoruz: Yuvaların onarımı, insani yardımlar, eğitim destekleri ve omuzlarındaki ağır borç yükünün hafifletilmesi için gayret gösteriyoruz.",
     "allQudsProjects": "Kudüs'teki Tüm Projeler",
     "ctaHeading": "Bir Kudüslüyü Evinde Sabit Kıl",
     "ctaText": "Bağışınız sur içinde belirli bir eve ulaşır ve uygulanışına dair rapor size iletilir.",
@@ -2400,17 +2447,17 @@
     "statusAwqaf": "Kudüs Vakıfları",
     "statusAwqafText": "Surlar içindeki İslami kutsal mekânları yönetir ve restorasyonlarını denetler.",
     "qfOldCity": "Eski Şehir",
-    "qfOldCityVal": "Şehrin %0,71'İ",
-    "qfOldCityLbl": "Kudüs'ün toplam alanı 125.156 km² içinde · deniz seviyesinden ~750 m yükseklikte",
+    "qfOldCityVal": "Şehrin %0,71'i",
+    "qfOldCityLbl": "Kudüs’ün toplam 125.156 km²'lik alanının içindedir ve deniz seviyesinden yaklaşık 750 m yüksekliktedir.",
     "qfWall": "Sur",
     "qfWallVal": "3.662 m",
     "qfWallLbl": "Kanuni Sultan Süleyman'ın Roma surunun kalıntıları üzerine inşa ettirdiği sur · yüksekliği 11,6-12,2 m",
     "qfGates": "Kapılar",
     "qfGatesVal": "11 Kapı",
-    "qfGatesLbl": "Yedisi Açık, Dördü Kapalı",
+    "qfGatesLbl": "Bu kapıların yedisi açık, dördü kapalıdır.",
     "qfHeritage": "Dünya Mirası",
-    "qfHeritageVal": "1981'Den Beri",
-    "qfHeritageLbl": "Eski Şehir ve surları UNESCO listesine alındı",
+    "qfHeritageVal": "1981’den beri",
+    "qfHeritageLbl": "Eski Şehir ve surları UNESCO listesindedir.",
     "bN": "Kuzeyde:",
     "bNText": "Şam Kapısı, Herod Kapısı ve Yeni Kapı.",
     "bW": "Batıda:",
@@ -2447,8 +2494,8 @@
     "th3t": "Ev ve dükkânlar üzerinde biriken vergiler aileleri ağırlaştırıyor, bazıları mecburen bölgeyi terk ediyor.",
     "th4": "Restorasyona Kısıtlama",
     "th4t": "Eski evlerin restorasyonunun yasaklanması veya engellenmesi; evler yıpranıyor ve sakinlerinin önündeki tek çözüm evi terk etmek oluyor.",
-    "th5": "Çarşıların Boğulması",
-    "th5t": "Kapatmalar, engeller ve ziyaretçi yollarının yönlendirilmesi Eski Şehir tüccarlarının geçim kaynağını kesiyor.",
+    "th5": "Çarşılar Çıkmazda",
+    "th5t": "Kısıtlamalar, yapay engeller ve ziyaretçi akışının başka yönlere kaydırılması; asırlık Eski Şehir esnafını kepenk kapatmaya ve geçim kaynaklarını kaybetmeye zorluyor.",
     "th6": "Anlatının Değiştirilmesi",
     "th6t": "Tabelalar, turlar ve turistik rotalar şehri tek bir anlatıyla anlatıp İslami ve Arap tarihini siliyor.",
     "church": "Kutsal Kabir Kilisesi",
@@ -2494,7 +2541,7 @@
     "seoDescription": "Kudüs Eski Şehri'nin surlarını, on bir kapısını, dört mahallesini ve simgelerini, bugünkü hukuki durumunu ve halkıyla ilgili rolümüzü öğrenin.",
     "oldCityPlan": "Eski Şehir Planı",
     "mapAria": "Kudüs Eski Şehri Planı",
-    "introText": "Taş surlar içinde bir kilometrekareyi geçmeyen bir alan; içinde",
+    "introText": "Taş surlar içinde bir kilometrekareyi bile bulmayan bu küçük alan;",
     "alAqsaLabel": "Mescid-i Aksâ",
     "gateColumn": "Şam Kapısı",
     "gateHerod": "Herod Kapısı",
@@ -2507,7 +2554,7 @@
     "aerialAlt": "Kudüs Eski Şehri'nin havadan görünümü",
     "oldCityPhotoAlt": "Kudüs Eski Şehri'nden bir kare",
     "shareLabel": "Paylaş",
-    "introTextTail": "Al-Aqsa Mescidi, kadim çarşılarımız ve yüzyıllardır sakinlerinin adını taşıyan mahallelerimiz bulunuyor. Burada oturan sadece bir evde yaşamaz; bir mekânı korur."
+    "introTextTail": "Mescid-i Aksâ’ya, kadim çarşılarımıza ve yüzyıllardır aynı ailelerin adını yaşatan mahallelerimize ev sahipliği yapar. Burada yaşayan hiç kimse sadece bir evde oturmaz; aksine mukaddes bir mekânı nöbet tutar gibi korur."
   },
   "legal": {
     "tocLabel": "İçindekiler",
@@ -3200,23 +3247,23 @@
     "openingLabel": "Açılış"
   },
   "volunteer": {
-    "heroTitle": "Volunteer With Us",
-    "heroSubtitle": "Our field team in Al-Quds and Gaza depends on trusted volunteers. Choose your area and share your time and expertise with us.",
-    "formTitle": "Volunteering Form",
-    "countryLabel": "Country",
-    "bioLabel": "About Your Experience",
-    "errorValidation": "Check your name and email address before sending.",
-    "receivedNote": "The \"{field}\" team will review your application and contact you by email shortly.",
-    "track1Title": "Translation",
-    "track1Text": "Translating content and reports between Arabic, Turkish and English.",
-    "track2Title": "Media and Content",
-    "track2Text": "Photography, writing, and running the social media accounts.",
-    "track3Title": "Technology",
-    "track3Text": "Technical support and development for the website and internal systems.",
-    "track4Title": "Remote Support",
-    "track4Text": "Administrative and technical work done from anywhere in the world.",
-    "track5Title": "Association Representative in Your Country",
-    "track5Text": "Representing the association officially in your country and following up its activities and donors there."
+    "heroTitle": "Bizimle Gönüllü Olun",
+    "heroSubtitle": "Kudüs ve Gazze’deki saha ekibimiz güvenilir gönüllülere dayanıyor. Alanınızı seçin, vaktinizi ve uzmanlığınızı bizimle paylaşın.",
+    "formTitle": "Gönüllülük Formu",
+    "countryLabel": "Ülke",
+    "bioLabel": "Deneyiminiz Hakkında",
+    "errorValidation": "Göndermeden önce adınızı ve e-posta adresinizi kontrol edin.",
+    "receivedNote": "“{field}” ekibi başvurunuzu inceleyip kısa süre içinde size e-postayla ulaşacaktır.",
+    "track1Title": "Çeviri",
+    "track1Text": "İçerik ve raporların Arapça, Türkçe ve İngilizce arasında çevirisi.",
+    "track2Title": "Medya ve İçerik",
+    "track2Text": "Fotoğraf, yazı ve sosyal medya hesaplarının yönetimi.",
+    "track3Title": "Teknoloji",
+    "track3Text": "Web sitesi ve iç sistemler için teknik destek ve geliştirme.",
+    "track4Title": "Uzaktan Destek",
+    "track4Text": "Dünyanın her yerinden yapılabilen idari ve teknik işler.",
+    "track5Title": "Ülkenizde Dernek Temsilcisi",
+    "track5Text": "Derneği ülkenizde resmî olarak temsil etmek, oradaki faaliyetlerini ve bağışçılarını takip etmek."
   },
   "transferReceipt": {
     "stepTransfer": "Havale",
@@ -3306,7 +3353,7 @@
     "noThanks": "Hayır, teşekkürler",
     "customAmount": "Başka tutar",
     "recurringNote": "Düzenli bağışınızın her çekimiyle birlikte alınır.",
-    "oneTimeNote": "Bu siparişle birlikte bir kez alınır.",
+    "oneTimeNote": "Bu bağışla birlikte bir kez alınır.",
     "chosen": "Ekip desteği: {amount}",
     "chosenRecurring": "Ekip desteği: her çekimde {amount}",
     "giftedTo": "{name} adına hediye",
