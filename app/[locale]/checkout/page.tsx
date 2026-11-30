@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
@@ -23,9 +24,11 @@ const NAMESPACES = ["cart", "DonationDialog", "validation", "certificates", "Rec
  * Payment details are per-donor and must never be indexed
  * (`PRODUCTION_SEO_CONTRACT.md` § Indexing rules).
  */
-export const metadata: Metadata = {
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "cart" });
+  return { title: t("stepDetails"), robots: { index: false, follow: false } };
+}
 export const dynamic = "force-dynamic";
 
 /**

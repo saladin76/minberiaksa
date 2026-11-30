@@ -760,7 +760,7 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
                   <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M20 6 9 17l-5-5" />
                   </svg>
-                  {t("socialAutofillNote")}
+                  {t("autofilledFromAccount")}
                 </span>
               ) : null}
 

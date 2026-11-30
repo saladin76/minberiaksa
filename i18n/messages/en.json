@@ -1809,7 +1809,8 @@
     "verificationSecureHelp": "A code may be required",
     "verificationRequired": "Choose one payment option to continue.",
     "verificationSecureOptIn": "Use bank verification (3D Secure)",
-    "verificationOptionalHelp": "Direct payment is the default. Select this option to verify through your bank."
+    "verificationOptionalHelp": "Direct payment is the default. Select this option to verify through your bank.",
+    "autofilledFromAccount": "Filled in from your account"
   },
   "certificates": {
     "certNoLabel": "Certificate no.",
@@ -3642,7 +3643,7 @@
     "firstCharge": "First donation",
     "lastCharge": "Last donation",
     "completeCardHint": "Enter the card details and CVC and accept the terms to confirm",
-    "metaTitle": "Schedule your Ramadan giving | Minber al-Aqsa",
+    "metaTitle": "Schedule your Ramadan giving",
     "metaDescription": "Set your Ramadan donations for the whole month in advance; they go out automatically on the days and at the times you choose.",
     "title": "Ramadan giving schedule",
     "previewBadge": "Team preview · not published",
@@ -3732,7 +3733,7 @@
     "failedCta": "Try again"
   },
   "giftPage": {
-    "metaTitle": "Gift a charity to someone you love | Minber al-Aqsa",
+    "metaTitle": "Gift a charity to someone you love",
     "metaDescription": "A donation in the name of someone you love, with the intention you choose and a designed card sent by WhatsApp or email, with a certificate in their name.",
     "title": "Gift a charity to someone you love",
     "badge": "Gifts",

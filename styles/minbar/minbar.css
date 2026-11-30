@@ -5876,3 +5876,22 @@ div:has(> .rc-seg) { flex-wrap: wrap; }
   .mia-topstrip a { padding: 0 9px; font-size: 12px; gap: 5px; }
 }
 @media (max-width: 360px) { .mia-topstrip a svg { display: none; } }
+
+/* UX batch 2026-11-30. (a) The phone header squeezed the language pill to
+   23px ("AR" cut). Both pills keep 44px; the logo gives way instead. (b) The
+   phone rule that turns the assistant into a bar ("html body … [data-draggable]",
+   display:flex !important) outranked every rule that hides it on payment forms,
+   over the homepage hero buttons and with the menu open. Same selectors, one
+   step stronger. */
+@media (max-width: 420px) {
+  .mia-head .mia-phone-pill { flex: 0 0 auto !important; min-width: 44px; justify-content: center; }
+  .mia-head .mia-phone-pill__value b { display: none; }
+  .mia-head .mia-phone-pill > svg:last-child:not(:first-child) { display: none; }
+  .mia-head .mia-main-row > a:first-child { flex: 0 1 auto !important; min-width: 0; }
+  .mia-head .mia-main-row img[src*="logo-horizontal"] { max-width: 100% !important; width: auto !important; height: auto !important; max-height: 30px; }
+}
+html[data-mia-form="1"] body .mia-scope .cg-launch-wrap[data-draggable],
+html[data-mia-drawer="open"] body .mia-scope .cg-launch-wrap[data-draggable] { display: none !important; }
+@media (max-width: 700px) {
+  html[data-mia-hero-cta="1"] body .mia-scope .cg-launch-wrap[data-draggable] { display: none !important; }
+}
