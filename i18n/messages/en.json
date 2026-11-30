@@ -3071,7 +3071,7 @@
     "calcTitle": "Zakat Calculator",
     "calcLead": "Enter your cash, gold, silver, investments and trade goods, subtract what you owe, and see whether your wealth reaches the nisab and how much Zakat is due.",
     "nisabValue": "Nisab Value",
-    "nisabNote": "The nisab is 85 grams of gold or 595 grams of silver. Enter today's price per gram in your currency so the nisab is calculated on it.",
+    "nisabNote": "The nisab is 85 grams of 24-karat gold, which equals 92.73 g of 22-karat, 97.14 g of 21-karat or 113.33 g of 18-karat gold; or 595 grams of silver. Enter today's price per gram of 24-karat gold in your currency so the nisab is calculated on it.",
     "calcDisclaimer": "This calculator is an estimate to help you work out the amount; it is not a fatwa. Consult a trusted scholarly body where you are unsure, especially on Zakat for shares and property held for trade.",
     "calcSummary": "Your Zakat Summary",
     "netZakatable": "Net Zakatable Wealth",
@@ -3211,7 +3211,9 @@
     "qcCash": "Cash & Savings",
     "qcGold": "Gold & Silver",
     "qcTrade": "Investments & Trade",
-    "qcDebts": "Outstanding Liabilities"
+    "qcDebts": "Outstanding Liabilities",
+    "fld_gold22_label": "22-Karat Gold",
+    "fld_gold22_note": "Counted at 22/24 of the price"
   },
   "zenki": {
     "backCourses": "→ Our Courses",

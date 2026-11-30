@@ -13,6 +13,7 @@ import {
   ZENKI_WHO_TEXT,
   ZENKI_WHY_MINBAR_TEXT,
 } from "@/lib/minbar/content/zenki";
+import { ZENKI_TR } from "@/lib/minbar/content/zenki-tr";
 import ZakatBanner from "@/components/minbar/banners/ZakatBanner";
 import TravelBanner from "@/components/minbar/banners/TravelBanner";
 
@@ -39,11 +40,17 @@ const H2 = { margin: 0, fontSize: "clamp(21px,2.2vw,29px)", fontWeight: 900 } as
 
 /** Arabic source content set inside a page that may be read left-to-right. */
 const ARABIC = { lang: "ar", dir: "rtl" as const, style: { unicodeBidi: "isolate" as const } };
+/** The Turkish syllabus (owner, 2026-11-30); see `lib/minbar/content/zenki-tr.ts`. */
+const TURKISH = { lang: "tr", dir: "ltr" as const, style: { unicodeBidi: "isolate" as const } };
+type TextLang = typeof ARABIC | typeof TURKISH;
 
 export default function ZenkiPage() {
   const locale = useLocale();
   const rtl = localeDirection(locale) === "rtl";
   const t = useTranslations("zenki");
+  const turkish = locale === "tr";
+  const TEXT: TextLang = turkish ? TURKISH : ARABIC;
+  const C = turkish ? ZENKI_TR : { quotes: ZENKI_QUOTES, vocab: ZENKI_VOCAB, units: ZENKI_UNITS, annex: ZENKI_ANNEX, who: ZENKI_WHO_TEXT, whyMinbar: ZENKI_WHY_MINBAR_TEXT };
 
   const badges = ["badgeUnits", "badgeAnnex", "badgeMode"];
 
@@ -108,8 +115,8 @@ export default function ZenkiPage() {
           </div>
           <div style={{ display: "grid", gap: 14, padding: 26, background: "var(--sand)", border: "1px solid rgba(211,154,39,.45)", borderRadius: 12 }}>
             <h2 style={{ ...H2, fontSize: "clamp(19px,2vw,25px)" }}>{t("whoTitle")}</h2>
-            <p {...ARABIC} style={{ ...ARABIC.style, margin: 0, fontSize: 14, lineHeight: 2, color: "var(--deep)" }}>
-              {ZENKI_WHO_TEXT}
+            <p {...TEXT} style={{ ...TEXT.style, margin: 0, fontSize: 14, lineHeight: 2, color: "var(--deep)" }}>
+              {C.who}
             </p>
           </div>
         </div>
@@ -120,12 +127,12 @@ export default function ZenkiPage() {
         <div className="zk-2col" style={{ ...SECTION, display: "grid", gridTemplateColumns: "minmax(0,1.1fr) minmax(0,.9fr)", gap: 26, alignItems: "start" }}>
           <div style={{ display: "grid", gap: 12, padding: "22px 24px", background: "#fff", border: "1px solid rgba(211,154,39,.45)", borderRadius: 12 }}>
             <b style={{ fontSize: 15, fontWeight: 900, color: "var(--red)" }}>{t("quotesTitle")}</b>
-            {ZENKI_QUOTES.map((quote) => (
+            {C.quotes.map((quote) => (
               <div key={quote.by} style={{ display: "grid", gap: 4, padding: "12px 14px", background: "var(--sand)", borderInlineStart: "3px solid var(--gold)", borderRadius: 6 }}>
-                <span {...ARABIC} style={{ ...ARABIC.style, fontSize: 13.5, lineHeight: 1.95, fontWeight: 700 }}>
+                <span {...TEXT} style={{ ...TEXT.style, fontSize: 13.5, lineHeight: 1.95, fontWeight: 700 }}>
                   {quote.text}
                 </span>
-                <b {...ARABIC} style={{ ...ARABIC.style, fontSize: 12, color: "var(--muted)", fontWeight: 800 }}>
+                <b {...TEXT} style={{ ...TEXT.style, fontSize: 12, color: "var(--muted)", fontWeight: 800 }}>
                    {quote.by}
                 </b>
               </div>
@@ -133,8 +140,8 @@ export default function ZenkiPage() {
           </div>
           <div style={{ display: "grid", gap: 14, padding: 26, background: "var(--sand)", border: "1px solid rgba(211,154,39,.45)", borderRadius: 12 }}>
             <h2 style={{ ...H2, fontSize: "clamp(19px,2vw,25px)" }}>{t("whyMinbarTitle")}</h2>
-            <p {...ARABIC} style={{ ...ARABIC.style, margin: 0, fontSize: 14, lineHeight: 2, color: "var(--deep)" }}>
-              {ZENKI_WHY_MINBAR_TEXT}
+            <p {...TEXT} style={{ ...TEXT.style, margin: 0, fontSize: 14, lineHeight: 2, color: "var(--deep)" }}>
+              {C.whyMinbar}
             </p>
           </div>
         </div>
@@ -146,11 +153,11 @@ export default function ZenkiPage() {
           <h2 style={H2}>{t("vocabTitle")}</h2>
           <p style={{ margin: 0, maxWidth: "70ch", fontSize: 15, lineHeight: 1.9, color: "var(--muted)" }}>{t("vocabIntro")}</p>
           <div id="zk-vocab" style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-            {ZENKI_VOCAB.map((concept) => (
+            {C.vocab.map((concept) => (
               <span
                 key={concept}
-                {...ARABIC}
-                style={{ ...ARABIC.style, display: "inline-flex", alignItems: "center", padding: "10px 16px", borderRadius: 999, background: "#fff", border: "1px solid var(--border)", borderInlineStart: "3px solid var(--gold)", fontSize: 13.5, fontWeight: 800, color: "var(--deep)" }}
+                {...TEXT}
+                style={{ ...TEXT.style, display: "inline-flex", alignItems: "center", padding: "10px 16px", borderRadius: 999, background: "#fff", border: "1px solid var(--border)", borderInlineStart: "3px solid var(--gold)", fontSize: 13.5, fontWeight: 800, color: "var(--deep)" }}
               >
                 {concept}
               </span>
@@ -168,22 +175,22 @@ export default function ZenkiPage() {
           </div>
 
           <div className="zk-units" style={{ display: "grid", gap: 14 }}>
-            {ZENKI_UNITS.map((unit) => (
+            {C.units.map((unit) => (
               <article key={unit.title} className="zk-unit" style={{ display: "grid", gap: 12, padding: "22px 24px", background: "#fff", border: "1px solid var(--border)", borderTop: "3px solid var(--gold)", borderRadius: 10 }}>
                 <header style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-                  <span {...ARABIC} style={{ ...ARABIC.style, flex: "0 0 auto", display: "grid", placeItems: "center", minWidth: 34, height: 34, padding: "0 10px", borderRadius: 8, background: "rgba(211,154,39,.14)", color: "var(--gold)", fontSize: 13.5, fontWeight: 900 }}>
+                  <span {...TEXT} style={{ ...TEXT.style, flex: "0 0 auto", display: "grid", placeItems: "center", minWidth: 34, height: 34, padding: "0 10px", borderRadius: 8, background: "rgba(211,154,39,.14)", color: "var(--gold)", fontSize: 13.5, fontWeight: 900 }}>
                     {unit.n}
                   </span>
-                  <b {...ARABIC} style={{ ...ARABIC.style, flex: "1 1 240px", fontSize: 17, lineHeight: 1.5, fontWeight: 900 }}>
+                  <b {...TEXT} style={{ ...TEXT.style, flex: "1 1 240px", fontSize: 17, lineHeight: 1.5, fontWeight: 900 }}>
                     {unit.title}
                   </b>
-                  <span {...ARABIC} style={{ ...ARABIC.style, color: "var(--muted)", fontSize: 13, fontWeight: 700 }}>
+                  <span {...TEXT} style={{ ...TEXT.style, color: "var(--muted)", fontSize: 13, fontWeight: 700 }}>
                     {unit.duration}
                   </span>
                 </header>
 
-                <SyllabusList label={t("topicsLabel")} items={unit.topics} />
-                <SyllabusList label={t("goalsLabel")} items={unit.goals} />
+                <SyllabusList label={t("topicsLabel")} items={unit.topics} text={TEXT} />
+                <SyllabusList label={t("goalsLabel")} items={unit.goals} text={TEXT} />
                 {unit.refs.length ? <SyllabusList label={t("refsUnitLabel")} items={unit.refs} muted /> : null}
               </article>
             ))}
@@ -202,16 +209,16 @@ export default function ZenkiPage() {
             </span>
           </div>
 
-          {ZENKI_ANNEX.map((part) => (
+          {C.annex.map((part) => (
             <article key={part.title} className="zk-unit" style={{ display: "grid", gap: 12, padding: "22px 24px", background: "#fff", border: "1px solid var(--border)", borderTop: "3px solid var(--red)", borderRadius: 10 }}>
               {/* No number and no duration here: the two lectures share one,
                   stated once in the block above. */}
-              <b {...ARABIC} style={{ ...ARABIC.style, fontSize: 17, lineHeight: 1.5, fontWeight: 900 }}>
+              <b {...TEXT} style={{ ...TEXT.style, fontSize: 17, lineHeight: 1.5, fontWeight: 900 }}>
                 {part.title}
               </b>
 
-              <SyllabusList label={t("topicsLabel")} items={part.topics} />
-              <SyllabusList label={t("elementsLabel")} items={part.elements} />
+              <SyllabusList label={t("topicsLabel")} items={part.topics} text={TEXT} />
+              <SyllabusList label={t("elementsLabel")} items={part.elements} text={TEXT} />
               {part.refs.length ? <SyllabusList label={t("refsSessionLabel")} items={part.refs} muted /> : null}
             </article>
           ))}
@@ -248,11 +255,11 @@ export default function ZenkiPage() {
  * The label is translated; the items are the Arabic syllabus, so the list
  * carries its own language and direction.
  */
-function SyllabusList({ label, items, muted = false }: { label: string; items: readonly string[]; muted?: boolean }) {
+function SyllabusList({ label, items, muted = false, text = ARABIC }: { label: string; items: readonly string[]; muted?: boolean; text?: TextLang }) {
   return (
     <div style={{ display: "grid", gap: 6 }}>
       <b style={{ fontSize: 12, fontWeight: 900, color: "var(--gold)", letterSpacing: ".04em" }}>{label}</b>
-      <ul {...ARABIC} style={{ ...ARABIC.style, margin: 0, paddingInlineStart: 18, display: "grid", gap: 5 }}>
+      <ul {...text} style={{ ...text.style, margin: 0, paddingInlineStart: 18, display: "grid", gap: 5 }}>
         {items.map((item) => (
           <li key={item} style={{ fontSize: muted ? 12.5 : 13.5, lineHeight: 1.9, color: muted ? "var(--muted)" : "var(--deep)" }}>
             {item}

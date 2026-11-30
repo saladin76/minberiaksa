@@ -3071,7 +3071,7 @@
     "calcTitle": "Zakat-Rechner",
     "calcLead": "Geben Sie Bargeld, Gold, Silber, Anlagen und Handelswaren ein, ziehen Sie fällige Schulden ab und sehen Sie, ob Ihr Vermögen den Nisab erreicht und wie viel Zakat fällig ist.",
     "nisabValue": "Nisab-Wert",
-    "nisabNote": "Der Nisab beträgt 85 g Gold oder 595 g Silber. Geben Sie den heutigen Grammpreis in Ihrer Währung ein, damit der Nisab darauf berechnet wird.",
+    "nisabNote": "Der Nisab beträgt 85 g 24-karätiges Gold, das entspricht 92,73 g 22-karätigem, 97,14 g 21-karätigem oder 113,33 g 18-karätigem Gold; oder 595 g Silber. Geben Sie den heutigen Grammpreis für 24-karätiges Gold in Ihrer Währung ein, damit der Nisab darauf berechnet wird.",
     "calcDisclaimer": "Dieser Rechner ist eine Schätzhilfe, keine Fatwa. Wenden Sie sich im Zweifel an eine vertrauenswürdige Gelehrtenstelle, besonders bei Zakat auf Aktien und Handelsimmobilien.",
     "calcSummary": "Ihre Zakat-Übersicht",
     "netZakatable": "Zakatpflichtiges Nettovermögen",
@@ -3115,9 +3115,9 @@
     "fld_loansOut_note": "Was Sie verliehen haben und zurückerwarten",
     "fld_gold24_label": "24-Karätiges Gold",
     "fld_gold24_note": "Wird Zum Vollen Grammpreis Berechnet",
-    "fld_gold21_label": "21-Karätiges Gold",
+    "fld_gold21_label": "21-karätiges Gold",
     "fld_gold21_note": "Wird mit 21/24 des Preises berechnet",
-    "fld_gold18_label": "18-Karätiges Gold",
+    "fld_gold18_label": "18-karätiges Gold",
     "fld_gold18_note": "Wird mit 18/24 des Preises berechnet",
     "fld_silver_label": "Silber",
     "fld_silver_note": "Zum oben eingegebenen Silberpreis pro Gramm",
@@ -3211,7 +3211,9 @@
     "qcCash": "Bargeld & Ersparnisse",
     "qcGold": "Gold und Silber",
     "qcTrade": "Investitionen und Handel",
-    "qcDebts": "Fällige Verbindlichkeiten"
+    "qcDebts": "Fällige Verbindlichkeiten",
+    "fld_gold22_label": "22-karätiges Gold",
+    "fld_gold22_note": "Wird mit 22/24 des Preises berechnet"
   },
   "zenki": {
     "backCourses": "→ Unsere Kurse",

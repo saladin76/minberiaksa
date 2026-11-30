@@ -25,7 +25,7 @@ export function calculateZakat(
   const sum = (keys: readonly string[]) => keys.reduce((total, key) => total + value(key), 0);
   const gold = amount(goldRate), silver = amount(silverRate);
   const cash = sum(FIELDS.cash);
-  const metals = (value("gold24") + value("gold21") * 21 / 24 + value("gold18") * 18 / 24) * gold + value("silver") * silver;
+  const metals = (value("gold24") + value("gold22") * 22 / 24 + value("gold21") * 21 / 24 + value("gold18") * 18 / 24) * gold + value("silver") * silver;
   const invest = sum(FIELDS.invest), trade = sum(FIELDS.trade), liabilities = sum(FIELDS.liabilities);
   const net = Math.max(0, cash + metals + invest + trade - liabilities);
   const nisab = mode === "gold" ? 85 * gold : 595 * silver;

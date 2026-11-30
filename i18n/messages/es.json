@@ -3071,7 +3071,7 @@
     "calcTitle": "Calculadora de Zakat",
     "calcLead": "Introduce tu efectivo, oro, plata, inversiones y mercancías, resta tus deudas vencidas, y comprueba si tu patrimonio alcanza el nisab y cuánto Zakat debes.",
     "nisabValue": "Valor del Nisab",
-    "nisabNote": "El nisab equivale a 85 g de oro o 595 g de plata. Introduce el precio actual del gramo en tu moneda para el cálculo.",
+    "nisabNote": "El nisab es de 85 g de oro de 24 quilates, que equivalen a 92,73 g de 22 quilates, 97,14 g de 21 quilates o 113,33 g de 18 quilates; o 595 g de plata. Introduce el precio actual del gramo de oro de 24 quilates en tu moneda para el cálculo.",
     "calcDisclaimer": "Esta calculadora es una herramienta de estimación, no una fatwa. Consulta a una autoridad religiosa fiable en caso de duda, sobre todo en el Zakat de acciones e inmuebles destinados al comercio.",
     "calcSummary": "Resumen de tu Zakat",
     "netZakatable": "Patrimonio Neto Sujeto a Zakat",
@@ -3115,9 +3115,9 @@
     "fld_loansOut_note": "Lo que prestó y espera recuperar",
     "fld_gold24_label": "Oro de 24 Quilates",
     "fld_gold24_note": "Se cuenta al precio íntegro del gramo",
-    "fld_gold21_label": "Oro de 21 Quilates",
+    "fld_gold21_label": "Oro de 21 quilates",
     "fld_gold21_note": "Se cuenta a 21/24 del precio",
-    "fld_gold18_label": "Oro de 18 Quilates",
+    "fld_gold18_label": "Oro de 18 quilates",
     "fld_gold18_note": "Se cuenta a 18/24 del precio",
     "fld_silver_label": "Plata",
     "fld_silver_note": "Al precio del gramo de plata indicado arriba",
@@ -3211,7 +3211,9 @@
     "qcCash": "Efectivo y ahorros",
     "qcGold": "Oro y plata",
     "qcTrade": "Inversiones y comercio",
-    "qcDebts": "Obligaciones vencidas"
+    "qcDebts": "Obligaciones vencidas",
+    "fld_gold22_label": "Oro de 22 quilates",
+    "fld_gold22_note": "Se cuenta a 22/24 del precio"
   },
   "zenki": {
     "backCourses": "→ Nuestros cursos",

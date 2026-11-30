@@ -39,7 +39,7 @@ const EMPTY_VALUES: Record<string, string> = {};
 /** Field ids, grouped as the design groups them. */
 const FIELDS = {
   cash: ["cash", "bank", "savings", "loansOut"],
-  gem: ["gold24", "gold21", "gold18", "silver"],
+  gem: ["gold24", "gold22", "gold21", "gold18", "silver"],
   invest: ["shares", "funds", "pension", "rentIncome"],
   trade: ["stock", "receivables", "cashBiz"],
   liabilities: ["debts", "bills", "salaries"],
