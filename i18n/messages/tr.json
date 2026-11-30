@@ -1809,7 +1809,8 @@
     "verificationSecureHelp": "Kod istenebilir",
     "verificationRequired": "Devam etmek için bir ödeme seçeneği seçin.",
     "verificationSecureOptIn": "Banka doğrulaması kullan (3D Secure)",
-    "verificationOptionalHelp": "Varsayılan yöntem doğrudan ödemedir. Banka doğrulaması için bu seçeneği işaretleyin."
+    "verificationOptionalHelp": "Varsayılan yöntem doğrudan ödemedir. Banka doğrulaması için bu seçeneği işaretleyin.",
+    "autofilledFromAccount": "Bilgileriniz hesabınızdan dolduruldu"
   },
   "certificates": {
     "certNoLabel": "Sertifika no",
@@ -3642,7 +3643,7 @@
     "firstCharge": "İlk bağış",
     "lastCharge": "Son bağış",
     "completeCardHint": "Onaylamak için kart bilgilerini ve CVC'yi girin, koşulları kabul edin",
-    "metaTitle": "Ramazan bağışlarını planla | Minber-i Aksâ",
+    "metaTitle": "Ramazan bağışlarını planla",
     "metaDescription": "Ramazan bağışlarınızı tüm ay için önceden belirleyin; seçtiğiniz gün ve saatlerde otomatik olarak yapılsın.",
     "title": "Ramazan bağış planı",
     "previewBadge": "Ekip önizlemesi · yayında değil",
@@ -3732,7 +3733,7 @@
     "failedCta": "Tekrar dene"
   },
   "giftPage": {
-    "metaTitle": "Sevdiğinize bir sadaka hediye edin | Minber-i Aksa",
+    "metaTitle": "Sevdiğinize bir sadaka hediye edin",
     "metaDescription": "Sevdiğiniz kişi adına, seçtiğiniz niyetle ve tasarlanmış bir kartla bir bağış; WhatsApp veya e-posta ile, onun adına bir sertifikayla.",
     "title": "Sevdiğinize sadaka hediye edin",
     "badge": "Hediye",

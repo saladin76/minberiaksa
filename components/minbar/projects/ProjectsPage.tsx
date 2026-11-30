@@ -43,6 +43,7 @@ export interface ProjectsPageProps {
 
 export default function ProjectsPage({ projects, slides, filters }: ProjectsPageProps) {
   const tCommon = useTranslations("common");
+  const tPageTitle = useTranslations("navigation");
   const tSystem = useTranslations("system");
   const tNavigation = useTranslations("projects.catalogueNavigation");
 
@@ -112,6 +113,7 @@ export default function ProjectsPage({ projects, slides, filters }: ProjectsPage
         style={{ position: "fixed", left: "50%", top: "74%", transform: "translate(-50%,-50%)", width: "62vw", maxWidth: 900, height: "auto", opacity: 0.1, pointerEvents: "none", zIndex: 0 }}
       />
 
+      <h1 style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }}>{tPageTitle("projects")}</h1>
       <ProjectsHero slides={slides} />
 
       <section id="project-filters-section" style={{ position: "relative", background: "var(--ivory)", overflow: "hidden" }}>

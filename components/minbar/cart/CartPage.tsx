@@ -30,6 +30,7 @@ import {
 import { fetchGlobalSettings, getCachedGlobalSettings, type GlobalSettings } from "@/lib/global-settings-client";
 import { resolveFinalTeamSupportAmounts } from "@/lib/campaign/suggested-team-support";
 import { resolveUpsellAmounts } from "@/lib/minbar/cart-upsell";
+import { niceLocalAmount } from "@/lib/minbar/nice-amount";
 import type { MinbarProject } from "@/lib/minbar/projects";
 import type { MinbarCategoryTitle } from "@/lib/minbar/category-page";
 
@@ -158,6 +159,14 @@ export default function CartPage({ projects, categories }: { projects: MinbarPro
     [settings, projectById, currency, code]
   );
   const teamSupportEnabled = settings?.teamSupportEnabled !== false;
+  /* A dollar suggestion shown in another currency is rounded to a figure a
+     person would pick (1,271 ₺ → 1,250 ₺) and added as that local amount, so
+     what the button says is what the basket holds. */
+  const upsellPick = (value: number, local: boolean) => {
+    if (local || code === "USD" || !rate || rate <= 0) return { label: local ? formatLocal(value) : format(value), amount: value, typed: false };
+    const rounded = niceLocalAmount(value * rate);
+    return { label: formatLocal(rounded), amount: rounded, typed: true };
+  };
   const teamAmounts = useMemo(
     () => {
       const values = resolveFinalTeamSupportAmounts(currency, null, settings?.suggestedTeamSupport ?? null);
@@ -390,7 +399,15 @@ export default function CartPage({ projects, categories }: { projects: MinbarPro
           page holds its shape rather than flashing the empty state. */}
       {!hydrated ? (
         <section style={{ padding: "0 0 70px" }}>
-          <div style={{ maxWidth: 1240, margin: "0 auto", padding: "0 24px", minHeight: 320 }} />
+          <div aria-busy="true" style={{ maxWidth: 1240, margin: "0 auto", padding: "0 24px", minHeight: 320, display: "grid", gap: 14 }}>
+            {[0, 1].map((row) => (
+              <div key={row} style={{ display: "grid", gap: 10, padding: 18, background: "#fff", border: "1px solid var(--border)", borderRadius: 12 }}>
+                <span style={{ display: "block", width: "55%", height: 14, borderRadius: 6, background: "rgba(16,33,43,.08)", animation: "mia-pulse 1.4s ease-in-out infinite" }} />
+                <span style={{ display: "block", width: "32%", height: 12, borderRadius: 6, background: "rgba(16,33,43,.06)", animation: "mia-pulse 1.4s ease-in-out infinite" }} />
+                <span style={{ display: "block", width: "100%", height: 44, borderRadius: 10, background: "rgba(16,33,43,.05)", animation: "mia-pulse 1.4s ease-in-out infinite" }} />
+              </div>
+            ))}
+          </div>
         </section>
       ) : items.length ? (
         <section style={{ padding: "0 0 70px" }}>
@@ -579,13 +596,13 @@ export default function CartPage({ projects, categories }: { projects: MinbarPro
                           <button
                             key={value}
                             type="button"
-                            onClick={() => suggestion.add(value)}
+                            onClick={() => { const pick = upsellPick(value, suggestion.localAmounts); suggestion.add(pick.amount, pick.typed); }}
                             className="upsell-amt"
                             disabled={suggestion.localAmounts && !supportReady}
                             style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 4, minWidth: 0, height: 44, padding: "0 10px", borderRadius: 999, border: "1px solid var(--border)", background: "#fff", color: "var(--deep)", fontFamily: "inherit", fontSize: 13, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap", transition: "all .18s ease" }}
                           >
                             <span aria-hidden="true" style={{ fontWeight: 900 }}>+</span>
-                            <span dir="ltr" style={{ unicodeBidi: "isolate" }}>{suggestion.localAmounts ? formatLocal(value) : format(value)}</span>
+                            <span dir="ltr" style={{ unicodeBidi: "isolate" }}>{upsellPick(value, suggestion.localAmounts).label}</span>
                           </button>
                         ))}
                       </div>

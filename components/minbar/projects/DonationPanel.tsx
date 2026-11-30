@@ -11,6 +11,7 @@ import { useMinbarMoney } from "@/hooks/useMinbarMoney";
 import { shareProgress, useShareWording } from "@/hooks/useShareWording";
 import { useProjectPricing } from "@/hooks/useProjectPricing";
 import { useDonationAmount } from "@/hooks/useDonationAmount";
+import { useQuietFloatingButtonsWhileVisible } from "@/hooks/useQuietFloatingButtons";
 import type { MinbarProject } from "@/lib/minbar/projects";
 
 /**
@@ -54,6 +55,7 @@ export default function DonationPanel({ project, donorCount = 0, preview = false
   const tCart = useTranslations("cart");
   const tProjects = useTranslations("projects");
   const { format, formatNumber, formatLocal, code, rate } = useMinbarMoney();
+  useQuietFloatingButtonsWhileVisible("#pd-aside");
   const pricingReady = code === "USD" || (rate != null && rate > 0);
   const { fromLocal, fromChip, tooSmall, minLabel } = useDonationAmount();
   const tGive = useTranslations("CardGive");
