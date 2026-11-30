@@ -2870,5 +2870,54 @@
       "date": "Choose a time at least 5 minutes from now and within a year",
       "generic": "The gift could not be added to the basket. Check the details and try again."
     }
+  },
+  "Navbar": {
+    "siteSearch": {
+      "toggleLabel": "ویب سائٹ میں تلاش کریں",
+      "toggleTitle": "تلاش",
+      "label": "منصوبے، مضامین اور خبریں تلاش کریں",
+      "placeholder": "آپ کیا تلاش کر رہے ہیں؟",
+      "submit": "تلاش",
+      "searching": "تلاش جاری ہے...",
+      "unavailable": "تلاش فی الحال دستیاب نہیں",
+      "empty": "کوئی نتیجہ نہیں ملا۔ کوئی اور لفظ آزمائیں۔",
+      "typeProject": "منصوبہ",
+      "typeNews": "خبر",
+      "typeArticle": "مضمون",
+      "viewAll": "تمام نتائج دیکھیں"
+    },
+    "topStrip": {
+      "aria": "فوری روابط",
+      "bank": "ہمارے بینک اکاؤنٹس",
+      "gift": "عطیہ تحفے میں دیں",
+      "zakat": "اپنی زکوٰۃ ادا کریں"
+    },
+    "donorLogin": {
+      "loadFailed": "لاگ ان کے طریقے لوڈ نہیں ہو سکے۔",
+      "primaryFailed": "بنیادی ای میل تبدیل نہیں ہو سکی۔",
+      "linkedTitle": "لاگ ان کے طریقے اور منسلک اکاؤنٹس",
+      "primaryEmail": "بنیادی ای میل",
+      "setPrimary": "بنیادی بنائیں",
+      "rateLimited": "نیا کوڈ مانگنے سے پہلے ایک منٹ انتظار کریں۔",
+      "accountConflict": "یہ اکاؤنٹس خودکار طور پر منسلک نہیں ہو سکے۔ سپورٹ سے رابطہ کریں۔",
+      "deliveryUnavailable": "کوڈ ابھی نہیں بھیجا جا سکتا۔ ای میل یا Google آزمائیں۔",
+      "checkDetails": "اپنی معلومات اور کوڈ چیک کریں، پھر دوبارہ کوشش کریں۔",
+      "codeSent": "کوڈ بھیج دیا گیا۔ یہ 10 منٹ تک کارآمد ہے۔",
+      "linked": "کامیابی سے منسلک ہو گیا۔",
+      "regionLabel": "کوڈ سے لاگ ان",
+      "addMethod": "لاگ ان کا طریقہ شامل کریں",
+      "signInEmailWa": "ای میل یا واٹس ایپ سے لاگ ان",
+      "receiveBy": "کوڈ وصول کرنے کا طریقہ",
+      "channelEmail": "ای میل",
+      "emailLabel": "ای میل پتہ",
+      "waLabel": "ملکی کوڈ کے ساتھ واٹس ایپ نمبر",
+      "codeLabel": "لاگ ان کوڈ",
+      "verifyLink": "تصدیق کریں اور منسلک کریں",
+      "signIn": "لاگ ان",
+      "sendCode": "لاگ ان کوڈ بھیجیں",
+      "changeDetails": "معلومات تبدیل کریں یا نیا کوڈ مانگیں",
+      "requestNew": "نیا کوڈ مانگیں",
+      "haveCode": "میرے پاس پہلے سے لاگ ان کوڈ ہے"
+    }
   }
 }

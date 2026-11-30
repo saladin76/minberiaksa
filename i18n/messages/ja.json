@@ -2870,5 +2870,54 @@
       "date": "Choose a time at least 5 minutes from now and within a year",
       "generic": "The gift could not be added to the basket. Check the details and try again."
     }
+  },
+  "Navbar": {
+    "siteSearch": {
+      "toggleLabel": "サイト内検索",
+      "toggleTitle": "検索",
+      "label": "プロジェクト・記事・ニュースを検索",
+      "placeholder": "何をお探しですか？",
+      "submit": "検索",
+      "searching": "検索中...",
+      "unavailable": "現在検索を利用できません",
+      "empty": "結果がありません。別の言葉でお試しください。",
+      "typeProject": "プロジェクト",
+      "typeNews": "ニュース",
+      "typeArticle": "記事",
+      "viewAll": "すべての結果を見る"
+    },
+    "topStrip": {
+      "aria": "クイックリンク",
+      "bank": "銀行口座",
+      "gift": "寄付を贈る",
+      "zakat": "ザカートを納める"
+    },
+    "donorLogin": {
+      "loadFailed": "ログイン方法を読み込めませんでした。",
+      "primaryFailed": "メインのメールアドレスを変更できませんでした。",
+      "linkedTitle": "ログイン方法と連携アカウント",
+      "primaryEmail": "メインのメールアドレス",
+      "setPrimary": "メインに設定",
+      "rateLimited": "新しいコードを要求する前に少しお待ちください。",
+      "accountConflict": "アカウントを自動で連携できませんでした。サポートにお問い合わせください。",
+      "deliveryUnavailable": "現在コードを送信できません。メールまたはGoogleをお試しください。",
+      "checkDetails": "入力内容とコードを確認して、もう一度お試しください。",
+      "codeSent": "コードを送信しました。有効期限は10分です。",
+      "linked": "連携しました。",
+      "regionLabel": "コードでログイン",
+      "addMethod": "ログイン方法を追加",
+      "signInEmailWa": "メールまたはWhatsAppでログイン",
+      "receiveBy": "コードの受け取り方法",
+      "channelEmail": "メール",
+      "emailLabel": "メールアドレス",
+      "waLabel": "国番号付きのWhatsApp番号",
+      "codeLabel": "ログインコード",
+      "verifyLink": "確認して連携",
+      "signIn": "ログイン",
+      "sendCode": "ログインコードを送信",
+      "changeDetails": "入力内容を変更するか新しいコードを要求",
+      "requestNew": "新しいコードを要求",
+      "haveCode": "ログインコードを持っています"
+    }
   }
 }

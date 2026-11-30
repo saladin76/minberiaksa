@@ -2870,5 +2870,54 @@
       "date": "Choose a time at least 5 minutes from now and within a year",
       "generic": "The gift could not be added to the basket. Check the details and try again."
     }
+  },
+  "Navbar": {
+    "siteSearch": {
+      "toggleLabel": "Zoeken op de site",
+      "toggleTitle": "Zoeken",
+      "label": "Zoek projecten, artikelen en nieuws",
+      "placeholder": "Waar bent u naar op zoek?",
+      "submit": "Zoeken",
+      "searching": "Bezig met zoeken...",
+      "unavailable": "Zoeken niet beschikbaar",
+      "empty": "Geen resultaten. Probeer een ander woord.",
+      "typeProject": "Project",
+      "typeNews": "Nieuws",
+      "typeArticle": "Artikel",
+      "viewAll": "Alle resultaten bekijken"
+    },
+    "topStrip": {
+      "aria": "Snelle links",
+      "bank": "Onze bankrekeningen",
+      "gift": "Schenk een donatie",
+      "zakat": "Betaal uw zakat"
+    },
+    "donorLogin": {
+      "loadFailed": "Inlogmethoden konden niet worden geladen.",
+      "primaryFailed": "Primair e-mailadres kon niet worden gewijzigd.",
+      "linkedTitle": "Inlogmethoden en gekoppelde accounts",
+      "primaryEmail": "Primair e-mailadres",
+      "setPrimary": "Als primair instellen",
+      "rateLimited": "Wacht even voordat u een nieuwe code aanvraagt.",
+      "accountConflict": "Deze accounts konden niet automatisch worden gekoppeld. Neem contact op met de ondersteuning.",
+      "deliveryUnavailable": "De code kan nu niet worden verzonden. Probeer e-mail of Google.",
+      "checkDetails": "Controleer uw gegevens en de code en probeer het opnieuw.",
+      "codeSent": "Code verzonden. Deze verloopt na 10 minuten.",
+      "linked": "Succesvol gekoppeld.",
+      "regionLabel": "Inloggen met een code",
+      "addMethod": "Inlogmethode toevoegen",
+      "signInEmailWa": "Inloggen met e-mail of WhatsApp",
+      "receiveBy": "Code ontvangen via",
+      "channelEmail": "E-mail",
+      "emailLabel": "E-mailadres",
+      "waLabel": "WhatsApp-nummer met landcode",
+      "codeLabel": "Inlogcode",
+      "verifyLink": "Verifiëren en koppelen",
+      "signIn": "Inloggen",
+      "sendCode": "Inlogcode verzenden",
+      "changeDetails": "Gegevens wijzigen of nieuwe code aanvragen",
+      "requestNew": "Nieuwe code aanvragen",
+      "haveCode": "Ik heb al een inlogcode"
+    }
   }
 }

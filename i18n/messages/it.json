@@ -2870,5 +2870,54 @@
       "date": "Choose a time at least 5 minutes from now and within a year",
       "generic": "The gift could not be added to the basket. Check the details and try again."
     }
+  },
+  "Navbar": {
+    "siteSearch": {
+      "toggleLabel": "Cerca nel sito",
+      "toggleTitle": "Cerca",
+      "label": "Cerca progetti, articoli e notizie",
+      "placeholder": "Cosa stai cercando?",
+      "submit": "Cerca",
+      "searching": "Ricerca in corso...",
+      "unavailable": "Ricerca non disponibile",
+      "empty": "Nessun risultato. Prova un'altra parola.",
+      "typeProject": "Progetto",
+      "typeNews": "Notizia",
+      "typeArticle": "Articolo",
+      "viewAll": "Vedi tutti i risultati"
+    },
+    "topStrip": {
+      "aria": "Link rapidi",
+      "bank": "I nostri conti bancari",
+      "gift": "Regala una donazione",
+      "zakat": "Versa la tua zakat"
+    },
+    "donorLogin": {
+      "loadFailed": "Impossibile caricare i metodi di accesso.",
+      "primaryFailed": "Impossibile cambiare l'email principale.",
+      "linkedTitle": "Metodi di accesso e account collegati",
+      "primaryEmail": "Email principale",
+      "setPrimary": "Imposta come principale",
+      "rateLimited": "Attendi prima di richiedere un nuovo codice.",
+      "accountConflict": "Non è stato possibile collegare automaticamente questi account. Contatta l'assistenza.",
+      "deliveryUnavailable": "Invio del codice non disponibile. Prova con email o Google.",
+      "checkDetails": "Controlla i dati e il codice, poi riprova.",
+      "codeSent": "Codice inviato. Scade tra 10 minuti.",
+      "linked": "Collegamento riuscito.",
+      "regionLabel": "Accedi con un codice",
+      "addMethod": "Aggiungi un metodo di accesso",
+      "signInEmailWa": "Accedi con email o WhatsApp",
+      "receiveBy": "Ricevi il codice tramite",
+      "channelEmail": "Email",
+      "emailLabel": "Indirizzo email",
+      "waLabel": "Numero WhatsApp con prefisso internazionale",
+      "codeLabel": "Codice di accesso",
+      "verifyLink": "Verifica e collega",
+      "signIn": "Accedi",
+      "sendCode": "Invia codice di accesso",
+      "changeDetails": "Modifica i dati o richiedi un nuovo codice",
+      "requestNew": "Richiedi un nuovo codice",
+      "haveCode": "Ho già un codice di accesso"
+    }
   }
 }

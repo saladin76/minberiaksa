@@ -2870,5 +2870,54 @@
       "date": "Choose a time at least 5 minutes from now and within a year",
       "generic": "The gift could not be added to the basket. Check the details and try again."
     }
+  },
+  "Navbar": {
+    "siteSearch": {
+      "toggleLabel": "Søg på siden",
+      "toggleTitle": "Søg",
+      "label": "Søg efter projekter, artikler og nyheder",
+      "placeholder": "Hvad leder du efter?",
+      "submit": "Søg",
+      "searching": "Søger...",
+      "unavailable": "Søgning er ikke tilgængelig",
+      "empty": "Ingen resultater. Prøv et andet ord.",
+      "typeProject": "Projekt",
+      "typeNews": "Nyhed",
+      "typeArticle": "Artikel",
+      "viewAll": "Se alle resultater"
+    },
+    "topStrip": {
+      "aria": "Hurtige links",
+      "bank": "Vores bankkonti",
+      "gift": "Giv en donation i gave",
+      "zakat": "Betal din zakat"
+    },
+    "donorLogin": {
+      "loadFailed": "Loginmetoderne kunne ikke indlæses.",
+      "primaryFailed": "Primær e-mail kunne ikke ændres.",
+      "linkedTitle": "Loginmetoder og tilknyttede konti",
+      "primaryEmail": "Primær e-mail",
+      "setPrimary": "Angiv som primær",
+      "rateLimited": "Vent lidt, før du beder om en ny kode.",
+      "accountConflict": "Kontiene kunne ikke tilknyttes automatisk. Kontakt support.",
+      "deliveryUnavailable": "Koden kan ikke sendes lige nu. Prøv e-mail eller Google.",
+      "checkDetails": "Tjek dine oplysninger og koden, og prøv igen.",
+      "codeSent": "Koden er sendt. Den udløber om 10 minutter.",
+      "linked": "Tilknyttet.",
+      "regionLabel": "Log ind med kode",
+      "addMethod": "Tilføj loginmetode",
+      "signInEmailWa": "Log ind med e-mail eller WhatsApp",
+      "receiveBy": "Modtag koden via",
+      "channelEmail": "E-mail",
+      "emailLabel": "E-mailadresse",
+      "waLabel": "WhatsApp-nummer med landekode",
+      "codeLabel": "Loginkode",
+      "verifyLink": "Bekræft og tilknyt",
+      "signIn": "Log ind",
+      "sendCode": "Send loginkode",
+      "changeDetails": "Ret oplysninger eller bed om ny kode",
+      "requestNew": "Bed om ny kode",
+      "haveCode": "Jeg har allerede en loginkode"
+    }
   }
 }

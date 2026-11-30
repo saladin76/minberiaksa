@@ -2870,5 +2870,54 @@
       "date": "Choose a time at least 5 minutes from now and within a year",
       "generic": "The gift could not be added to the basket. Check the details and try again."
     }
+  },
+  "Navbar": {
+    "siteSearch": {
+      "toggleLabel": "Sök på webbplatsen",
+      "toggleTitle": "Sök",
+      "label": "Sök projekt, artiklar och nyheter",
+      "placeholder": "Vad letar du efter?",
+      "submit": "Sök",
+      "searching": "Söker...",
+      "unavailable": "Sökningen är inte tillgänglig",
+      "empty": "Inga resultat. Prova ett annat ord.",
+      "typeProject": "Projekt",
+      "typeNews": "Nyhet",
+      "typeArticle": "Artikel",
+      "viewAll": "Visa alla resultat"
+    },
+    "topStrip": {
+      "aria": "Snabblänkar",
+      "bank": "Våra bankkonton",
+      "gift": "Ge bort en gåva",
+      "zakat": "Betala din zakat"
+    },
+    "donorLogin": {
+      "loadFailed": "Det gick inte att läsa in inloggningsmetoderna.",
+      "primaryFailed": "Det gick inte att ändra primär e-post.",
+      "linkedTitle": "Inloggningsmetoder och länkade konton",
+      "primaryEmail": "Primär e-post",
+      "setPrimary": "Ange som primär",
+      "rateLimited": "Vänta en stund innan du begär en ny kod.",
+      "accountConflict": "Kontona kunde inte länkas automatiskt. Kontakta supporten.",
+      "deliveryUnavailable": "Koden kan inte skickas just nu. Prova e-post eller Google.",
+      "checkDetails": "Kontrollera dina uppgifter och koden och försök igen.",
+      "codeSent": "Koden har skickats. Den gäller i 10 minuter.",
+      "linked": "Länkningen lyckades.",
+      "regionLabel": "Logga in med kod",
+      "addMethod": "Lägg till inloggningsmetod",
+      "signInEmailWa": "Logga in med e-post eller WhatsApp",
+      "receiveBy": "Ta emot koden via",
+      "channelEmail": "E-post",
+      "emailLabel": "E-postadress",
+      "waLabel": "WhatsApp-nummer med landskod",
+      "codeLabel": "Inloggningskod",
+      "verifyLink": "Verifiera och länka",
+      "signIn": "Logga in",
+      "sendCode": "Skicka inloggningskod",
+      "changeDetails": "Ändra uppgifter eller begär ny kod",
+      "requestNew": "Begär ny kod",
+      "haveCode": "Jag har redan en inloggningskod"
+    }
   }
 }
