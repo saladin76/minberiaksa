@@ -1,20 +1,21 @@
 /**
  * When the public site's marketing scripts (GTM and its tags, the Meta, TikTok
- * and GA pixels) may load: on the visitor's first real
- * interaction, or a short while after the page has finished loading and the
- * main thread is idle  whichever comes first.
+ * and GA pixels, Clarity) may load: on the visitor's first real interaction.
  *
- * Each loader used to keep its own rule (a 6 s timer from mount, a `scroll`
- * listener that also fired for scrolls the page makes itself, and a bootstrap
- * that dispatched a fake `pointerdown` straight after hydration). Together they
- * put ~2.5 s of third-party script into the page's first seconds, which was
- * most of PageSpeed's Total Blocking Time. One gate, one rule.
+ * There is no timer fallback any more. A timer that opened a few seconds after
+ * `load` still landed inside every PageSpeed run and inside the first seconds of
+ * a real phone visit: ~700 KB of third-party script (gtag plus every Google
+ * destination linked to it, Meta, TikTok, Clarity) competing with the page.
+ * Donations are not lost to this: purchase/Donate conversions are sent from the
+ * server (GA4 Measurement Protocol, Meta CAPI, TikTok Events API) and click IDs
+ * are captured on arrival, so only page views of visitors who never touch the
+ * page go uncounted. The owner chose that trade on 2026-11-30.
+ *
+ * The scripts start after the interaction's own task, never inside it, so the
+ * tap that opens the gate is not slowed (INP).
  *
  * Conversion pages bypass this: their loaders fire at once (see callers).
  */
-
-/** How long after `load` (plus an idle moment) a visitor who never interacts gets the scripts. */
-export const MARKETING_FALLBACK_DELAY_MS = 4000;
 
 const INTERACTIONS = ["pointerdown", "keydown", "touchstart", "wheel"] as const;
 
@@ -22,10 +23,7 @@ let opened = false;
 let started = false;
 const waiting: Array<() => void> = [];
 
-function open() {
-  if (opened) return;
-  opened = true;
-  for (const event of INTERACTIONS) window.removeEventListener(event, onInteraction, true);
+function flush() {
   for (const cb of waiting.splice(0)) {
     try {
       cb();
@@ -33,6 +31,18 @@ function open() {
       console.error("marketing-gate callback:", e);
     }
   }
+}
+
+function open() {
+  if (opened) return;
+  opened = true;
+  for (const event of INTERACTIONS) window.removeEventListener(event, onInteraction, true);
+  // Let the browser paint the interaction's result first.
+  const later = () => {
+    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(flush, { timeout: 1500 });
+    else flush();
+  };
+  window.setTimeout(later, 0);
 }
 
 function onInteraction(event: Event) {
@@ -44,18 +54,9 @@ function start() {
   if (started) return;
   started = true;
   for (const event of INTERACTIONS) window.addEventListener(event, onInteraction, { capture: true, passive: true });
-
-  const afterLoad = () => {
-    window.setTimeout(() => {
-      if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(open, { timeout: 2000 });
-      else open();
-    }, MARKETING_FALLBACK_DELAY_MS);
-  };
-  if (document.readyState === "complete") afterLoad();
-  else window.addEventListener("load", afterLoad, { once: true });
 }
 
-/** Runs `cb` once the gate opens (at once if it already has). Browser only. */
+/** Runs `cb` once the gate opens (soon after, if it already has). Browser only. */
 export function whenMarketingAllowed(cb: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   if (opened) {
