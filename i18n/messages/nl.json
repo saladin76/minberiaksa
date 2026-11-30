@@ -1965,7 +1965,7 @@
     "calcTitle": "Zakat-rekenhulp",
     "calcLead": "Voer uw contanten, goud, zilver, beleggingen en handelsvoorraad in, trek uw opeisbare schulden af, en zie of uw vermogen de nisab bereikt en hoeveel Zakat verschuldigd is.",
     "nisabValue": "Nisab-waarde",
-    "nisabNote": "De nisab is 85 gram goud of 595 gram zilver. Voer de huidige grampjs in uw valuta in zodat de nisab daarop wordt berekend.",
+    "nisabNote": "De nisab is 85 gram 24-karaats goud, wat gelijk is aan 92,73 g 22-karaats, 97,14 g 21-karaats of 113,33 g 18-karaats goud; of 595 gram zilver. Voer de huidige grammprijs van 24-karaats goud in uw valuta in zodat de nisab daarop wordt berekend.",
     "calcDisclaimer": "Deze rekenhulp is een schattingsinstrument, geen fatwa. Raadpleeg bij twijfel een betrouwbare geleerdeninstantie, vooral bij Zakat op aandelen en handelsvastgoed.",
     "calcSummary": "Overzicht van uw Zakat",
     "netZakatable": "Netto Zakat-plichtig Vermogen",
@@ -2009,9 +2009,9 @@
     "fld_loansOut_note": "Wat u heeft uitgeleend en terugverwacht",
     "fld_gold24_label": "24-Karaats Goud",
     "fld_gold24_note": "Berekend Tegen de Volledige Gramprijs",
-    "fld_gold21_label": "21-Karaats Goud",
+    "fld_gold21_label": "21-karaats goud",
     "fld_gold21_note": "Berekend tegen 21/24 van de prijs",
-    "fld_gold18_label": "18-Karaats Goud",
+    "fld_gold18_label": "18-karaats goud",
     "fld_gold18_note": "Berekend tegen 18/24 van de prijs",
     "fld_silver_label": "Zilver",
     "fld_silver_note": "Tegen de hierboven ingevoerde zilverprijs per gram",
@@ -2105,7 +2105,9 @@
     "qcCash": "Contanten en spaargeld",
     "qcGold": "Goud en zilver",
     "qcTrade": "Investeringen en handel",
-    "qcDebts": "Openstaande verplichtingen"
+    "qcDebts": "Openstaande verplichtingen",
+    "fld_gold22_label": "22-karaats goud",
+    "fld_gold22_note": "Berekend tegen 22/24 van de prijs"
   },
   "zenki": {
     "backCourses": "→ Onze cursussen",

@@ -1965,7 +1965,7 @@
     "calcTitle": "天课计算器",
     "calcLead": "逐步计算您应缴的天课。",
     "nisabValue": "起征额（尼萨卜）",
-    "nisabNote": "起征额依当日金银价格计算。",
+    "nisabNote": "起征额（尼萨布）为24K金85克，相当于22K金92.73克、21K金97.14克或18K金113.33克；或白银595克。请以您的货币输入今日24K金每克价格，据此计算起征额。",
     "calcDisclaimer": "本计算器仅供参考，不替代教法顾问的裁定。",
     "calcSummary": "计算摘要",
     "netZakatable": "应课净资产",
@@ -2105,7 +2105,9 @@
     "qcCash": "现金与储蓄",
     "qcGold": "金银",
     "qcTrade": "投资与贸易",
-    "qcDebts": "到期负债"
+    "qcDebts": "到期负债",
+    "fld_gold22_label": "22K金",
+    "fld_gold22_note": "按价格的22/24计算"
   },
   "zenki": {
     "backCourses": "→ 我们的课程",
