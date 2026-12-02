@@ -2,6 +2,8 @@ import { preload } from "react-dom";
 import { heroPosterSources } from "@/lib/minbar/hero-poster";
 import { buildManagedPageMetadata } from "@/lib/content-editor/page-seo";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { SUPPORTED_LOCALES } from "@/lib/locales";
 import { unstable_cache } from "next/cache";
 import { getPublicServerSession } from "@/lib/auth/public-session";
 import { LOCALE_SEO } from "@/lib/seo";
@@ -76,6 +78,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function Home({ params }: Props) {
   const { locale } = await params;
+  // Bots probe /<anything>; the layout 404s them, but the page renders in
+  // parallel and Intl throws on a made-up locale first (RangeError in the logs).
+  if (!(SUPPORTED_LOCALES as readonly string[]).includes(locale)) notFound();
   const poster = heroPosterSources(locale);
   preload(poster.src, { as: "image", imageSrcSet: poster.srcSet, imageSizes: poster.sizes, fetchPriority: "high" });
 
