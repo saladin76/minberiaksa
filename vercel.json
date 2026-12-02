@@ -30,7 +30,7 @@
     },
     {
       "path": "/api/cron/recurring-charges",
-      "schedule": "*/15 * * * *"
+      "schedule": "*/2 * * * *"
     },
     {
       "path": "/api/cron/resume-dispatches",
