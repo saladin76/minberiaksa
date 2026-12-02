@@ -124,7 +124,12 @@ async function chargeFor(totalAmount: number, currency: string): Promise<{ amoun
 export async function chargeDueAlbarakaSubscriptions(options: { now?: Date; dryRun?: boolean; limit?: number } = {}): Promise<RecurringChargeSummary> {
   const now = options.now ?? new Date();
   const dryRun = options.dryRun ?? false;
-  const limit = Math.max(1, Math.min(options.limit ?? 50, 200));
+  /* Ramadan (owner, 2026-12-02): hundreds of plans fall due at the same Maghrib.
+     One run takes up to 200 and charges RECURRING_CONCURRENCY of them at a time
+     (default 4), so a Maghrib wave clears in minutes instead of 200 an hour.
+     Each plan is still charged inside its own lease, so overlapping runs never
+     charge one plan twice. */
+  const limit = Math.max(1, Math.min(options.limit ?? 200, 400));
   const cfg = albarakaRecurringConfig();
 
   const summary: RecurringChargeSummary = {
@@ -162,7 +167,7 @@ export async function chargeDueAlbarakaSubscriptions(options: { now?: Date; dryR
   for (const row of Array.isArray(ramadanRows) ? ramadanRows : []) if (row?.frequency === "RAMADAN" && !due.some((d) => d.id === row.id)) due.push(row);
   summary.scanned = due.length;
 
-  for (const sub of due) {
+  const chargePlan = async (sub: DueSubscription) => {
     let outcome: RecurringChargeOutcome;
     try {
       outcome = dryRun ? await chargeOne(sub, now, true) : await withRecurringLease(prisma, sub, now, () => chargeOne(sub, now, false)) ?? { subscriptionId: sub.id, donationId: null, result: "already_attempted", amountUSD: null, error: "Billing cycle is being processed or changed" };
@@ -173,7 +178,13 @@ export async function chargeDueAlbarakaSubscriptions(options: { now?: Date; dryR
     if (outcome.result === "charged") summary.charged.push(outcome);
     else if (outcome.result === "already_attempted" || outcome.result === "dry_run" || outcome.result === "schedule_postponed") summary.skipped.push(outcome);
     else summary.failed.push(outcome);
-  }
+  };
+  // Earliest due first; a small pool of workers takes the next plan as each one finishes.
+  const workers = Math.max(1, Math.min(Number(process.env.RECURRING_CONCURRENCY) || 4, 8));
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(workers, due.length) }, async () => {
+    while (next < due.length) await chargePlan(due[next++]);
+  }));
 
   return summary;
 }
