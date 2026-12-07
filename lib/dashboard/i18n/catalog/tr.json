@@ -10216,5 +10216,7 @@
   "البحث النصي في الجدول لا يُطبَّق على التقرير؛ سيشمل كل ما يطابق الفلاتر.": "Tablodaki metin araması rapora uygulanmaz; filtrelerle eşleşen her şeyi içerir.",
   "بعد محاولة فاشلة": "bir başarısız denemeden sonra",
   "بعد {0} محاولات فاشلة": "{0} başarısız denemeden sonra",
-  "محاولات فاشلة لهذا المتبرع خلال 24 ساعة قبل هذا التبرع؛ تبقى في ملفه ولا تُحسب ضمن التبرعات الفاشلة.": "Bu bağışçının bu bağıştan önceki 24 saat içindeki başarısız denemeleri; bağışçının dosyasında kalır ve başarısız bağışlar arasında sayılmaz."
+  "محاولات فاشلة لهذا المتبرع خلال 24 ساعة قبل هذا التبرع؛ تبقى في ملفه ولا تُحسب ضمن التبرعات الفاشلة.": "Bu bağışçının bu bağıştan önceki 24 saat içindeki başarısız denemeleri; bağışçının dosyasında kalır ve başarısız bağışlar arasında sayılmaz.",
+  "ر.س": "SAR",
+  "ر.ق": "QAR"
 }

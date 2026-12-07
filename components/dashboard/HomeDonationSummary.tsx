@@ -55,7 +55,7 @@ export function HomeDonationSummary({ scoped, loading, periodLabel, today, onRef
           <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />{dt("تحديث")}
         </button>
       </div>
-      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 xl:grid-cols-4">
         {cards.map(card => {
           const Icon = card.icon;
           return <article key={card.title} aria-label={card.title} className={cn("relative min-w-0 overflow-hidden rounded-xl border p-3 shadow-sm", card.tone)}>
@@ -64,7 +64,7 @@ export function HomeDonationSummary({ scoped, loading, periodLabel, today, onRef
               <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg", card.iconTone)}><Icon aria-hidden="true" className="h-4 w-4" /></span>
               <h3 className="text-xs font-semibold leading-4 text-slate-700">{card.title}</h3>
             </div>
-            <p className="my-1 break-words text-[22px] font-bold leading-6 tabular-nums tracking-tight text-slate-950" dir="ltr">
+            <p className="my-1 break-words text-[17px] font-bold leading-6 min-[420px]:text-[22px] tabular-nums tracking-tight text-slate-950" dir="ltr">
               {card.amount === null ? card.count === null ? "—" : number(card.count, "loading" in card ? card.loading : loading) : money(card.amount, "loading" in card ? card.loading : loading)}
             </p>
             {card.count !== null && <span className="inline-flex rounded-full border border-white/80 bg-white/75 px-2 py-0.5 text-[10px] font-medium leading-3 text-slate-600">{dt("عدد: {0}", [number(card.count, "loading" in card ? card.loading : loading)])}</span>}

@@ -10,11 +10,12 @@ export const DASHBOARD_DISPLAY_SYMBOLS: Record<string, string> = {
   EUR: "€",
   GBP: "£",
   TRY: "₺",
-  SAR: "﷼",
+  // SAR and QAR shared "﷼", so a list row could not say which riyal it was.
+  get SAR() { return `${dt("ر.س")} `; },
   get AED() { return dt("د.إ"); },
   get KWD() { return dt("د.ك"); },
   EGP: "EGP ",
-  QAR: "﷼",
+  get QAR() { return `${dt("ر.ق")} `; },
   get BHD() { return dt("ب.د"); },
   get OMR() { return dt("ر.ع.‏"); },
 };
