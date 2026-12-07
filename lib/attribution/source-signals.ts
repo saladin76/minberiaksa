@@ -1,6 +1,6 @@
 import type { AdPlatform } from "./detect-source";
 
-const PLATFORMS: Record<string, AdPlatform> = { fb:"meta",facebook:"meta",ig:"meta",instagram:"meta",meta:"meta",google:"google",google_ads:"google",googleads:"google",google_adwords:"google",google_adsense:"google",facebook_ads:"meta",meta_ads:"meta",instagram_ads:"meta",adwords:"google",youtube:"google",yt:"google",gdn:"google",tiktok:"tiktok",tt:"tiktok",twitter:"x",x:"x",snapchat:"snapchat",snap:"snapchat",linkedin:"linkedin",li:"linkedin",reddit:"reddit" };
+const PLATFORMS: Record<string, AdPlatform> = { fb:"meta",facebook:"meta",ig:"meta",instagram:"meta",meta:"meta",google:"google",google_ads:"google",googleads:"google",google_adwords:"google",google_adsense:"google",facebook_ads:"meta",meta_ads:"meta",instagram_ads:"meta",an:"meta",audience_network:"meta",msg:"meta",messenger:"meta",adwords:"google",youtube:"google",yt:"google",gdn:"google",tiktok:"tiktok",tt:"tiktok",twitter:"x",x:"x",snapchat:"snapchat",snap:"snapchat",linkedin:"linkedin",li:"linkedin",reddit:"reddit" };
 const CLICKS: Record<string, AdPlatform> = { fbclid:"meta",fbc:"meta",gclid:"google",dclid:"google",gbraid:"google",wbraid:"google",ttclid:"tiktok",twclid:"x",snap_click_id:"snapchat",scid:"snapchat",scclid:"snapchat",li_fat_id:"linkedin",rdt_cid:"reddit" };
 const PAID=/^(?:cpc|ppc|paid|paid[_ -]?social|social[_ -]?paid|display|banner|video|retargeting|remarketing)$/i;
 export type SourceKind="paid"|"campaign"|"social"|"referral"|"organic"|"direct"|"unknown";

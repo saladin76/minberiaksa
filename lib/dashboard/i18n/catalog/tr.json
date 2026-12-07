@@ -10205,5 +10205,9 @@
   "معرض لقطات من الميدان": "Sahadan Kareler galerisi",
   "نسخ الرابط الأصلي": "Orijinal bağlantıyı kopyala",
   "نسخ رابط للبريد": "E-posta bağlantısını kopyala",
-  "نسخ كود HTML": "HTML kodunu kopyala"
+  "نسخ كود HTML": "HTML kodunu kopyala",
+  "مرجع الإعلان في مدير إعلانات ميتا": "Meta Reklam Yöneticisi'ndeki reklam referansı",
+  "نسخ رقم {0}": "{0} numarasını kopyala",
+  "الرابط لا يحمل رقمًا": "Bağlantıda numara yok",
+  "انسخ الرقم والصقه في خانة البحث في مدير الإعلانات للوصول إلى العنصر نفسه. الأسماء منقولة من رابط الإعلان وقد تختلف عن أسمائه هناك.": "Numarayı kopyalayıp Reklam Yöneticisi aramasına yapıştırarak tam olarak o öğeyi açın. Adlar reklam bağlantısından alınmıştır ve oradaki adlardan farklı olabilir."
 }

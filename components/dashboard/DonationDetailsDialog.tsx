@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { cn } from "@/lib/utils";
+import { metaAdReference } from "@/lib/attribution/meta-ad-reference";
 import {
   detectDonationSource,
   PLATFORM_LABEL_AR,
@@ -140,6 +141,55 @@ function copy(value: string) {
 
 function isHttpUrl(v: string) {
   return /^https?:\/\//i.test(v);
+}
+
+/**
+ * Campaign / ad set / ad as Ads Manager knows them. The names in a tracking link
+ * depend on the template each ad account used, so the numeric ids are shown with
+ * a copy button: pasting one into the Ads Manager search finds the exact object.
+ */
+function MetaAdReferenceCard({ attribution }: { attribution: Record<string, unknown> | null | undefined }) {
+  const reference = useMemo(() => metaAdReference(attribution), [attribution]);
+  if (!reference) return null;
+  const rows: Array<[string, { id: string | null; name: string | null }]> = [
+    [dt("الحملة"), reference.campaign],
+    [dt("المجموعة الإعلانية"), reference.adset],
+    [dt("الإعلان"), reference.ad],
+  ];
+  return (
+    <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5">
+      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
+        <Hash className="h-3.5 w-3.5 text-brand" />
+        <span>{dt("مرجع الإعلان في مدير إعلانات ميتا")}</span>
+      </div>
+      <dl className="space-y-1">
+        {rows.filter(([, row]) => row.id || row.name).map(([label, row]) => (
+          <div key={label} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+            <dt className="w-28 shrink-0 text-slate-500">{label}</dt>
+            <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+              {row.name ? <bdi className="break-words font-medium text-slate-800">{row.name}</bdi> : null}
+              {row.id ? (
+                <button
+                  type="button"
+                  onClick={() => copy(row.id as string)}
+                  className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700 hover:border-brand/50 hover:text-brand"
+                  title={dt("نسخ الرقم")}
+                  aria-label={dt("نسخ رقم {0}", [label])}
+                  dir="ltr"
+                >
+                  {row.id}
+                  <Copy className="h-3 w-3" />
+                </button>
+              ) : (
+                <span className="text-[11px] text-slate-400">{dt("الرابط لا يحمل رقمًا")}</span>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-1.5 text-[11px] text-slate-500">{dt("انسخ الرقم والصقه في خانة البحث في مدير الإعلانات للوصول إلى العنصر نفسه. الأسماء منقولة من رابط الإعلان وقد تختلف عن أسمائه هناك.")}</p>
+    </div>
+  );
 }
 
 function FieldCard({
@@ -387,6 +437,7 @@ function AttributionView({
   return (
     <div>
       <SourceSummary donation={donation} onMetaDonateSent={onMetaDonateSent} />
+      <MetaAdReferenceCard attribution={donation.attribution as Record<string, unknown> | null | undefined} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         {visibleEntries.map(({ def, value }) => (
           <FieldCard key={def.key} def={def} value={value} />
