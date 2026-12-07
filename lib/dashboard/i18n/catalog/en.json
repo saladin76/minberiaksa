@@ -10277,5 +10277,9 @@
   "معرض لقطات من الميدان": "Moments from the field gallery",
   "نسخ الرابط الأصلي": "Copy original link",
   "نسخ رابط للبريد": "Copy e-mail link",
-  "نسخ كود HTML": "Copy HTML code"
+  "نسخ كود HTML": "Copy HTML code",
+  "مرجع الإعلان في مدير إعلانات ميتا": "Ad reference in Meta Ads Manager",
+  "نسخ رقم {0}": "Copy the {0} ID",
+  "الرابط لا يحمل رقمًا": "The link carries no ID",
+  "انسخ الرقم والصقه في خانة البحث في مدير الإعلانات للوصول إلى العنصر نفسه. الأسماء منقولة من رابط الإعلان وقد تختلف عن أسمائه هناك.": "Copy the ID and paste it into the Ads Manager search to open that exact item. The names come from the ad's link and may differ from its names there."
 }

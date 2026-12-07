@@ -35,7 +35,7 @@ export function classifySourceChannel(attribution: unknown): SourceChannel {
 
   if (source) {
     if (/^(ig|instagram)$/.test(source) || source.includes("instagram")) return "instagram";
-    if (/^(fb|facebook|meta|an|audience_network|messenger)$/.test(source) || source.includes("facebook")) return "facebook";
+    if (/^(fb|facebook|meta|an|audience_network|msg|messenger)$/.test(source) || source.includes("facebook")) return "facebook";
     if (source.includes("whatsapp") || source === "wa") return "whatsapp";
     if (/(^|[^a-z])(e-?mail|newsletter|mail)([^a-z]|$)/.test(source) || source === "email") return "email";
     if (source.includes("tiktok")) return "tiktok";
