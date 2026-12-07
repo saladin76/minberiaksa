@@ -8,8 +8,10 @@ import { Input } from "@/components/ui/input";
 import {
   Loader2, ScrollText, Users, Heart, LayoutList,
   Search, X, ShieldCheck, UserCog, HandHeart, UserX,
-  CalendarDays,
+  CalendarDays, Download,
 } from "lucide-react";
+import Link from "next/link";
+import { useViewUserProfile } from "@/context/ViewUserProfileContext";
 import { toast } from "react-hot-toast";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { displayActorName } from "@/lib/dashboard/audit-log-display";
@@ -18,6 +20,9 @@ import { dashDir, dashIntl, dt } from "@/lib/dashboard/i18n";
 type AuditRow = {
   id: string;
   createdAt: string;
+  actorId?: string | null;
+  entityType?: string | null;
+  entityId?: string | null;
   actorName: string | null;
   actorRole: string;
   action: string;
@@ -118,6 +123,7 @@ function LogTable({
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
+  const { openUserProfile } = useViewUserProfile();
 
   const dateRange = useMemo(
     () => getDateRange(timePreset, customFrom, customTo),
@@ -134,6 +140,7 @@ function LogTable({
             ...(streamMode !== "all" ? { stream: streamMode } : {}),
             page: p,
             limit: timePreset === "all" ? 100 : 500,
+            ...(userFilter.trim() ? { q: userFilter.trim() } : {}),
             ...dateRange,
           },
         });
@@ -147,7 +154,7 @@ function LogTable({
         setLoadingMore(false);
       }
     },
-    [streamMode, timePreset, dateRange]
+    [streamMode, timePreset, dateRange, userFilter]
   );
 
   useEffect(() => {
@@ -161,13 +168,8 @@ function LogTable({
     fetchPage(next, true);
   };
 
-  const filtered = useMemo(() => {
-    if (!userFilter.trim()) return logs;
-    const q = userFilter.trim().toLowerCase();
-    // Match what the column shows, so searching "النظام" finds automated rows
-    // instead of silently matching nothing.
-    return logs.filter((r) => displayActorName(r).toLowerCase().includes(q));
-  }, [logs, userFilter]);
+  // The search runs in the database (name or description), over the whole log and not only the loaded rows.
+  const filtered = logs;
 
   const hasMore = logs.length < total;
   const showStreamBadge = streamMode === "all";
@@ -195,7 +197,7 @@ function LogTable({
               ) : filtered.length === 0 ? (
                 <tr>
                   <td colSpan={colSpan} className="py-12 text-center text-slate-400 text-sm">
-                    {userFilter ? dt("لا توجد نتائج لهذا المستخدم") : dt("لا توجد أحداث مسجّلة")}
+                    {userFilter ? dt("لا توجد نتائج لهذا البحث") : dt("لا توجد أحداث مسجّلة")}
                   </td>
                 </tr>
               ) : (
@@ -205,19 +207,29 @@ function LogTable({
                       {new Date(row.createdAt).toLocaleString(dashIntl("ar-EG"), {
                         dateStyle: "short",
                         timeStyle: "short",
+                        timeZone: "Europe/Istanbul",
                       })}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
                         <RoleIcon role={row.actorRole} />
-                        <span className="text-slate-800 font-medium text-sm">
-                          {displayActorName(row)}
-                        </span>
+                        {row.actorRole === "DONOR" && row.actorId && /^[a-f0-9]{24}$/i.test(row.actorId) ? (
+                          <button type="button" data-open-donor onClick={() => void openUserProfile(row.actorId!)} className="text-slate-800 font-medium text-sm underline-offset-2 hover:underline">
+                            {displayActorName(row)}
+                          </button>
+                        ) : (
+                          <span className="text-slate-800 font-medium text-sm">
+                            {displayActorName(row)}
+                          </span>
+                        )}
                         {showStreamBadge && streamBadge(row)}
                       </div>
                     </td>
                     <td className="py-3 px-4 text-slate-600 leading-snug">
                       {row.messageAr}
+                      {row.entityType === "Donation" && row.entityId && /^[a-f0-9]{24}$/i.test(row.entityId) ? (
+                        <Link href={`/dashboard?donationId=${row.entityId}`} data-open-donation className="ms-2 whitespace-nowrap text-xs font-bold text-brand hover:underline">{dt("فتح التبرع")}</Link>
+                      ) : null}
                     </td>
                   </tr>
                 ))
@@ -236,9 +248,7 @@ function LogTable({
 
         <div className="px-4 py-2 border-t border-slate-100 flex items-center justify-between">
           <p className="text-xs text-slate-400">
-            {userFilter
-              ? dt("{0} نتيجة من {1} محمّل", [filtered.length, logs.length])
-              : dt("عرض {0} من {1} إجمالي", [logs.length, total])}
+            {dt("عرض {0} من {1} إجمالي", [logs.length, total])}
           </p>
           {timePreset === "all" && total > 100 && (
             <p className="text-xs text-brand">
@@ -251,8 +261,11 @@ function LogTable({
 }
 
 export default function DashboardLogsPage() {
-  const [stream, setStream] = useState<StreamMode>("all");
+  // Opens on what the team did: that is the question this page answers, and donor activity is one press away.
+  const [stream, setStream] = useState<StreamMode>("TEAM");
   const [userFilter, setUserFilter] = useState("");
+  const [query, setQuery] = useState("");
+  useEffect(() => { const t = setTimeout(() => setQuery(userFilter.trim()), 400); return () => clearTimeout(t); }, [userFilter]);
   const [timePreset, setTimePreset] = useState<TimePreset>("all");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
@@ -336,7 +349,7 @@ export default function DashboardLogsPage() {
         <div className="relative flex-1 min-w-[160px] max-w-xs">
           <Search className="absolute end-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
           <Input
-            placeholder={dt("بحث باسم المستخدم...")}
+            placeholder={dt("بحث بالاسم أو الوصف…")}
             value={userFilter}
             onChange={(e) => setUserFilter(e.target.value)}
             className="pe-8 h-8 text-xs bg-white"
@@ -350,6 +363,16 @@ export default function DashboardLogsPage() {
             </button>
           )}
         </div>
+
+        <a
+          data-export-csv
+          href={`/api/admin/audit-logs?${new URLSearchParams({ format: "csv", ...(stream !== "all" ? { stream } : {}), ...(query ? { q: query } : {}), ...getDateRange(timePreset, customFrom, customTo) } as Record<string, string>).toString()}`}
+          className="ms-auto inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-100"
+          title={dt("يصدّر ما يطابق الفلاتر الحالية، حتى 5000 سطر")}
+        >
+          <Download className="w-3.5 h-3.5" />
+          {dt("تصدير CSV")}
+        </a>
       </div>
 
       {/* Icon legend */}
@@ -362,7 +385,7 @@ export default function DashboardLogsPage() {
       {/* Table */}
       <LogTable
         streamMode={stream}
-        userFilter={userFilter}
+        userFilter={query}
         timePreset={timePreset}
         customFrom={customFrom}
         customTo={customTo}

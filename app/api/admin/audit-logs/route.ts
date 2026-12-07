@@ -32,12 +32,26 @@ export async function GET(request: NextRequest) {
     // show «آخر تشغيل», and the marketing conversion dashboard falls back to the
     // CAPI rows when the ConversionEvent collection is empty.
     const where: Record<string, unknown> = { actorRole: { not: "SYSTEM" } };
-    if (stream === "TEAM" || stream === "DONOR") where.stream = stream;
+    if (stream === "TEAM") where.stream = "TEAM";
+    // What donors do on the public site is filed under SITE; the donors tab showed two rows in a hundred without it.
+    if (stream === "DONOR") where.stream = { in: ["DONOR", "SITE"] };
+    // Searched in the database: the page used to filter only the hundred rows it had loaded.
+    const q = (searchParams.get("q") || "").trim().slice(0, 80);
+    if (q) where.OR = [{ actorName: { contains: q, mode: "insensitive" } }, { messageAr: { contains: q, mode: "insensitive" } }, { messageEn: { contains: q, mode: "insensitive" } }];
     if (dateFrom || dateTo) {
       where.createdAt = {
         ...(dateFrom ? { gte: new Date(dateFrom) } : {}),
         ...(dateTo ? { lte: new Date(dateTo) } : {}),
       };
+    }
+
+    if (searchParams.get("format") === "csv") {
+      const rows = await prisma.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, take: 5000, select: { createdAt: true, actorName: true, actorRole: true, stream: true, action: true, messageAr: true } });
+      // A cell starting with = + - @ is text, never a formula, when the file is opened in a spreadsheet.
+      const cell = (v: unknown) => { const t = String(v ?? ""); return `"${(/^[=+\-@\t\r]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`; };
+      const when = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "medium" });
+      const lines = [["time (Istanbul)", "name", "role", "stream", "action", "description"].map(cell).join(","), ...rows.map((r) => [when.format(r.createdAt), r.actorName, r.actorRole, r.stream, r.action, r.messageAr].map(cell).join(","))];
+      return new NextResponse("\uFEFF" + lines.join("\r\n"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="activity-log-${new Date().toISOString().slice(0, 10)}.csv"`, "Cache-Control": "private, no-store" } });
     }
 
     const [items, total] = await Promise.all([

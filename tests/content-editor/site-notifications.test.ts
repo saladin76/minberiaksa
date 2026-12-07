@@ -20,7 +20,7 @@ test("notification permission denial occurs before database reads or writes",asy
 });
 test("notification polling is read-only and excludes team actions and accelerated test payments",async()=>{
   const f=fixture();assert.equal((await f.get()).status,200);assert.equal(f.stats().writes,0);
-  assert.deepEqual(notifications.SITE_ACTIVITY_WHERE,{OR:[{stream:"SITE"},{stream:"DONOR",actorRole:"DONOR"}]});
+  assert.deepEqual(notifications.SITE_ACTIVITY_WHERE,{OR:[{stream:"SITE"},{stream:"DONOR",actorRole:"DONOR"}],NOT:{action:{endsWith:"_CHECKOUT_START"}}});
   assert.match(JSON.stringify(f.queries),/subscription_test_cycle/);
   assert.doesNotMatch(JSON.stringify(f.queries),/"metadata":true|"bankOperations":true|"providerRaw":true/);
 });
@@ -41,4 +41,16 @@ test("same-time cursors keep a stable boundary across activity and payments",()=
 test("public notification projection never serializes arbitrary private audit or bank fields",()=>{
   const row={id:"a".repeat(24),createdAt:new Date(),action:"CONTACT_MESSAGE",messageAr:"رسالة جديدة",entityType:"Message",entityId:"b".repeat(24),metadata:{secret:"PRIVATE"},providerRaw:"PRIVATE",actorId:"PRIVATE"};
   const item=notifications.siteActivityNotification(row);assert.equal(item.href,"/dashboard/inbox");assert.doesNotMatch(JSON.stringify(item),/PRIVATE|metadata|actorId|providerRaw/);
+});
+
+test("notifications carry the news, not the noise: no checkout starts, no made-good failures, and who gave for what",async()=>{
+  assert.match(JSON.stringify(notifications.SITE_PAYMENT_WHERE),/overviewRecoveredByDonationId/);
+  const item=notifications.sitePaymentNotification({id:"a".repeat(24),createdAt:new Date(),paidAt:new Date(),status:"PAID",billingReason:null,subscriptionId:null,currency:"USD",totalAmount:200,donor:{name:" Ali "},items:[{campaign:{title:"Water"}},{campaign:{title:"Water"}},{campaign:{title:"Food"}}]});
+  assert.equal(item.message,"Ali · 200.00 USD · Water +1");
+  assert.equal(notifications.sitePaymentNotification({id:"a".repeat(24),createdAt:new Date(),paidAt:null,status:"FAILED",billingReason:null,subscriptionId:"s",currency:"EUR",totalAmount:5}).message,"5.00 EUR · تبرع دوري");
+  assert.deepEqual(notifications.siteNotificationFilterWhere("paid"),{activity:null,payment:{status:"PAID"}});
+  assert.equal(notifications.siteNotificationFilterWhere("account").payment,null);
+  const f=fixture();assert.equal((await f.get("kind=failed")).status,200);
+  assert.match(JSON.stringify(f.queries),/"status":"FAILED"/);
+  assert.equal(f.queries.filter(q=>"take" in q&&JSON.stringify(q).includes("stream")).length,0,"a payment filter does not list activity");
 });

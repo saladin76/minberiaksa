@@ -10330,5 +10330,12 @@
   "تخفي المحادثة من القائمة دون حظر الرقم": "Hides the conversation from the list without blocking the number",
   "إلغاء الإخفاء": "Unhide",
   "مزعجة": "Spam",
-  "ابحث بالاسم أو البريد أو الهاتف أو نص الرسالة…": "Search by name, e-mail, phone or message text…"
+  "ابحث بالاسم أو البريد أو الهاتف أو نص الرسالة…": "Search by name, e-mail, phone or message text…",
+  "المؤكدة": "Confirmed",
+  "الفاشلة": "Failed",
+  "الحسابات": "Accounts",
+  "لا توجد نتائج لهذا البحث": "No results for this search",
+  "بحث بالاسم أو الوصف…": "Search by name or description…",
+  "فتح التبرع": "Open donation",
+  "يصدّر ما يطابق الفلاتر الحالية، حتى 5000 سطر": "Exports what matches the current filters, up to 5000 rows"
 }
