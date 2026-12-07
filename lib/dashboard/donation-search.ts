@@ -1,5 +1,18 @@
 import type { Prisma } from "@prisma/client";
 
+/**
+ * A phone typed the way people type one: "+60 19 380 6479", "0090 532…", "٠٥٣٢…". Stored numbers are a
+ * plus sign and digits, so the search compares digits only, with and without the international "00" and the
+ * local leading zero. Measured on 2026-12-07: "60193806479" found the donor, "+60193806479" and the spaced
+ * form found nobody. Fewer than five digits, or any letter, is not treated as a phone.
+ */
+export function phoneSearchTerms(search: string): string[] {
+  const latin = search.trim().replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+  if (!/^[\d\s+().-]+$/.test(latin)) return [];
+  const digits = latin.replace(/\D/g, "");
+  return [...new Set([digits, digits.replace(/^00/, ""), digits.replace(/^0+/, "")])].filter((term) => term.length >= 5);
+}
+
 /** Search a donor's searchable identity fields without traversing relations. */
 export function userWhereForDonorSearch(search: string): Prisma.UserWhereInput {
   const term = search.trim();
@@ -8,6 +21,7 @@ export function userWhereForDonorSearch(search: string): Prisma.UserWhereInput {
       { name: { contains: term, mode: "insensitive" } },
       { email: { contains: term, mode: "insensitive" } },
       { phone: { contains: term, mode: "insensitive" } },
+      ...phoneSearchTerms(term).filter((digits) => digits !== term).map((digits) => ({ phone: { contains: digits } })),
     ],
   };
 }
