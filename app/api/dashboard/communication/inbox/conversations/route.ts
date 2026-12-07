@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
     // countsOnly: the top-bar WhatsApp badge polls the unread total without loading the list.
     const countsOnly = sp.get("countsOnly") === "1";
     const [conversations, counts, senderId] = await Promise.all([
-      countsOnly ? Promise.resolve([]) : listInboxConversations({ language: isInboxLanguage(lang) ? lang : "all", view: view === "mine" || view === "unread" || view === "done" ? view : "all", userId, q: sp.get("q") ?? "", before: sp.get("before") }),
+      countsOnly ? Promise.resolve([]) : listInboxConversations({ language: isInboxLanguage(lang) ? lang : "all", view: view === "mine" || view === "unread" || view === "done" || view === "spam" ? view : "all", userId, q: sp.get("q") ?? "", before: sp.get("before") }),
       inboxCounts(userId),
       inboxSenderId(),
     ]);

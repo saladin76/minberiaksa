@@ -10251,5 +10251,12 @@
   "رسالة الترحيب تبدأ باسم المتبرع، ولا اسم مسجّل لهذا الرقم. اكتب الاسم لتُجهَّز الرسالة.": "Karşılama mesajı bağışçının adıyla başlar ve bu numara için kayıtlı ad yok. Mesajı hazırlamak için adı yazın.",
   "تجهيز الرسالة": "Mesajı hazırla",
   "هذا المتبرع ضغط «إيقاف» على رسائلنا، فلا يمكن بدء المحادثة معه. يُفتح الرد عندما يراسلنا هو.": "Bu bağışçı mesajlarımızda “Durdur”a bastı; görüşmeyi biz başlatamayız. Bağışçı bize yazınca yanıt açılır.",
-  "رسالة الترحيب غير معتمدة بلغة هذه المحادثة لهذا الرقم.": "Karşılama mesajı bu numara için bu görüşmenin dilinde onaylı değil."
+  "رسالة الترحيب غير معتمدة بلغة هذه المحادثة لهذا الرقم.": "Karşılama mesajı bu numara için bu görüşmenin dilinde onaylı değil.",
+  "المزعجة": "İstenmeyen",
+  "ملف المتبرع": "Bağışçı dosyası",
+  "غير مرتبط بمتبرع": "Bir bağışçıya bağlı değil",
+  "تخفي المحادثة من القائمة دون حظر الرقم": "Numarayı engellemeden görüşmeyi listeden gizler",
+  "إلغاء الإخفاء": "Gizlemeyi kaldır",
+  "مزعجة": "İstenmeyen",
+  "ابحث بالاسم أو البريد أو الهاتف أو نص الرسالة…": "Ad, e-posta, telefon veya mesaj metniyle arayın…"
 }
