@@ -403,8 +403,10 @@ export async function dispatchDonationPaid(donationId: string): Promise<void> {
   // bank-confirmed retry for the operational dashboard's compact view.
   // Never delay receipts or gateway settlement if optional display bookkeeping fails.
   try {
-    const { linkRecoveredFailedAttempts } = await import("@/lib/dashboard/donation-overview-recovery");
+    const { linkRecoveredFailedAttempts, linkSupersededFailedAttempts } = await import("@/lib/dashboard/donation-overview-recovery");
     await linkRecoveredFailedAttempts(donationId);
+    // The donor's failed attempts of the previous 24 hours leave the dashboard list and its failure count.
+    await linkSupersededFailedAttempts(donationId);
   } catch (error) {
     console.error("dispatchDonationPaid overview recovery match failed", {
       donationId, reason: error instanceof Error ? error.message : String(error),

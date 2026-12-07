@@ -152,6 +152,8 @@ interface DonationRow {
   frequency?: string | null;
   /** true when this row is an automatic renewal rather than the signup charge */
   isRecurringCharge?: boolean;
+  /** Failed attempts by the same donor that this settled donation superseded (hidden from this list). */
+  recoveredAttempts?: number;
   /** 1-based position within its subscription (1 = signup charge) */
   subscriptionCycle?: number | null;
   renewalNumber?: number | null;
@@ -592,6 +594,7 @@ export default function DashboardPage() {
         donationType: donationsTypeFilter,
       });
       params.set("period", chartPeriod);
+      if (effectiveUserId === "all") params.set("hideRecoveredFailures", "all");
       const response = await axios.get(`/api/admin/donations/chart?${params}`);
       if (requestId !== chartRequestId.current) return;
       if (!Array.isArray(response.data)) throw new Error("Invalid chart response");
@@ -731,9 +734,9 @@ export default function DashboardPage() {
         params.set("limit", String(PAGE_SIZE));
         params.set("sortBy", donationsSortBy);
         params.set("sortOrder", donationsSortOrder);
-        // Preserve the release candidate's recovered-failure visibility rule.
-        // Explicit FAILED view and donor history must retain all attempts.
-        if (donationsStatusFilter !== "FAILED") params.set("hideRecoveredFailures", "1");
+        // A failed attempt whose donor completed a donation within 24 hours is left out of the list and of the
+        // failure indicator alike, in the failed view too. One donor's own view keeps every attempt.
+        if (selectedUserId === "all") params.set("hideRecoveredFailures", "all");
         // Chart and table must use the same financial period: settled paid
         // donations use paidAt; unresolved attempts use createdAt.
         if (start && end) params.set("dateBasis", "accounting");
@@ -865,7 +868,7 @@ export default function DashboardPage() {
       userId: selectedUserId,
       // Same financial calendar and the same hidden recovered attempts as the list on screen.
       dateBasis: "accounting" as const,
-      hideRecoveredFailures: donationsStatusFilter !== "FAILED",
+      hideRecoveredFailures: selectedUserId === "all" ? ("all" as const) : false,
       sortBy: donationsSortBy,
       sortOrder: donationsSortOrder,
     };
@@ -1997,6 +2000,11 @@ export default function DashboardPage() {
                           </td>
                           <td className="py-2.5 px-3">
                             <DonationFinancialStatus donation={d} onFailure={() => openDonationDetails("error", d)} />
+                            {d.recoveredAttempts ? (
+                              <span className="mt-0.5 block whitespace-nowrap text-[10px] text-slate-500" title={dt("محاولات فاشلة لهذا المتبرع خلال 24 ساعة قبل هذا التبرع؛ تبقى في ملفه ولا تُحسب ضمن التبرعات الفاشلة.")}>
+                                {d.recoveredAttempts === 1 ? dt("بعد محاولة فاشلة") : dt("بعد {0} محاولات فاشلة", [d.recoveredAttempts])}
+                              </span>
+                            ) : null}
                           </td>
                           <td className="py-2.5 px-3">
                             <DonationGatewayBadge donation={d} onOpen={() => openDonationDetails("payment", d)} />

@@ -161,15 +161,17 @@ test("database recovery query rejects reused orders and truncation", () => {
 
 });
 
-test("recovered view stays explicitly opt-in and raw donor profile and failed filter are preserved", () => {
+test("recovered view stays explicitly opt-in and the raw donor profile is preserved", () => {
   const api = readFileSync("app/api/donations/route.ts", "utf8");
   const dashboard = readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8");
   const donor = readFileSync("app/api/users/[id]/route.ts", "utf8");
-  assert.match(api, /searchParams\.get\("hideRecoveredFailures"\) === "1"/);
-  assert.match(api, /statusFilter !== "FAILED"/);
-  assert.match(dashboard, /params\.set\("hideRecoveredFailures", "1"\)/);
+  // "1" keeps the first contract (never inside an explicit FAILED view). Since 2026-12-07 the home dashboard asks
+  // for "all": the owner wants the failed view to list exactly the attempts its failure indicator counts.
+  assert.match(api, /const hideRecoveredParam = searchParams\.get\("hideRecoveredFailures"\)/);
+  assert.match(api, /hideRecoveredParam === "1" && statusFilter !== "FAILED"/);
+  assert.match(dashboard, /if \(selectedUserId === "all"\) params\.set\("hideRecoveredFailures", "all"\)/, "one donor's view keeps every attempt");
   assert.doesNotMatch(donor, /overviewRecoveredByDonationId/);
-  assert.match(api, /const hideRecoveredFailures = isAdmin && searchParams\.get\("hideRecoveredFailures"\) === "1" && statusFilter !== "FAILED"/);
+  assert.match(api, /const hideRecoveredFailures = isAdmin && \(hideRecoveredParam === "all" \|\| \(hideRecoveredParam === "1" && statusFilter !== "FAILED"\)\)/);
   const overview = api.split("const recoveredViewWhere =")[1]?.split("const extraFilters =")[0] ?? "";
   assert.match(overview, /status: \{ not: "FAILED" \}/);
   assert.match(overview, /overviewRecoveredByDonationId: null/);

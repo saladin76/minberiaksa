@@ -256,7 +256,10 @@ export async function GET(request: NextRequest) {
     const sourceWhere = !isAdmin || sourceValues.length === 0 ? null : sourceValues.length === 1 ? { sourceChannel: sourceValues[0] } : { sourceChannel: { in: sourceValues } };
     // Keep prior audited behavior: suppress superseded failures in the
     // expressly opted-in operational overview, never in donor/audit history.
-    const hideRecoveredFailures = isAdmin && searchParams.get("hideRecoveredFailures") === "1" && statusFilter !== "FAILED";
+    // "1" keeps the earlier contract (never inside an explicit FAILED view). "all" also hides them there, so the
+    // failed view lists exactly the attempts the failure indicator counts (owner decision, 2026-12-07).
+    const hideRecoveredParam = searchParams.get("hideRecoveredFailures");
+    const hideRecoveredFailures = isAdmin && (hideRecoveredParam === "all" || (hideRecoveredParam === "1" && statusFilter !== "FAILED"));
     const recoveredViewWhere = hideRecoveredFailures
       ? { OR: [{ status: { not: "FAILED" } }, { overviewRecoveredByDonationId: null }, { overviewRecoveredByDonationId: { isSet: false } }] }
       : null;
@@ -328,6 +331,18 @@ export async function GET(request: NextRequest) {
     // plan's real cadence.
     const frequencyOf = await loadSubscriptionFrequencies(prisma, pageSubscriptionIds);
 
+    // How many failed attempts each settled row on this page superseded (display only; see donation-overview-recovery).
+    const settledIds = isAdmin ? donations.filter((row) => row.status === "PAID").map((row) => row.id) : [];
+    const supersededRows = settledIds.length ? await prisma.donation.findMany({
+      // donorId first: it is indexed, the marker is not.
+      where: { donorId: { in: [...new Set(donations.filter((row) => row.status === "PAID").map((row) => row.donorId))] }, status: "FAILED", overviewRecoveredByDonationId: { in: settledIds } },
+      select: { overviewRecoveredByDonationId: true },
+    }) : [];
+    const recoveredAttemptsById = new Map<string, number>();
+    for (const row of supersededRows) {
+      if (row.overviewRecoveredByDonationId) recoveredAttemptsById.set(row.overviewRecoveredByDonationId, (recoveredAttemptsById.get(row.overviewRecoveredByDonationId) ?? 0) + 1);
+    }
+
     const formattedDonations = donations.map((donation) => ({
       // Compute derived gateway evidence from the complete server-side row,
       // then serialize only the donor-visible subset; never expose bearer
@@ -341,6 +356,7 @@ export async function GET(request: NextRequest) {
       testCycle: sequenceById.get(donation.id)?.testCycle ?? null,
       isRecurringCharge: sequenceById.get(donation.id)?.isRecurringCharge ?? donationPaymentEvidence(donation).isRecurringCharge,
       financialSummary: financialById.get(donation.id) ?? null,
+      recoveredAttempts: recoveredAttemptsById.get(donation.id) ?? 0,
       fees: donation.fees,
       teamSupport: donation.teamSupport,
       // Legacy rows can have paymentMethod unset in MongoDB even though every
