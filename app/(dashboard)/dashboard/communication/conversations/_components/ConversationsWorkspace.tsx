@@ -6,7 +6,7 @@ import { InboxMedia } from "../../inbox/_components/InboxMedia";
 import { inboxAlertsEnabled, notificationPermission, requestNotificationPermission, setInboxAlertsEnabled } from "@/lib/communication/inbox-alerts";
 
 type QuickReply = { id: string; language: string; title: string; body: string };
-type SendableTemplate = { id: string; name: string; language: string; preview: string };
+type SendableTemplate = { id: string; name: string; language: string; preview: string; opener?: boolean };
 const TEMPLATE_ERRORS: Record<string, string> = {
   DO_NOT_CONTACT: "هذا المتبرع طلب عدم التواصل.",
   TEMPLATE_NEEDS_DATA: "هذا القالب يحتاج بيانات غير موجودة في المحادثة (مثل تفاصيل تبرع). اختر قالباً آخر.",
@@ -30,6 +30,14 @@ const LANGS: Array<{ key: Lang; label: string; flag: string }> = [
   { key: "fr", label: "الفرنسية", flag: "🇫🇷" }, { key: "en", label: "الإنجليزية", flag: "🇬🇧" },
 ];
 const API = "/api/dashboard/communication/inbox";
+/** One page of the list; a full page means there may be older conversations behind it. */
+const LIST_PAGE = 50;
+const stamp = (m: TimelineItem) => (m.at ? Date.parse(m.at) || 0 : Number.MAX_SAFE_INTEGER);
+/** Adds a page to the messages already loaded and returns them all, oldest first. */
+function keep(seen: Map<string, TimelineItem>, page: TimelineItem[]): TimelineItem[] {
+  for (const m of page) seen.set(m.id, m);
+  return [...seen.values()].sort((a, b) => stamp(a) - stamp(b));
+}
 /** A name with no letter in it (".", "-", "?") is not a name: show the number (mobile review, 2026-11-21). */
 const displayName = (c: Conversation): string => (c.name && /\p{L}/u.test(c.name) ? c.name : c.phone);
 const initials = (c: Conversation) => displayName(c).replace(/^\+/, "").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
@@ -57,6 +65,11 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
   const [items, setItems] = useState<Conversation[]>([]);
   const [counts, setCounts] = useState<Counts | null>(null);
   const [listError, setListError] = useState("");
+  // Older conversations, loaded on request behind the live first page (page-by-page review, 2026-12-07).
+  const [extra, setExtra] = useState<Conversation[]>([]), [canLoadMore, setCanLoadMore] = useState(false), [moreBusy, setMoreBusy] = useState(false);
+  const extraCount = useRef(0);
+  // The site's WhatsApp number: lets the team write first to a donor who has no conversation yet (owner, 2026-12-07).
+  const [senderId, setSenderId] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   // Opened from a donor's profile (?phone=…): search that number and open its conversation (2026-11-20).
   const [wantedPhone, setWantedPhone] = useState("");
@@ -75,10 +88,22 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
   const bottomRef = useRef<HTMLDivElement>(null);
   // The open conversation stays on screen even when it leaves the current list (e.g. marked done).
   const [pinned, setPinned] = useState<Conversation | null>(null);
-  const listed = useMemo(() => items.find((c) => c.id === activeId) ?? null, [items, activeId]);
+  const shown = useMemo(() => (extra.length ? [...items, ...extra.filter((e) => !items.some((c) => c.id === e.id))] : items), [items, extra]);
+  const listed = useMemo(() => shown.find((c) => c.id === activeId) ?? null, [shown, activeId]);
   useEffect(() => { if (listed) setPinned(listed); else if (!activeId) setPinned(null); }, [listed, activeId]);
   const active = listed ?? (pinned && pinned.id === activeId ? pinned : null);
   const activeLang = active?.language ?? null;
+  // A full number typed in the search that has no conversation: offer to start one (sent as an approved template).
+  const newPhone = useMemo(() => {
+    const digits = /^[+\d\s()-]+$/.test(query) ? query.replace(/\D/g, "").replace(/^00/, "") : "";
+    if (digits.length < 10 || digits.length > 15 || !senderId) return "";
+    return shown.some((c) => c.phone.replace(/\D/g, "") === digits) ? "" : digits;
+  }, [query, shown, senderId]);
+  const startConversation = () => {
+    if (!newPhone || !senderId) return;
+    const c: Conversation = { id: `${senderId}:+${newPhone}`, phone: `+${newPhone}`, name: null, language: lang === "all" ? "ar" : lang, assigneeId: null, assigneeName: null, status: "OPEN", unreadCount: 0, lastMessageAt: null, lastPreview: "", lastDirection: null, windowExpiresAt: null };
+    setPinned(c); setActiveId(c.id);
+  };
 
   // Alerts (sound, browser notification, tab title) are raised by the dashboard layout; this is the per-device switch.
   const [alertsOn, setAlertsOn] = useState(true), [notifyPerm, setNotifyPerm] = useState<string>("default");
@@ -93,26 +118,30 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
 
   // Approved templates: the only way back to a donor after the 24-hour window.
   const [tplOpen, setTplOpen] = useState(false), [tplList, setTplList] = useState<SendableTemplate[] | null>(null), [tplBusy, setTplBusy] = useState(false);
-  useEffect(() => { setTplOpen(false); setTplList(null); }, [activeId]);
-  const openTemplates = async () => {
+  // The greeting is the way back to a donor at any time; it carries the donor's name, typed here when we have none.
+  const [tplBlocked, setTplBlocked] = useState<string | null>(null), [tplName, setTplName] = useState(""), [tplFailed, setTplFailed] = useState(false);
+  useEffect(() => { setTplOpen(false); setTplList(null); setTplBlocked(null); setTplName(""); setTplFailed(false); }, [activeId]);
+  const openTemplates = async (typedName?: string) => {
     if (!active) return;
-    setTplOpen(true); setTplList(null);
+    const id = active.id; setTplList(null); setTplFailed(false);
+    const name = (typedName ?? tplName).trim() || (active.name && /\p{L}/u.test(active.name) ? active.name : "") || detailRef.current?.donor?.name || "";
     try {
-      const r = await fetch(`${API}/templates?conversation=${encodeURIComponent(active.id)}&language=${active.language}&name=${encodeURIComponent(active.name ?? "")}`, { cache: "no-store" });
-      const d = (await r.json().catch(() => ({}))) as { templates?: SendableTemplate[]; error?: string };
-      if (!r.ok) { setTplOpen(false); setNotice(dt(TEMPLATE_ERRORS[d.error ?? ""] ?? "تعذّر تحميل القوالب.")); return; }
-      setTplList(d.templates ?? []);
-    } catch { setTplOpen(false); setNotice(dt("تعذّر تحميل القوالب.")); }
+      const r = await fetch(`${API}/templates?conversation=${encodeURIComponent(id)}&language=${active.language}&name=${encodeURIComponent(name)}`, { cache: "no-store" });
+      const d = (await r.json().catch(() => ({}))) as { templates?: SendableTemplate[]; openerBlocked?: string | null; error?: string };
+      if (activeIdRef.current !== id) return;
+      if (!r.ok) { setTplFailed(true); setTplList([]); setNotice(dt(TEMPLATE_ERRORS[d.error ?? ""] ?? "تعذّر تحميل القوالب.")); return; }
+      setTplList(d.templates ?? []); setTplBlocked(d.openerBlocked ?? null); if (name && !tplName) setTplName(name);
+    } catch { setTplFailed(true); setTplList([]); setNotice(dt("تعذّر تحميل القوالب.")); }
   };
   const sendTemplate = async (t: SendableTemplate) => {
     if (!active || tplBusy) return;
     if (!window.confirm(dt("إرسال القالب «{0}» إلى {1}؟", [t.name, displayName(active)]))) return;
     setTplBusy(true); setNotice("");
     try {
-      const r = await fetch(`${API}/${encodeURIComponent(active.id)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "template", templateId: t.id, language: active.language, name: active.name }) });
+      const r = await fetch(`${API}/${encodeURIComponent(active.id)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "template", templateId: t.id, language: active.language, name: tplName.trim() || active.name }) });
       const d = (await r.json().catch(() => ({}))) as { error?: string };
       if (!r.ok) { setNotice(dt(TEMPLATE_ERRORS[d.error ?? ""] ?? "تعذّر إرسال القالب.") + (TEMPLATE_ERRORS[d.error ?? ""] ? "" : ` (${d.error ?? r.status})`)); return; }
-      setTplOpen(false); await loadDetail(active.id); await loadList();
+      setTplOpen(false); setNotice(dt("أُرسلت الرسالة. يُفتح الرد الحر عندما يجيب المتبرع.")); await loadDetail(active.id); await loadList();
     } finally { setTplBusy(false); }
   };
 
@@ -124,10 +153,27 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
     try {
       const r = await fetch(`${API}/conversations?${p}`, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
       if (!r.ok) throw new Error(String(r.status));
-      const d = (await r.json()) as { conversations: Conversation[]; counts: Counts };
-      setItems(d.conversations); setCounts(d.counts); setListError("");
+      const d = (await r.json()) as { conversations: Conversation[]; counts: Counts; senderId?: string | null };
+      setItems(d.conversations); setCounts(d.counts); setListError(""); setSenderId(d.senderId ?? null);
+      if (!extraCount.current) setCanLoadMore(d.conversations.length >= LIST_PAGE);
     } catch { setListError(dt("تعذّر تحميل المحادثات")); }
   }, [lang, view, query]);
+  useEffect(() => { extraCount.current = 0; setExtra([]); setCanLoadMore(false); }, [lang, view, query]);
+  const loadMoreConversations = async () => {
+    const last = shown[shown.length - 1];
+    if (!last?.lastMessageAt || moreBusy) return;
+    setMoreBusy(true);
+    try {
+      const p = new URLSearchParams({ language: lang, view, before: last.lastMessageAt, ...(query ? { q: query } : {}) });
+      const r = await fetch(`${API}/conversations?${p}`, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
+      if (!r.ok) throw new Error(String(r.status));
+      const d = (await r.json()) as { conversations: Conversation[] };
+      extraCount.current += d.conversations.length;
+      setExtra((prev) => [...prev, ...d.conversations.filter((c) => !prev.some((e) => e.id === c.id))]);
+      setCanLoadMore(d.conversations.length >= LIST_PAGE);
+    } catch { setListError(dt("تعذّر تحميل المحادثات")); }
+    finally { setMoreBusy(false); }
+  };
   useEffect(() => { void loadList(); const t = setInterval(() => void loadList(), 10_000); return () => clearInterval(t); }, [loadList]);
   useEffect(() => {
     if (!wantedPhone) return;
@@ -135,15 +181,37 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
     if (hit) { setActiveId(hit.id); setWantedPhone(""); }
   }, [items, wantedPhone]);
 
+  // Every message loaded for the open conversation: the live last page plus the earlier pages asked for.
+  const activeIdRef = useRef<string | null>(null), seen = useRef(new Map<string, TimelineItem>()), olderLoaded = useRef(false);
+  const [earlierBefore, setEarlierBefore] = useState<string | null>(null), [earlierBusy, setEarlierBusy] = useState(false);
   const loadDetail = useCallback(async (id: string) => {
     try {
       const r = await fetch(`${API}/${encodeURIComponent(id)}?limit=60`, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
       if (!r.ok) return;
       const d = (await r.json()) as { conversation: Detail; replyWindow: ReplyWindow };
-      setDetail(d.conversation); setReplyWindow(d.replyWindow);
+      // A slow answer for a conversation the operator has already left must not replace the open one.
+      if (activeIdRef.current !== id) return;
+      setDetail({ ...d.conversation, timeline: keep(seen.current, d.conversation.timeline) }); setReplyWindow(d.replyWindow);
+      if (!olderLoaded.current) setEarlierBefore(d.conversation.hasMore ? d.conversation.oldestAt : null);
     } catch { /* keep the last good view */ }
   }, []);
+  const loadEarlier = async () => {
+    const id = activeIdRef.current;
+    if (!id || !earlierBefore || earlierBusy) return;
+    setEarlierBusy(true);
+    try {
+      const r = await fetch(`${API}/${encodeURIComponent(id)}?limit=60&before=${encodeURIComponent(earlierBefore)}`, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
+      if (!r.ok) throw new Error(String(r.status));
+      const d = (await r.json()) as { conversation: Detail };
+      if (activeIdRef.current !== id) return;
+      olderLoaded.current = true;
+      setDetail((cur) => (cur ? { ...cur, timeline: keep(seen.current, d.conversation.timeline) } : cur));
+      setEarlierBefore(d.conversation.hasMore && d.conversation.oldestAt && d.conversation.oldestAt !== earlierBefore ? d.conversation.oldestAt : null);
+    } catch { setNotice(dt("تعذّر تحميل الرسائل الأقدم.")); }
+    finally { setEarlierBusy(false); }
+  };
   useEffect(() => {
+    activeIdRef.current = activeId; seen.current = new Map(); olderLoaded.current = false; setEarlierBefore(null);
     if (!activeId) return;
     setDetail(null); setReplyWindow(null); setDraft(""); setAttachment(null); setNotice("");
     void loadDetail(activeId);
@@ -151,11 +219,24 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
     const t = setInterval(() => void loadDetail(activeId), 5_000);
     return () => clearInterval(t);
   }, [activeId, loadDetail, loadList]);
-  useEffect(() => { bottomRef.current?.scrollIntoView({ block: "end" }); }, [detail?.timeline.length]);
+  const detailRef = useRef<Detail | null>(null);
+  useEffect(() => { detailRef.current = detail; }, [detail]);
+  // Window closed: the ways to write are loaded at once, so the operator sees the send button, not a hunt for it.
+  const closedFor = detail && replyWindow && !replyWindow.open && !detail.donor?.doNotContact ? detail.id : null, tplLanguage = active?.language ?? null;
+  useEffect(() => {
+    if (closedFor && tplLanguage) void openTemplates();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads only when the conversation or its language changes
+  }, [closedFor, tplLanguage]);
+  // Follow the newest message; loading earlier ones must not throw the reader back to the bottom.
+  const newestId = detail?.timeline[detail.timeline.length - 1]?.id ?? null;
+  useEffect(() => { bottomRef.current?.scrollIntoView({ block: "end" }); }, [newestId]);
 
   const patch = async (body: Record<string, unknown>) => {
     if (!activeId) return;
-    await fetch(`${API}/conversations`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: activeId, ...body }) }).catch(() => undefined);
+    const saved = await fetch(`${API}/conversations`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: activeId, ...body }) }).then((r) => r.ok).catch(() => false);
+    // A change that did not reach the server is said so, not shown as done.
+    if (!saved) { setNotice(dt("تعذّر حفظ التغيير على المحادثة. حاول مرة أخرى.")); return; }
+    setNotice("");
     // Reflect the change at once on the pinned copy (it may no longer be in the filtered list).
     setPinned((p) => (p && p.id === activeId ? {
       ...p,
@@ -217,8 +298,9 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
         </div>
         <ul className="flex-1 overflow-y-auto">
           {listError && <li className="p-4 text-sm text-red-700">{listError}</li>}
-          {!listError && items.length === 0 && <li className="p-6 text-center text-sm text-slate-500">{dt("لا محادثات هنا")}</li>}
-          {items.map((c) => (
+          {newPhone ? <li className="border-b bg-emerald-50 p-3 text-center"><p className="text-xs text-slate-600">{dt("لا توجد محادثة مع هذا الرقم. تأكد أنه مكتوب بمفتاح الدولة.")}</p><button type="button" data-start-conversation onClick={startConversation} className="mt-2 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white"><span>{dt("بدء محادثة مع")}</span> <span dir="ltr">+{newPhone}</span></button></li> : null}
+          {!listError && shown.length === 0 && !newPhone && <li className="p-6 text-center text-sm text-slate-500">{dt("لا محادثات هنا")}</li>}
+          {shown.map((c) => (
             <li key={c.id}>
               <button type="button" onClick={() => setActiveId(c.id)} className={`flex w-full items-center gap-3 border-b px-3 py-2.5 text-start hover:bg-slate-50 ${c.id === activeId ? "bg-emerald-50" : ""}`}>
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">{initials(c)}</span>
@@ -228,13 +310,14 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
                     <span className={`shrink-0 text-[11px] ${c.unreadCount ? "font-bold text-emerald-600" : "text-slate-400"}`}>{shortTime(c.lastMessageAt)}</span>
                   </span>
                   <span className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs text-slate-500" dir="auto">{c.lastDirection === "out" ? <><Ticks status="SENT" /> </> : null}{c.lastPreview || "—"}</span>
+                    <span className="truncate text-xs text-slate-500" dir="auto">{c.lastDirection === "out" ? <span className="text-slate-400">{dt("أنت:")} </span> : null}{c.lastPreview || "—"}</span>
                     {c.unreadCount ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-emerald-500 px-1 text-[11px] font-bold text-white">{c.unreadCount}</span> : null}
                   </span>
                   {c.assigneeName ? <span className="mt-0.5 inline-block rounded bg-slate-100 px-1.5 text-[10px] text-slate-600">👤 {c.assigneeName}</span> : null}
                 </span>
               </button>
             </li>))}
+          {canLoadMore && shown.length > 0 ? <li className="p-3 text-center"><button type="button" data-load-more-conversations disabled={moreBusy} onClick={() => void loadMoreConversations()} className="rounded-lg bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200 disabled:opacity-50">{moreBusy ? dt("جارٍ التحميل…") : dt("عرض محادثات أقدم")}</button></li> : null}
         </ul>
       </aside>
 
@@ -267,6 +350,7 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
           </header>
 
           <div className="flex-1 space-y-1 overflow-y-auto px-4 py-3">
+            {detail && earlierBefore ? <div className="pb-1 text-center"><button type="button" data-load-earlier disabled={earlierBusy} onClick={() => void loadEarlier()} className="rounded-full bg-white/90 px-3 py-1 text-[11px] font-bold text-slate-700 shadow-sm disabled:opacity-50">{earlierBusy ? dt("جارٍ التحميل…") : dt("عرض رسائل أقدم")}</button></div> : null}
             {!detail ? <p className="text-center text-sm text-slate-500">{dt("جارٍ التحميل…")}</p> : (() => {
               // Status lines (SENT/DELIVERED/READ) that follow an outgoing message become its ticks.
               const rank: Record<string, number> = { SENT: 1, DELIVERED: 2, READ: 3, REPLIED: 3 };
@@ -304,21 +388,47 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
           <footer className="border-t bg-[#f0f2f5] p-2">
             {notice ? <p className="mb-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">{notice}</p> : null}
             {replyWindow && !replyWindow.open ? (
-              <div className="space-y-2">
-                <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs text-amber-800">{dt("مرّت أكثر من 24 ساعة على آخر رسالة من المتبرع، فقواعد واتساب لا تسمح بالرد الحر. أرسل قالباً معتمداً لبدء المحادثة من جديد.")}</p>
-                {!tplOpen ? (
-                  <button type="button" onClick={() => void openTemplates()} className="w-full rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white">{dt("إرسال قالب معتمد")}</button>
-                ) : (
-                  <div className="max-h-72 overflow-y-auto rounded-lg border bg-white p-2">
-                    <div className="mb-1 flex items-center justify-between text-xs text-slate-500"><span>{dt("القوالب المعتمدة")}</span><button type="button" onClick={() => setTplOpen(false)} aria-label={dt("إغلاق")}>✕</button></div>
-                    {tplList === null ? <p className="p-2 text-xs text-slate-500">{dt("جارٍ التحميل…")}</p> : tplList.length === 0 ? <p className="p-2 text-xs text-slate-500">{dt("لا قوالب معتمدة متاحة لهذا الرقم.")}</p> : tplList.map((t) => (
-                      <div key={t.id} className="border-b py-2 last:border-0">
-                        <div className="flex items-center justify-between gap-2"><b className="truncate text-xs" dir="ltr">{t.name}</b><span className="text-[10px] text-slate-400" dir="ltr">{t.language}</span></div>
-                        <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs text-slate-600" dir="auto">{t.preview}</p>
-                        <button type="button" disabled={tplBusy} onClick={() => void sendTemplate(t)} className="mt-1 rounded bg-emerald-700 px-2 py-1 text-xs text-white disabled:opacity-40">{dt("إرسال")}</button>
-                      </div>))}
-                  </div>
-                )}
+              <div className="space-y-2" data-closed-window>
+                <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs text-amber-800">{dt("واتساب لا يسمح بالكتابة الحرة إلا خلال 24 ساعة من آخر رسالة للمتبرع. أرسل رسالة الترحيب المعتمدة الآن، وعندما يجيب يُفتح الرد الحر.")}</p>
+                {tplList === null ? <p className="p-2 text-center text-xs text-slate-500">{dt("جارٍ التحميل…")}</p> : (() => {
+                  const opener = tplList.find((t) => t.opener) ?? null, others = tplList.filter((t) => !t.opener);
+                  return (<>
+                    {opener ? (
+                      <div className="rounded-lg border border-emerald-200 bg-white p-3" data-opener>
+                        <div className="flex items-center justify-between gap-2 text-xs"><b className="text-emerald-800">{dt("رسالة فتح المحادثة")}</b><span className="text-[10px] text-slate-400" dir="ltr">{opener.language}</span></div>
+                        <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap text-xs text-slate-700" dir="auto">{opener.preview}</p>
+                        <button type="button" disabled={tplBusy} onClick={() => void sendTemplate(opener)} className="mt-2 w-full rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-40">{tplBusy ? dt("جارٍ الإرسال…") : dt("إرسال رسالة الترحيب")}</button>
+                      </div>
+                    ) : tplBlocked === "NEEDS_NAME" ? (
+                      <div className="rounded-lg border bg-white p-3 text-xs">
+                        <p className="text-slate-700">{dt("رسالة الترحيب تبدأ باسم المتبرع، ولا اسم مسجّل لهذا الرقم. اكتب الاسم لتُجهَّز الرسالة.")}</p>
+                        <div className="mt-2 flex gap-2">
+                          <input value={tplName} onChange={(e) => setTplName(e.target.value)} maxLength={80} dir="auto" placeholder={dt("اسم المتبرع")} className="min-w-0 flex-1 rounded border px-2 py-1.5 text-sm" />
+                          <button type="button" disabled={!/\p{L}/u.test(tplName)} onClick={() => void openTemplates(tplName)} className="rounded bg-emerald-700 px-3 py-1.5 font-bold text-white disabled:opacity-40">{dt("تجهيز الرسالة")}</button>
+                        </div>
+                      </div>
+                    ) : tplBlocked === "MARKETING_OPTED_OUT" ? (
+                      <p className="rounded-lg bg-red-50 px-3 py-2 text-center text-xs text-red-700">{dt("هذا المتبرع ضغط «إيقاف» على رسائلنا، فلا يمكن بدء المحادثة معه. يُفتح الرد عندما يراسلنا هو.")}</p>
+                    ) : tplFailed ? (
+                      <button type="button" onClick={() => void openTemplates()} className="w-full rounded-lg bg-slate-200 px-3 py-2 text-xs font-bold text-slate-700">{dt("إعادة المحاولة")}</button>
+                    ) : (
+                      <p className="rounded-lg bg-slate-100 px-3 py-2 text-center text-xs text-slate-600">{dt("رسالة الترحيب غير معتمدة بلغة هذه المحادثة لهذا الرقم.")}</p>
+                    )}
+                    {others.length ? (!tplOpen ? (
+                      <button type="button" onClick={() => setTplOpen(true)} className="w-full rounded-lg bg-white px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50">{dt("إرسال قالب معتمد")} ({others.length})</button>
+                    ) : (
+                      <div className="max-h-56 overflow-y-auto rounded-lg border bg-white p-2">
+                        <div className="mb-1 flex items-center justify-between text-xs text-slate-500"><span>{dt("القوالب المعتمدة")}</span><button type="button" onClick={() => setTplOpen(false)} aria-label={dt("إغلاق")}>✕</button></div>
+                        {others.map((t) => (
+                          <div key={t.id} className="border-b py-2 last:border-0">
+                            <div className="flex items-center justify-between gap-2"><b className="truncate text-xs" dir="ltr">{t.name}</b><span className="text-[10px] text-slate-400" dir="ltr">{t.language}</span></div>
+                            <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs text-slate-600" dir="auto">{t.preview}</p>
+                            <button type="button" disabled={tplBusy} onClick={() => void sendTemplate(t)} className="mt-1 rounded bg-emerald-700 px-2 py-1 text-xs text-white disabled:opacity-40">{dt("إرسال")}</button>
+                          </div>))}
+                      </div>
+                    )) : null}
+                  </>);
+                })()}
               </div>
             ) : detail?.donor?.doNotContact ? (
               <p className="rounded-lg bg-red-50 px-3 py-2 text-center text-xs text-red-700">{dt("هذا المتبرع طلب عدم التواصل.")}</p>

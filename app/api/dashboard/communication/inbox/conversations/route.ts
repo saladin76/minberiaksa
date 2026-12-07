@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
 import { requireAdminOrDashboardPermission } from "@/lib/dashboard/api-auth";
-import { inboxCounts, listInboxConversations, updateInboxConversation } from "@/lib/communication/inbox-conversations";
+import { inboxCounts, inboxSenderId, listInboxConversations, updateInboxConversation } from "@/lib/communication/inbox-conversations";
 import { isInboxLanguage } from "@/lib/communication/inbox-language";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +18,13 @@ export async function GET(request: NextRequest) {
   try {
     // countsOnly: the top-bar WhatsApp badge polls the unread total without loading the list.
     const countsOnly = sp.get("countsOnly") === "1";
-    const [conversations, counts] = await Promise.all([
+    const [conversations, counts, senderId] = await Promise.all([
       countsOnly ? Promise.resolve([]) : listInboxConversations({ language: isInboxLanguage(lang) ? lang : "all", view: view === "mine" || view === "unread" || view === "done" ? view : "all", userId, q: sp.get("q") ?? "", before: sp.get("before") }),
       inboxCounts(userId),
+      inboxSenderId(),
     ]);
-    return reply({ conversations, counts });
+    // senderId lets the workspace address a donor who has no conversation yet (the team writes first).
+    return reply({ conversations, counts, senderId });
   } catch { return reply({ error: "INBOX_UNAVAILABLE" }, 503); }
 }
 

@@ -10308,5 +10308,20 @@
   "سبب غير مصنَّف": "Unclassified reason",
   "رسالة البنك كما وردت": "The bank's message as received",
   "لم يُرجع البنك رسالة": "The bank returned no message",
-  "تبرع المتبرع بنجاح خلال 24 ساعة بعدها": "The donor donated successfully within 24 hours afterwards"
+  "تبرع المتبرع بنجاح خلال 24 ساعة بعدها": "The donor donated successfully within 24 hours afterwards",
+  "تعذّر تحميل الرسائل الأقدم.": "Could not load earlier messages.",
+  "تعذّر حفظ التغيير على المحادثة. حاول مرة أخرى.": "The change to the conversation was not saved. Try again.",
+  "أنت:": "You:",
+  "عرض محادثات أقدم": "Show older conversations",
+  "عرض رسائل أقدم": "Show earlier messages",
+  "أُرسلت الرسالة. يُفتح الرد الحر عندما يجيب المتبرع.": "Message sent. Free replies open once the donor answers.",
+  "لا توجد محادثة مع هذا الرقم. تأكد أنه مكتوب بمفتاح الدولة.": "There is no conversation with this number. Make sure it includes the country code.",
+  "بدء محادثة مع": "Start a conversation with",
+  "واتساب لا يسمح بالكتابة الحرة إلا خلال 24 ساعة من آخر رسالة للمتبرع. أرسل رسالة الترحيب المعتمدة الآن، وعندما يجيب يُفتح الرد الحر.": "WhatsApp allows free text only within 24 hours of the donor's last message. Send the approved greeting now; free replies open when the donor answers.",
+  "رسالة فتح المحادثة": "Conversation opener",
+  "إرسال رسالة الترحيب": "Send the greeting",
+  "رسالة الترحيب تبدأ باسم المتبرع، ولا اسم مسجّل لهذا الرقم. اكتب الاسم لتُجهَّز الرسالة.": "The greeting starts with the donor's name and none is recorded for this number. Type the name to prepare the message.",
+  "تجهيز الرسالة": "Prepare the message",
+  "هذا المتبرع ضغط «إيقاف» على رسائلنا، فلا يمكن بدء المحادثة معه. يُفتح الرد عندما يراسلنا هو.": "This donor pressed “Stop” on our messages, so we cannot start the conversation. Replies open when the donor writes to us.",
+  "رسالة الترحيب غير معتمدة بلغة هذه المحادثة لهذا الرقم.": "The greeting is not approved in this conversation's language for this number."
 }

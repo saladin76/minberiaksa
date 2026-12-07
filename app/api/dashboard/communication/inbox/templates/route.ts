@@ -17,5 +17,5 @@ export async function GET(request: NextRequest) {
   if (!conversationId) return NextResponse.json({ error: "MISSING_CONVERSATION" }, { status: 400 });
   const result = await conversationTemplates(conversationId, locale, sp.get("name")).catch(() => ({ ok: false as const, reason: "TEMPLATES_UNAVAILABLE" }));
   if (!result.ok) return NextResponse.json({ error: result.reason }, { status: result.reason === "DO_NOT_CONTACT" ? 409 : 503 });
-  return NextResponse.json({ templates: result.templates }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ templates: result.templates, openerBlocked: result.openerBlocked }, { headers: { "Cache-Control": "private, no-store" } });
 }

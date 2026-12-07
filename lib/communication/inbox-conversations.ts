@@ -82,10 +82,21 @@ export async function touchInbound(input: { senderId: string | null; phone: stri
 }
 
 /** A reply left from the dashboard: the conversation is answered (read) and shows the reply. */
-export async function touchOutbound(input: { senderId: string | null; phone: string; text: string | null; at: Date }): Promise<void> {
+export async function touchOutbound(input: { senderId: string | null; phone: string; text: string | null; at: Date; open?: { language?: string | null; name?: string | null } }): Promise<void> {
   const sid = await inboxSenderId();
   if (!sid || input.senderId !== sid) return;
-  await raw({ update: COLLECTION, updates: [{ q: { _id: `${sid}:${input.phone}` }, u: { $set: { lastMessageAt: input.at, lastOutboundAt: input.at, lastPreview: preview(input.text), lastDirection: "out", unreadCount: 0, updatedAt: new Date() } } }] });
+  const $set = { lastMessageAt: input.at, lastOutboundAt: input.at, lastPreview: preview(input.text), lastDirection: "out", unreadCount: 0, updatedAt: new Date() };
+  if (!input.open) { await raw({ update: COLLECTION, updates: [{ q: { _id: `${sid}:${input.phone}` }, u: { $set } }] }); return; }
+  /* The team wrote first (an approved template to a donor who never messaged us): the conversation is
+     created here, so it stays in the list instead of vanishing until the donor answers (owner, 2026-12-07). */
+  const donor = await donorForPhone(input.phone);
+  const language = isInboxLanguage(input.open.language) ? input.open.language : classifyInboxLanguage({ profileLocale: donor.locale, text: null, phone: input.phone }).language;
+  const name = donor.name || input.open.name?.trim() || null;
+  await raw({ update: COLLECTION, updates: [{ q: { _id: `${sid}:${input.phone}` }, upsert: true, u: {
+    $setOnInsert: { senderId: sid, phone: input.phone, donorUserId: donor.userId, language, languageSource: isInboxLanguage(input.open.language) ? "manual" : "default",
+      assigneeId: null, assigneeName: null, lastInboundAt: null, windowExpiresAt: null, status: "OPEN", createdAt: input.at, ...(name ? { name } : {}) },
+    $set,
+  } }] });
 }
 
 export type InboxFilter = { language?: InboxLanguage | "all"; view?: "all" | "mine" | "unread" | "done"; userId?: string | null; q?: string; limit?: number; before?: string | null };
