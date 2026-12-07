@@ -10292,5 +10292,21 @@
   "ر.س": "SAR",
   "ر.ق": "QAR",
   "بحث بالاسم أو الهاتف أو البريد…": "Search by name, phone or email…",
-  "{0} فلاتر مفعّلة": "{0} filters active"
+  "{0} فلاتر مفعّلة": "{0} filters active",
+  "رصيد غير كافٍ": "Insufficient funds",
+  "البنك رفض البطاقة": "The bank declined the card",
+  "رمز الأمان غير صحيح": "Wrong security code",
+  "بطاقة مبلَّغ عن فقدها أو سرقتها": "Card reported lost or stolen",
+  "البنك رفض العملية دون ذكر سبب": "The bank refused without giving a reason",
+  "تجاوز حد البطاقة": "Card limit exceeded",
+  "البطاقة لا تقبل هذه العملة": "The card does not accept this currency",
+  "لم يكتمل التحقق من البطاقة (3D)": "Card verification (3D) was not completed",
+  "خطأ معالجة عند البنك": "Processing error at the bank",
+  "انقطاع الاتصال بالبنك": "Connection to the bank was lost",
+  "بنك المتبرع غير متاح": "The donor's bank is unavailable",
+  "حظر أمني من البنك (اشتباه)": "Security block by the bank (suspicion)",
+  "سبب غير مصنَّف": "Unclassified reason",
+  "رسالة البنك كما وردت": "The bank's message as received",
+  "لم يُرجع البنك رسالة": "The bank returned no message",
+  "تبرع المتبرع بنجاح خلال 24 ساعة بعدها": "The donor donated successfully within 24 hours afterwards"
 }
