@@ -903,6 +903,13 @@ export default function DashboardPage() {
     return notes;
   }, [donationSourceFilter, selectedUserId, donationProviderFilter, selectedCategory, selectedCampaign, donationLocaleFilter, donationCountryFilter, donationsSearch]);
 
+  /** Filters currently narrowing the page; shown on the folded panel's toggle so a closed panel never hides one silently. */
+  const activeHomeFilterCount = [
+    selectedCategory !== "all", selectedCampaign !== "all", selectedUserId !== "all", donationSourceFilter !== "all",
+    donationLocaleFilter !== "all", donationCountryFilter !== "all", donationProviderFilter !== "all",
+    donationsStatusFilter !== "RESOLVED", donationsTypeFilter !== "all", chartMetric !== "amount",
+  ].filter(Boolean).length;
+
   const exportCategoryOptions = useMemo(
     () => categories.map((c) => ({ value: c.id, label: c.name })),
     [categories]
@@ -1054,7 +1061,6 @@ export default function DashboardPage() {
             </div>
           </CardHeader>
           <CardContent className="pt-0 space-y-4" dir={dashDir()}>
-            <DashboardFilterPanel>
             {/* Time span lives with the other filters rather than in a sticky bar of its own:
                 one place to change what the page is showing, instead of two controls in two
                 locations writing the same scope. */}
@@ -1135,6 +1141,9 @@ export default function DashboardPage() {
                   : undefined
               }
             />
+            {/* The period stays in view; the ten filters and the saved views fold away and open on request
+                (owner decision, 2026-12-07). The toggle says how many filters are narrowing the page. */}
+            <DashboardFilterPanel collapseOnDesktop activeCount={activeHomeFilterCount}>
 
 
 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
@@ -2124,7 +2133,7 @@ export default function DashboardPage() {
                             <div className="flex flex-col leading-tight">
                               <span>
                                 {dashboardDonationDisplayDate(d).toLocaleDateString(dashIntl("ar-EG-u-nu-latn"), {
-                                  dateStyle: "medium",
+                                  day: "numeric", month: "short", year: "numeric",
                                   timeZone: "Europe/Istanbul",
                                 })}
                               </span>

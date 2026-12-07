@@ -364,6 +364,9 @@ try{browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIU
  await page.getByRole("dialog").getByText(ui(locale,"عرض التفاصيل"),{exact:true}).waitFor();
  await page.getByRole("dialog").getByText("Fixture DAILY",{exact:true}).waitFor();
  await page.keyboard.press("Escape");checks++;
+ // The home filters fold away and start closed (2026-12-07); the period and the active-filter chips stay in view.
+ const filterToggle=page.locator("[data-filter-toggle]");assert.equal(await filterToggle.getAttribute("aria-expanded"),"false","home filters start folded");
+ assert.equal(await page.getByRole("button",{name:ui(locale,"بوابة الدفع"),exact:true}).isVisible(),false);await filterToggle.click();checks++;
  const gateway=page.getByRole("button",{name:ui(locale,"بوابة الدفع"),exact:true});
  const providerReads=Promise.all(["/api/donations","/api/admin/stats","/api/admin/donations/chart"].map(endpoint=>page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname===endpoint&&url.searchParams.get("provider")==="PAYPAL"})));
  await gateway.click();await page.getByRole("checkbox",{name:"PayPal",exact:true}).check({noWaitAfter:true});

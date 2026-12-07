@@ -55,10 +55,10 @@ export function HomeDonationSummary({ scoped, loading, periodLabel, today, onRef
           <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />{dt("تحديث")}
         </button>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:gap-3 lg:grid-cols-3 xl:grid-cols-4">
         {cards.map(card => {
           const Icon = card.icon;
-          return <article key={card.title} aria-label={card.title} className={cn("relative min-w-0 overflow-hidden rounded-xl border p-3 shadow-sm", card.tone)}>
+          return <article key={card.title} aria-label={card.title} title={card.title === dt("تبرعات فاشلة") ? dt("مبلغ المحاولات الفاشلة ليس إيرادًا") : undefined} className={cn("relative min-w-0 overflow-hidden rounded-xl border p-3 shadow-sm", card.tone)}>
             <span aria-hidden="true" className={cn("absolute inset-y-0 start-0 w-1", card.accent)} />
             <div className="flex items-center gap-2">
               <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg", card.iconTone)}><Icon aria-hidden="true" className="h-4 w-4" /></span>
@@ -68,7 +68,8 @@ export function HomeDonationSummary({ scoped, loading, periodLabel, today, onRef
               {card.amount === null ? card.count === null ? "—" : number(card.count, "loading" in card ? card.loading : loading) : money(card.amount, "loading" in card ? card.loading : loading)}
             </p>
             {card.count !== null && <span className="inline-flex rounded-full border border-white/80 bg-white/75 px-2 py-0.5 text-[10px] font-medium leading-3 text-slate-600">{dt("عدد: {0}", [number(card.count, "loading" in card ? card.loading : loading)])}</span>}
-            {card.title === dt("تبرعات فاشلة") && <p className="text-[10px] text-rose-700">{dt("مبلغ المحاولات الفاشلة ليس إيرادًا")}</p>}
+            {/* On a narrow two-per-row card the note wraps and makes the row taller than its neighbours; there it moves to the card's tooltip. */}
+            {card.title === dt("تبرعات فاشلة") && <p className="hidden text-[10px] text-rose-700 min-[420px]:block">{dt("مبلغ المحاولات الفاشلة ليس إيرادًا")}</p>}
           </article>;
         })}
       </div>
