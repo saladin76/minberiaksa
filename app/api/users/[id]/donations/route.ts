@@ -7,6 +7,7 @@ import { userCanViewUserProfilesInDashboard } from '@/lib/dashboard/permissions'
 import { donationRowUsdApprox } from '@/lib/dashboard/donation-usd-revenue';
 import { loadSubscriptionFrequencies } from '@/lib/dashboard/recurring-frequency-filter';
 import { loadDonationFinancialSummaries } from '@/lib/dashboard/donation-financial-summary';
+import { resolvePaymentError } from '@/lib/donations/payment-error-catalog';
 
 /**
  * GET /api/users/[id]/donations
@@ -38,6 +39,9 @@ export async function GET(
         id: true,
         provider: true,
         providerErrorMessage: true,
+        providerProcReturnCode: true,
+        providerTxnResult: true,
+        overviewRecoveredByDonationId: true,
         billingReason: true,
         amount: true,
         amountUSD: true,
@@ -87,6 +91,15 @@ export async function GET(
         id: d.id,
         outcome,
         financialSummary: financial.get(d.id) ?? null,
+        // Why a failed attempt failed: the bank's own code and wording, plus the catalogue's reading of them
+        // (the same one the donor's failure page uses). Shown beside the attempt in the donor's file.
+        failure: outcome === 'FAILED' ? {
+          key: resolvePaymentError(d).key,
+          code: d.providerProcReturnCode?.trim() || null,
+          message: d.providerErrorMessage?.trim() || null,
+        } : null,
+        // The donor completed another donation within 24 hours of this failed attempt.
+        recoveredLater: outcome === 'FAILED' && Boolean(d.overviewRecoveredByDonationId),
         subscriptionId: d.subscriptionId,
         frequency: d.subscriptionId ? frequencyOf(d.subscriptionId) : null,
         amount: d.totalAmount ?? d.amount,

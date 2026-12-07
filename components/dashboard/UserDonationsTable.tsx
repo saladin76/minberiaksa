@@ -18,6 +18,8 @@ interface DonationRow {
   id: string;
   outcome: Outcome;
   financialSummary?: DonationFinancialSummary | null;
+  failure?: { key: string; code: string | null; message: string | null } | null;
+  recoveredLater?: boolean;
   subscriptionId: string | null;
   frequency: Frequency | null;
   amount: number;
@@ -43,6 +45,25 @@ const METHOD_LABEL: Record<"CARD" | "PAYPAL" | "BANK_TRANSFER", string> = {
   get BANK_TRANSFER() { return dt("تحويل بنكي"); },
 };
 
+/** The catalogue's reading of a bank refusal, in the dashboard's words. Keys: lib/donations/payment-error-catalog. */
+const FAILURE_LABEL: Record<string, string> = {
+  get insufficientFunds() { return dt("رصيد غير كافٍ"); },
+  get cardDeclined() { return dt("البنك رفض البطاقة"); },
+  get expiredCard() { return dt("البطاقة منتهية الصلاحية"); },
+  get invalidCvc() { return dt("رمز الأمان غير صحيح"); },
+  get incorrectNumber() { return dt("رقم البطاقة غير صحيح"); },
+  get lostOrStolen() { return dt("بطاقة مبلَّغ عن فقدها أو سرقتها"); },
+  get doNotHonor() { return dt("البنك رفض العملية دون ذكر سبب"); },
+  get limitExceeded() { return dt("تجاوز حد البطاقة"); },
+  get currencyNotSupported() { return dt("البطاقة لا تقبل هذه العملة"); },
+  get authenticationFailed() { return dt("لم يكتمل التحقق من البطاقة (3D)"); },
+  get processingError() { return dt("خطأ معالجة عند البنك"); },
+  get networkError() { return dt("انقطاع الاتصال بالبنك"); },
+  get issuerUnavailable() { return dt("بنك المتبرع غير متاح"); },
+  get fraudSuspected() { return dt("حظر أمني من البنك (اشتباه)"); },
+  get generic() { return dt("سبب غير مصنَّف"); },
+};
+
 /** Same date-over-time cell as the day-of-month drill-down, in Europe/Istanbul. */
 function formatDateTime(value: string | null): { date: string; time: string } | null {
   if (!value) return null;
@@ -61,9 +82,9 @@ function formatDateTime(value: string | null): { date: string; time: string } | 
 
 /**
  * Every donation of one donor, for the dashboard user-profile dialog. Laid out like
- * the «الوارد حسب يوم الشهر» drill-down so it reads as the same object. Defaults to
- * successful rows (the ones «الإجمالي» counts); «الكل» also shows unconfirmed and
- * failed attempts.
+ * the «الوارد حسب يوم الشهر» drill-down so it reads as the same object. Opens on «الكل»:
+ * every attempt, each failed one with the bank's reason; «الناجحة» narrows to the rows
+ * «الإجمالي» counts.
  */
 export function UserDonationsTable({
   userId,
@@ -77,7 +98,9 @@ export function UserDonationsTable({
   const [kind, setKind] = useState<"all" | "once" | "recurring">("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  // The donor's file shows every attempt by default (owner decision, 2026-12-07): attempts hidden from the
+  // home dashboard are read here, each failed one with its reason.
+  const [showAll, setShowAll] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -222,6 +245,20 @@ export function UserDonationsTable({
                     </td>
                     <td className="py-2 px-3">
                       <DonationFinancialStatus donation={{status:r.outcome === "FAILED" ? "FAILED" : "PAID",paidAt:r.paidAt,financialSummary:r.financialSummary}} />
+                      {r.outcome === "FAILED" ? (
+                        <div className="mt-1 max-w-[220px] space-y-0.5 text-[10px] leading-snug">
+                          <p className="font-semibold text-red-700">
+                            {r.failure ? FAILURE_LABEL[r.failure.key] ?? FAILURE_LABEL.generic : FAILURE_LABEL.generic}
+                            {r.failure?.code ? <span className="ms-1 font-mono font-normal text-red-600" dir="ltr">({r.failure.code})</span> : null}
+                          </p>
+                          {r.failure?.message ? (
+                            <p className="break-words text-slate-500" dir="auto" title={dt("رسالة البنك كما وردت")}>{r.failure.message}</p>
+                          ) : (
+                            <p className="text-slate-400">{dt("لم يُرجع البنك رسالة")}</p>
+                          )}
+                          {r.recoveredLater ? <p className="text-emerald-700">{dt("تبرع المتبرع بنجاح خلال 24 ساعة بعدها")}</p> : null}
+                        </div>
+                      ) : null}
                     </td>
                     <td className="py-2 px-3 text-slate-600 max-w-[180px]">
                       {projects ? (

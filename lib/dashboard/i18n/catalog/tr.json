@@ -10218,5 +10218,21 @@
   "بعد {0} محاولات فاشلة": "{0} başarısız denemeden sonra",
   "محاولات فاشلة لهذا المتبرع خلال 24 ساعة قبل هذا التبرع؛ تبقى في ملفه ولا تُحسب ضمن التبرعات الفاشلة.": "Bu bağışçının bu bağıştan önceki 24 saat içindeki başarısız denemeleri; bağışçının dosyasında kalır ve başarısız bağışlar arasında sayılmaz.",
   "ر.س": "SAR",
-  "ر.ق": "QAR"
+  "ر.ق": "QAR",
+  "رصيد غير كافٍ": "Yetersiz bakiye",
+  "البنك رفض البطاقة": "Banka kartı reddetti",
+  "رمز الأمان غير صحيح": "Güvenlik kodu yanlış",
+  "بطاقة مبلَّغ عن فقدها أو سرقتها": "Kayıp veya çalıntı bildirilen kart",
+  "البنك رفض العملية دون ذكر سبب": "Banka neden belirtmeden reddetti",
+  "تجاوز حد البطاقة": "Kart limiti aşıldı",
+  "البطاقة لا تقبل هذه العملة": "Kart bu para birimini kabul etmiyor",
+  "لم يكتمل التحقق من البطاقة (3D)": "Kart doğrulaması (3D) tamamlanmadı",
+  "خطأ معالجة عند البنك": "Bankada işlem hatası",
+  "انقطاع الاتصال بالبنك": "Banka bağlantısı kesildi",
+  "بنك المتبرع غير متاح": "Bağışçının bankasına ulaşılamıyor",
+  "حظر أمني من البنك (اشتباه)": "Bankanın güvenlik engeli (şüphe)",
+  "سبب غير مصنَّف": "Sınıflandırılmamış neden",
+  "رسالة البنك كما وردت": "Bankanın mesajı, geldiği gibi",
+  "لم يُرجع البنك رسالة": "Banka mesaj döndürmedi",
+  "تبرع المتبرع بنجاح خلال 24 ساعة بعدها": "Bağışçı sonraki 24 saat içinde başarıyla bağış yaptı"
 }
