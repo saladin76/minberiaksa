@@ -10220,5 +10220,21 @@
   "ر.س": "SAR",
   "ر.ق": "QAR",
   "بحث بالاسم أو الهاتف أو البريد…": "Ad, telefon veya e-posta ile ara…",
-  "{0} فلاتر مفعّلة": "{0} filtre etkin"
+  "{0} فلاتر مفعّلة": "{0} filtre etkin",
+  "رصيد غير كافٍ": "Yetersiz bakiye",
+  "البنك رفض البطاقة": "Banka kartı reddetti",
+  "رمز الأمان غير صحيح": "Güvenlik kodu yanlış",
+  "بطاقة مبلَّغ عن فقدها أو سرقتها": "Kayıp veya çalıntı bildirilen kart",
+  "البنك رفض العملية دون ذكر سبب": "Banka neden belirtmeden reddetti",
+  "تجاوز حد البطاقة": "Kart limiti aşıldı",
+  "البطاقة لا تقبل هذه العملة": "Kart bu para birimini kabul etmiyor",
+  "لم يكتمل التحقق من البطاقة (3D)": "Kart doğrulaması (3D) tamamlanmadı",
+  "خطأ معالجة عند البنك": "Bankada işlem hatası",
+  "انقطاع الاتصال بالبنك": "Banka bağlantısı kesildi",
+  "بنك المتبرع غير متاح": "Bağışçının bankasına ulaşılamıyor",
+  "حظر أمني من البنك (اشتباه)": "Bankanın güvenlik engeli (şüphe)",
+  "سبب غير مصنَّف": "Sınıflandırılmamış neden",
+  "رسالة البنك كما وردت": "Bankanın mesajı, geldiği gibi",
+  "لم يُرجع البنك رسالة": "Banka mesaj döndürmedi",
+  "تبرع المتبرع بنجاح خلال 24 ساعة بعدها": "Bağışçı sonraki 24 saat içinde başarıyla bağış yaptı"
 }

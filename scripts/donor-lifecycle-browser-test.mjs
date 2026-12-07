@@ -15,7 +15,7 @@ const bundle = await build({stdin:{contents:entry,loader:'tsx',resolveDir:proces
 const css = (await postcss([tailwindcss({...require('../tailwind.config.ts').default,content:['components/dashboard/UserDonationsTable.tsx','components/content/PublicRichText.tsx','components/dashboard/DonationFinancialStatus.tsx','components/dashboard/EmptyState.tsx']})]).process('@tailwind base;@tailwind components;@tailwind utilities;',{from:undefined})).css;
 const plan = { id:'paid-plan',status:'CANCELLED',lifecycle:'CANCELLED',activated:true,frequency:'MONTHLY',amount:20,currency:'USD',provider:'PAYPAL',lastBillingDate:'2026-11-03T10:00:00Z',nextBillingDate:null,lastChargeError:null,projects:['Project A'] };
 const row = { id:'recurring',outcome:'SUCCESS',subscriptionId:plan.id,frequency:'MONTHLY',amount:20,amountUSD:20,currency:'USD',paymentMethod:'PAYPAL',paidAt:'2026-11-03T10:00:00Z',createdAt:'2026-11-03T09:00:00Z',campaigns:[{id:'project',title:'Project A'}],categories:[],referral:null };
-const data={subscriptions:[plan,{...plan,id:'pending',status:'ACTIVE',lifecycle:'AWAITING_FIRST_PAYMENT',activated:false,frequency:'DAILY',lastBillingDate:null,lastChargeError:'First capture declined'},{...plan,id:'retry',status:'ACTIVE',lifecycle:'PAYMENT_FAILED',frequency:'FRIDAY',nextBillingDate:'2026-11-05T10:00:00Z',lastChargeError:'Issuer declined renewal'}],rows:[row,{...row,id:'one-time',subscriptionId:null,frequency:null},{...row,id:'failed',outcome:'FAILED',subscriptionId:'pending',paidAt:null}]};
+const data={subscriptions:[plan,{...plan,id:'pending',status:'ACTIVE',lifecycle:'AWAITING_FIRST_PAYMENT',activated:false,frequency:'DAILY',lastBillingDate:null,lastChargeError:'First capture declined'},{...plan,id:'retry',status:'ACTIVE',lifecycle:'PAYMENT_FAILED',frequency:'FRIDAY',nextBillingDate:'2026-11-05T10:00:00Z',lastChargeError:'Issuer declined renewal'}],rows:[row,{...row,id:'one-time',subscriptionId:null,frequency:null},{...row,id:'failed',outcome:'FAILED',subscriptionId:'pending',paidAt:null,failure:{key:'insufficientFunds',code:'51',message:'Fixture limit yetersiz'},recoveredLater:true}]};
 const server=createServer((req,res)=>{
  const url=new URL(req.url,'http://fixture');
  if(url.pathname==='/fixture.js'){res.setHeader('Content-Type','application/javascript');return res.end(bundle.outputFiles[0].contents);}
@@ -31,14 +31,17 @@ try {
  for(const lang of ['ar','en','tr'])for(const width of [390,1440]){
   const page=await browser.newPage({viewport:{width,height:1000}});page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>assert.ok(request.url().startsWith(origin),'No external requests'));
   await page.goto(`${origin}/?lang=${lang}`);
-  await expect(page.getByText(label(lang,'لم يتفعّل — لا توجد دفعة مؤكدة'),{exact:true})).toBeVisible();checks++;
+  await expect(page.getByRole('region',{name:label(lang,'الاشتراكات الدورية')}).getByText(label(lang,'لم يتفعّل — لا توجد دفعة مؤكدة'),{exact:true})).toBeVisible();checks++;
   await expect(page.getByText(label(lang,'معلق — تعثر التجديد'),{exact:true})).toBeVisible();checks++;
   await expect(page.getByText('Issuer declined renewal',{exact:false})).toBeVisible();checks++;
-  await expect(page.locator('tbody tr')).toHaveCount(2);checks++;
+  // The donor's file opens on every attempt (2026-12-07), and a failed one states its reason.
+  await expect(page.locator('tbody tr')).toHaveCount(3);checks++;
+  await expect(page.locator('tbody').getByText(label(lang,'رصيد غير كافٍ'),{exact:false})).toBeVisible();await expect(page.locator('tbody').getByText('(51)',{exact:true})).toBeVisible();await expect(page.locator('tbody').getByText('Fixture limit yetersiz',{exact:true})).toBeVisible();await expect(page.locator('tbody').getByText(label(lang,'تبرع المتبرع بنجاح خلال 24 ساعة بعدها'),{exact:true})).toBeVisible();checks++;
   await expect(page.locator('tbody').getByText(label(lang,'ملغي'),{exact:true})).toBeVisible();checks++;
   await page.getByRole('button',{name:label(lang,'مرة واحدة'),exact:true}).click();await expect(page.locator('tbody tr')).toHaveCount(1);checks++;
   await expect(page.locator('tbody').getByText(label(lang,'ملغي'),{exact:true})).toHaveCount(0);checks++;
-  await page.getByRole('button',{name:label(lang,'دوري'),exact:true}).click();await expect(page.locator('tbody tr')).toHaveCount(1);checks++;
+  await page.getByRole('button',{name:label(lang,'دوري'),exact:true}).click();await expect(page.locator('tbody tr')).toHaveCount(2);checks++;
+  await page.getByRole('button',{name:label(lang,'الناجحة')+' (1)',exact:true}).click();await expect(page.locator('tbody tr')).toHaveCount(1);checks++;
   await page.getByRole('button',{name:label(lang,'الكل')+' (2)',exact:true}).click();await expect(page.locator('tbody tr')).toHaveCount(2);checks++;
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));checks++;
   await page.screenshot({path:path.join(output,`${lang}-profile-${width}.png`),fullPage:true});
