@@ -31,8 +31,19 @@ export type InboxConversation = {
   unreadCount: number; lastInboundAt: string | null; lastOutboundAt: string | null; lastMessageAt: string | null;
   lastPreview: string; lastDirection: "in" | "out" | null; windowExpiresAt: string | null;
 };
+/**
+ * The way back: a raw command answers a date as { $date: "…" } (or { $date: { $numberLong: "…" } }), not as a Date.
+ * Read as text only, every time in the list came back empty: no "last message" time, no paging (found 2026-12-07).
+ */
+export const fromExtendedDate = (v: unknown): string | null => {
+  const inner = v && typeof v === "object" && !(v instanceof Date) && "$date" in v ? (v as { $date: unknown }).$date : v;
+  const value = inner && typeof inner === "object" && !(inner instanceof Date) && "$numberLong" in inner ? Number((inner as { $numberLong: unknown }).$numberLong) : inner;
+  if (!(value instanceof Date) && typeof value !== "string" && typeof value !== "number") return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+};
 const toConversation = (d: Record<string, unknown>): InboxConversation => {
-  const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : typeof v === "string" ? v : null);
+  const iso = fromExtendedDate;
   return {
     id: String(d._id), senderId: String(d.senderId ?? ""), phone: String(d.phone ?? ""), name: typeof d.name === "string" ? d.name : null,
     donorUserId: typeof d.donorUserId === "string" ? d.donorUserId : null,
@@ -109,7 +120,8 @@ export async function listInboxConversations(f: InboxFilter): Promise<InboxConve
   if (f.view === "unread") filter.unreadCount = { $gt: 0 };
   const q = (f.q ?? "").trim();
   if (q) { const safe = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").slice(0, 60); filter.$or = [{ name: { $regex: safe, $options: "i" } }, { phone: { $regex: safe.replace(/\D/g, "") || safe } }, { lastPreview: { $regex: safe, $options: "i" } }]; }
-  if (f.before) filter.lastMessageAt = { $lt: new Date(f.before) };
+  const before = f.before ? new Date(f.before) : null;
+  if (before && !Number.isNaN(before.getTime())) filter.lastMessageAt = { $lt: before };
   return rows(await raw({ find: COLLECTION, filter, sort: { lastMessageAt: -1 }, limit: Math.min(Math.max(f.limit ?? 50, 1), 100) })).map(toConversation);
 }
 
