@@ -34,7 +34,7 @@ export function DonorSearchInput({
   value,
   onCommit,
   loading = false,
-  placeholder = dt("بحث بالاسم أو البريد الإلكتروني…"),
+  placeholder = dt("بحث بالاسم أو الهاتف أو البريد…"),
   className,
 }: Props) {
   const [draft, setDraft] = useState(value);

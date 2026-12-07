@@ -131,3 +131,17 @@ test("donation-failed page has one hosted donation form instead of duplicate emb
   assert.match(source, /id="donate-again"/);
   assert.doesNotMatch(source, /CHARITY_GIVING_NOTICES/);
 });
+
+test("a phone is found however it is typed", async () => {
+  const { phoneSearchTerms } = await import("../../lib/dashboard/donation-search");
+  assert.deepEqual(phoneSearchTerms("+60193806479"), ["60193806479"]);
+  assert.deepEqual(phoneSearchTerms("+60 19 380-6479"), ["60193806479"]);
+  assert.deepEqual(phoneSearchTerms("0090 532 123 45 67"), ["00905321234567", "905321234567"]);
+  assert.deepEqual(phoneSearchTerms("0532 123 45 67"), ["05321234567", "5321234567"]);
+  assert.deepEqual(phoneSearchTerms("٠٥٣٢١٢٣٤٥٦٧"), ["05321234567", "5321234567"]);
+  assert.deepEqual(phoneSearchTerms("1234"), [], "too short to be a phone");
+  assert.deepEqual(phoneSearchTerms("ahmed2020"), [], "letters mean a name or an email");
+  const where = userWhereForDonorSearch("+60 19 380 6479") as { OR: unknown[] };
+  assert.deepEqual(where.OR.at(-1), { phone: { contains: "60193806479" } });
+  assert.equal((userWhereForDonorSearch("sample donor") as { OR: unknown[] }).OR.length, 3, "a name search is unchanged");
+});
