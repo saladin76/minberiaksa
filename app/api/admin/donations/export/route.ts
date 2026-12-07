@@ -86,7 +86,8 @@ async function localizedGET(request: NextRequest) {
     // languages or countries at once ("a,b"), files a settled donation under the day it was paid, and hides a
     // failed attempt the donor later completed; the page asks for the last two explicitly, as it does of the list.
     const accountingDates = sp.get("dateBasis") === "accounting" && Boolean(startParam && endParam);
-    const hideRecoveredFailures = sp.get("hideRecoveredFailures") === "1" && status !== "FAILED";
+    const hideRecoveredParam = sp.get("hideRecoveredFailures");
+    const hideRecoveredFailures = hideRecoveredParam === "all" || (hideRecoveredParam === "1" && status !== "FAILED");
     const relationIds = await resolveDonationRelationFilterIds({ campaignId, categoryId });
 
     const baseWhere: Prisma.DonationWhereInput = {

@@ -10285,5 +10285,8 @@
   "هذا التوزيع لا يطبّق فلاتر المصدر والنوع والحالة والمتبرع؛ يطبّق الفترة والفئة والمشروع واللغة والدولة والبوابة فقط.": "This split does not apply the source, type, status and donor filters; it applies only the period, category, project, language, country and gateway.",
   "{0} ({1} مختارة)": "{0} ({1} selected)",
   "يطبّق التقرير أيضًا فلاتر الصفحة التالية: {0}.": "The report also applies these page filters: {0}.",
-  "البحث النصي في الجدول لا يُطبَّق على التقرير؛ سيشمل كل ما يطابق الفلاتر.": "The table's text search is not applied to the report; it will include everything that matches the filters."
+  "البحث النصي في الجدول لا يُطبَّق على التقرير؛ سيشمل كل ما يطابق الفلاتر.": "The table's text search is not applied to the report; it will include everything that matches the filters.",
+  "بعد محاولة فاشلة": "after one failed attempt",
+  "بعد {0} محاولات فاشلة": "after {0} failed attempts",
+  "محاولات فاشلة لهذا المتبرع خلال 24 ساعة قبل هذا التبرع؛ تبقى في ملفه ولا تُحسب ضمن التبرعات الفاشلة.": "Failed attempts by this donor in the 24 hours before this donation; they stay in the donor's file and are not counted among failed donations."
 }

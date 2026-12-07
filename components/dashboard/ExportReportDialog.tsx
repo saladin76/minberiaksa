@@ -110,7 +110,7 @@ export interface ExportFormState {
   /** "accounting" files a settled donation under the day it was paid, as the dashboard list does. */
   dateBasis?: "accounting";
   /** Leave out a failed attempt the donor later completed, as the dashboard list does. */
-  hideRecoveredFailures?: boolean;
+  hideRecoveredFailures?: boolean | "all";
   subscriptionOnly: boolean;
   sortBy: "date" | "amount";
   sortOrder: "asc" | "desc";
@@ -176,7 +176,7 @@ function buildQuery(endpoint: string, state: ExportFormState, fields: ExportRepo
   if (state.source && state.source !== "all") params.set("source", state.source);
   if (state.userId && state.userId !== "all") params.set("userId", state.userId);
   if (state.dateBasis && params.has("start") && params.has("end")) params.set("dateBasis", state.dateBasis);
-  if (state.hideRecoveredFailures) params.set("hideRecoveredFailures", "1");
+  if (state.hideRecoveredFailures) params.set("hideRecoveredFailures", state.hideRecoveredFailures === "all" ? "all" : "1");
   if (fields.subscriptionOnly && state.subscriptionOnly) params.set("subscriptionOnly", "true");
   if (fields.sort) {
     params.set("sortBy", state.sortBy);

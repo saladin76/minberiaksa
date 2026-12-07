@@ -74,6 +74,7 @@ export async function GET(request: NextRequest) {
     const baseWhere = mergeDonationSourceFilter(mergeDonationProviderFilter(mergeCountryFilter(mergeLocaleFilter(queryWhere, locale), country), searchParams.get('provider')), searchParams.get('source'));
 
     // Query only the requested status/type, without mistaking pending for revenue.
+    const hideRecoveredFailures = searchParams.get('hideRecoveredFailures') === 'all';
     const donations = await prisma.donation.findMany({
       where: baseWhere,
       select: {
@@ -89,6 +90,7 @@ export async function GET(request: NextRequest) {
         currency: true,
         status: true,
         paidAt: true,
+        overviewRecoveredByDonationId: true,
         // items / categoryItems are not read below (donationRowUsdApprox uses amountUSD, amount, currency): loading them
         // for every donation in the range cost two large relation queries (2026-11-20).
       },
@@ -113,6 +115,9 @@ export async function GET(request: NextRequest) {
       // rows used to be exempt from this; see the dateWindowOr comment above for why
       // that exemption was wrong and what it cost.
       const isPaid = d.status === 'PAID' && d.paidAt != null;
+      // Opt-in: a failed attempt whose donor completed a donation afterwards is not a lost donation, so the
+      // dashboard's failure indicator leaves it out, exactly as its list does.
+      if (hideRecoveredFailures && d.status === 'FAILED' && d.overviewRecoveredByDonationId) continue;
       const isFailed = d.status === 'FAILED' && d.paidAt == null;
       const isPending = d.status === 'PAID' && d.paidAt == null;
       if (!isPaid && !isFailed && !isPending) continue;

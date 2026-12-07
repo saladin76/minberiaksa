@@ -195,3 +195,84 @@ export async function linkRecoveredFailedAttempts(
   });
   return { recoveredIds: update.count === 1 ? recoveredIds : [] };
 }
+
+/* ── Superseded attempts (owner decision, 2026-12-07) ─────────────────────────────────────────────
+ * The strict match above proves "the same checkout, retried". It almost never fires: a retry gets a
+ * new bank order reference, and donors often change the amount, the project or the gateway. The
+ * dashboard therefore listed, and counted as failures, attempts by donors who did donate minutes later.
+ *
+ * Rule: a FAILED attempt is superseded when the SAME donor completes ANY donation within 24 hours
+ * after it. Amount, project and gateway need not match. Automatic renewals are left out on both
+ * sides: the donor took no action in them, so a failed renewal still needs follow-up and a successful
+ * one says nothing about an earlier manual attempt.
+ *
+ * Like the match above this is display bookkeeping only (the same overviewRecoveredByDonationId
+ * marker). The attempt keeps its FAILED status, stays in the donor's own history and in the gateway
+ * failure analysis, and nothing about the payment, the ledger or attribution changes.
+ */
+export const SUPERSEDED_ATTEMPT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export type SupersedeRow = {
+  id: string;
+  donorId: string;
+  status: string;
+  paidAt: Date | null;
+  createdAt: Date;
+  billingReason?: string | null;
+  providerTxnType?: string | null;
+  overviewRecoveredByDonationId?: string | null;
+};
+
+const supersedeSelect = {
+  id: true, donorId: true, status: true, paidAt: true, createdAt: true,
+  billingReason: true, providerTxnType: true, overviewRecoveredByDonationId: true,
+} as const satisfies Prisma.DonationSelect;
+
+const isAutomaticRenewal = (row: SupersedeRow) =>
+  row.billingReason === "subscription_cycle" || row.providerTxnType === "RecurringSale";
+
+export function isSupersededFailedAttempt(failed: SupersedeRow, settled: SupersedeRow): boolean {
+  if (
+    failed.id === settled.id ||
+    failed.status !== "FAILED" ||
+    failed.paidAt != null ||
+    failed.overviewRecoveredByDonationId != null ||
+    settled.status !== "PAID" ||
+    settled.paidAt == null ||
+    failed.donorId !== settled.donorId ||
+    isAutomaticRenewal(failed) ||
+    isAutomaticRenewal(settled)
+  ) return false;
+  const delta = settled.paidAt.getTime() - failed.createdAt.getTime();
+  return Number.isFinite(delta) && delta >= 0 && delta <= SUPERSEDED_ATTEMPT_WINDOW_MS;
+}
+
+/** Idempotent. Marks the donor's failed attempts of the 24 hours before this settled donation. */
+export async function linkSupersededFailedAttempts(
+  paidDonationId: string,
+  options: { dryRun?: boolean } = {},
+): Promise<{ supersededIds: string[] }> {
+  const settled = await prisma.donation.findUnique({ where: { id: paidDonationId }, select: supersedeSelect });
+  if (!settled || settled.status !== "PAID" || settled.paidAt == null || isAutomaticRenewal(settled)) return { supersededIds: [] };
+  const candidates = await prisma.donation.findMany({
+    where: {
+      donorId: settled.donorId,
+      status: "FAILED",
+      createdAt: { gte: new Date(settled.paidAt.getTime() - SUPERSEDED_ATTEMPT_WINDOW_MS), lte: settled.paidAt },
+    },
+    select: supersedeSelect,
+    take: 200,
+  });
+  const supersededIds = candidates.filter((row) => isSupersededFailedAttempt(row, settled)).map((row) => row.id);
+  if (!supersededIds.length || options.dryRun) return { supersededIds };
+  await prisma.donation.updateMany({
+    where: {
+      id: { in: supersededIds },
+      donorId: settled.donorId,
+      status: "FAILED",
+      OR: [{ overviewRecoveredByDonationId: null }, { overviewRecoveredByDonationId: { isSet: false } }],
+    },
+    data: { overviewRecoveredByDonationId: settled.id },
+  });
+  return { supersededIds };
+}
