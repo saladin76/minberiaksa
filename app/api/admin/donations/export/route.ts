@@ -2,6 +2,11 @@ import { loadReportSubscriptions } from "@/lib/dashboard/report-subscriptions";
 import { dt, withReportLanguage } from "@/lib/dashboard/report-i18n";
 import { donationProviderWhere } from "@/lib/dashboard/donation-provider-filter";
 import { donationSourceWhere } from "@/lib/dashboard/donation-source-filter";
+import { resolveDonationRelationFilterIds } from "@/lib/dashboard/donation-relation-filters";
+import { donationWhereForIds } from "@/lib/dashboard/donation-search";
+import { dashboardCountryWhere, dashboardLocaleWhere } from "@/lib/dashboard/donation-location-scope";
+import { accountingDateWhere } from "@/lib/dashboard/accounting-date-where";
+import { dashboardDonationDateSortField } from "@/lib/dashboard/donation-ledger-date";
 /**
  * GET /api/admin/donations/export
  *
@@ -77,22 +82,26 @@ async function localizedGET(request: NextRequest) {
       dateFilter.lte = istanbulDateKeysToUtcRange(endParam, endParam).endDate;
     }
 
+    // The report must hold the rows the dashboard list shows. The list reads several projects, categories,
+    // languages or countries at once ("a,b"), files a settled donation under the day it was paid, and hides a
+    // failed attempt the donor later completed; the page asks for the last two explicitly, as it does of the list.
+    const accountingDates = sp.get("dateBasis") === "accounting" && Boolean(startParam && endParam);
+    const hideRecoveredFailures = sp.get("hideRecoveredFailures") === "1" && status !== "FAILED";
+    const relationIds = await resolveDonationRelationFilterIds({ campaignId, categoryId });
+
     const baseWhere: Prisma.DonationWhereInput = {
-      ...(campaignId && campaignId !== "all" && { items: { some: { campaignId } } }),
       ...(userId && userId !== "all" && { donorId: userId }),
       ...(referralId && referralId !== "all" && { referralId }),
       ...(subscriptionOnly && { subscriptionId: { not: null } }),
       ...(donationType === "MONTHLY" && { subscriptionId: { not: null } }),
-      ...(Object.keys(dateFilter).length > 0 && { createdAt: dateFilter }),
+      ...(!accountingDates && Object.keys(dateFilter).length > 0 && { createdAt: dateFilter }),
     };
-    if (categoryId && categoryId !== "all") {
-      baseWhere.OR = [
-        { items: { some: { campaign: { categoryIds: { has: categoryId } } } } },
-        { categoryItems: { some: { categoryId } } },
-      ];
-    }
 
     const filters: Prisma.DonationWhereInput[] = [baseWhere];
+    if (relationIds.campaignDonationIds) filters.push(donationWhereForIds(relationIds.campaignDonationIds));
+    if (relationIds.categoryDonationIds) filters.push(donationWhereForIds(relationIds.categoryDonationIds));
+    if (accountingDates) filters.push(accountingDateWhere(status, dateFilter.gte as Date, dateFilter.lte as Date) as Prisma.DonationWhereInput);
+    if (hideRecoveredFailures) filters.push({ OR: [{ status: { not: "FAILED" } }, { overviewRecoveredByDonationId: null }, { overviewRecoveredByDonationId: { isSet: false } }] });
     const providerFilter = donationProviderWhere(sp.get("provider"));
     if (providerFilter) filters.push(providerFilter);
     const sourceFilter = donationSourceWhere(sp.get("source"));
@@ -100,27 +109,17 @@ async function localizedGET(request: NextRequest) {
     // ناجح / قيد التأكيد / فاشل, as the tables show them.
     const statusWhere = donationStatusWhere(status);
     if (statusWhere) filters.push(statusWhere);
-    if (locale && locale !== "all") {
-      filters.push(
-        locale === "__unset"
-          ? { OR: [{ locale: null }, { locale: "" }] }
-          : { locale }
-      );
-    }
-    if (country && country !== "all") {
-      filters.push(
-        country === "__unset"
-          ? { OR: [{ donorCountryCode: null }, { donorCountryCode: "" }] }
-          : { donorCountryCode: country.toUpperCase() }
-      );
-    }
+    const localeWhere = dashboardLocaleWhere(locale);
+    if (localeWhere) filters.push(localeWhere as Prisma.DonationWhereInput);
+    const countryWhere = dashboardCountryWhere(country);
+    if (countryWhere) filters.push(countryWhere as Prisma.DonationWhereInput);
     if (donationType === "ONE_TIME") {
       filters.push({ OR: [{ subscriptionId: null }, { subscriptionId: { isSet: false } }] });
     }
     const where: Prisma.DonationWhereInput = filters.length > 1 ? { AND: filters } : baseWhere;
 
     const orderBy: Prisma.DonationOrderByWithRelationInput =
-      sortBy === "amount" ? { amountUSD: sortOrder } : { createdAt: sortOrder };
+      { [dashboardDonationDateSortField(accountingDates ? "accounting" : null, status, sortBy)]: sortOrder };
 
     const rows = await prisma.donation.findMany({
       where,
@@ -193,6 +192,7 @@ async function localizedGET(request: NextRequest) {
       locale,
       country,
       provider: sp.get("provider"),
+      source: sp.get("source"),
       subscriptionOnly,
       sortBy,
       sortOrder,
@@ -245,6 +245,7 @@ function collectFilterDescriptors(args: {
   locale: string | null;
   country: string | null;
   provider: string | null;
+  source: string | null;
   subscriptionOnly: boolean;
   sortBy: string;
   sortOrder: string;
@@ -264,6 +265,7 @@ function collectFilterDescriptors(args: {
   if (args.locale && args.locale !== "all") out.push({ label: dt("اللغة"), value: args.locale });
   if (args.country && args.country !== "all") out.push({ label: dt("الدولة"), value: args.country });
   if (args.provider && args.provider !== "all") out.push({ label: dt("بوابة الدفع"), value: args.provider === "__unset" ? dt("غير محدد") : args.provider });
+  if (args.source && args.source !== "all") out.push({ label: dt("مصدر التبرع"), value: args.source });
   if (args.subscriptionOnly) out.push({ label: dt("الاشتراكات فقط"), value: dt("نعم") });
   out.push({ label: dt("الفرز"), value: `${args.sortBy === "amount" ? dt("بالقيمة") : dt("بالتاريخ")} • ${args.sortOrder === "asc" ? dt("تصاعدي") : dt("تنازلي")}` });
   out.push({ label: dt("عدد العمليات"), value: String(args.total) });
