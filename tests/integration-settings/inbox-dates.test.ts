@@ -12,3 +12,17 @@ test("dates reach MongoDB as real dates, at any depth; other values unchanged", 
 test("every raw command goes through the conversion", () => {
   assert.match(src, /const raw = \(cmd: Record<string, unknown>\) => prisma\.\$runCommandRaw\(toExtendedJson\(cmd\) as Prisma\.InputJsonObject\);/);
 });
+
+test("dates come back from MongoDB as dates too: the list has its times and its paging", () => {
+  const a = src.indexOf("export const fromExtendedDate"), b = src.indexOf("const toConversation");
+  const body = src.slice(a, b).replace("export const fromExtendedDate = (v: unknown): string | null =>", "const fromExtendedDate = (v) =>")
+    .replace(/ as \{ \$date: unknown \}/g, "").replace(/ as \{ \$numberLong: unknown \}/g, "");
+  const read = new Function(`${body}; return fromExtendedDate;`)() as (v: unknown) => string | null;
+  assert.equal(read({ $date: "2026-11-20T13:27:39.000Z" }), "2026-11-20T13:27:39.000Z");
+  assert.equal(read({ $date: { $numberLong: "1795181259000" } }), new Date(1795181259000).toISOString());
+  assert.equal(read(new Date("2026-11-20T13:27:39Z")), "2026-11-20T13:27:39.000Z");
+  assert.equal(read("2026-11-20T13:27:39Z"), "2026-11-20T13:27:39.000Z");
+  for (const bad of [null, undefined, "", "not a date", {}, { $date: null }]) assert.equal(read(bad), null);
+  assert.match(src, /const iso = fromExtendedDate;/);
+  assert.match(src, /if \(before && !Number\.isNaN\(before\.getTime\(\)\)\) filter\.lastMessageAt = \{ \$lt: before \};/, "an unreadable cursor is ignored, not an error");
+});
