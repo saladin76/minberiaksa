@@ -14,7 +14,7 @@ test("reset action is visible for every independently changed filter", () => {
   const changed = {
     categoryId: "category-1", campaignId: "project-1", userId: "donor-1",
     period: "week", dateFrom: "2026-11-01", dateTo: "2026-11-11",
-    locale: "tr", country: "TR", provider: "ALBARAKA",
+    locale: "tr", country: "TR", provider: "ALBARAKA", source: "facebook",
     status: "FAILED", donationType: "MONTHLY", donationSearch: "reference",
   };
   for (const [field, value] of Object.entries(changed)) {

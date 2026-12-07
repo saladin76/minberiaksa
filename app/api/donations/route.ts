@@ -250,8 +250,10 @@ export async function GET(request: NextRequest) {
     const providerWhere = isAdmin ? donationProviderWhere(searchParams.get("provider")) : null;
     // Inline (no new import: sandboxed route tests load this file with a fixed import list). Must equal SOURCE_CHANNELS.
     const DONATION_SOURCE_CHANNELS: readonly string[] = ["facebook", "instagram", "whatsapp", "email", "google_ads", "google_search", "tiktok", "direct", "other", "unknown"];
-    const sourceParam = (searchParams.get("source") ?? "").trim();
-    const sourceWhere = isAdmin && DONATION_SOURCE_CHANNELS.includes(sourceParam) ? { sourceChannel: sourceParam } : null;
+    // "a,b" means any of them, as the chart and the export read it. A single value used to be the only form
+    // accepted here, so choosing two sources filtered the indicators and left this list unfiltered.
+    const sourceValues = [...new Set((searchParams.get("source") ?? "").split(",").map((value) => value.trim()))].filter((value) => DONATION_SOURCE_CHANNELS.includes(value));
+    const sourceWhere = !isAdmin || sourceValues.length === 0 ? null : sourceValues.length === 1 ? { sourceChannel: sourceValues[0] } : { sourceChannel: { in: sourceValues } };
     // Keep prior audited behavior: suppress superseded failures in the
     // expressly opted-in operational overview, never in donor/audit history.
     const hideRecoveredFailures = isAdmin && searchParams.get("hideRecoveredFailures") === "1" && statusFilter !== "FAILED";

@@ -353,6 +353,9 @@ export default function DashboardPage() {
   const [chartLoading, setChartLoading] = useState(true);
   const [chartError, setChartError] = useState(false);
   const chartRequestId = useRef(0);
+  /** True while a filter-change load is in flight; a quiet refresh must not supersede it. */
+  const chartLoadingRef = useRef(false);
+  const todayLoadingRef = useRef(false);
   // "Today" card: same filters as the indicators, but the period is always the
   // current Istanbul day and only settled (PAID) donations count as revenue.
   const [todayData, setTodayData] = useState<ChartDataPoint[]>([]);
@@ -446,6 +449,7 @@ export default function DashboardPage() {
   const [donationsLoading, setDonationsLoading] = useState(false);
   const [donationsFetchedOnce, setDonationsFetchedOnce] = useState(false);
   const donationsRequestId = useRef(0);
+  const liveListSignature = useRef<string | null>(null);
   const [donationDetails, setDonationDetails] = useState<{
     open: boolean;
     mode: "attribution" | "payment" | "error" | "overview";
@@ -565,14 +569,19 @@ export default function DashboardPage() {
   }, [usersSearchCommitted, selectedUserId]);
 
   // Chart data (filters + period + from/to + user  user from state or URL when coming via link)
-  const fetchChartData = useCallback(async () => {
+  const fetchChartData = useCallback(async (quiet = false) => {
     // URL deep-link is synchronized into selectedUserId above. Never silently
     // re-apply the URL donor after the user explicitly clears that selection.
     const effectiveUserId = selectedUserId;
+    if (quiet && chartLoadingRef.current) return;
     const requestId = ++chartRequestId.current;
-    setChartLoading(true);
-    setChartError(false);
-    setChartData([]); // Never show stale amounts under the newly selected filter.
+    // A quiet refresh keeps the same filter, so the figures on screen stay until the new ones arrive.
+    if (!quiet) {
+      chartLoadingRef.current = true;
+      setChartLoading(true);
+      setChartError(false);
+      setChartData([]); // Never show stale amounts under the newly selected filter.
+    }
     try {
       const { start, end } = getDonationsDateRange(chartPeriod, dateFrom, dateTo);
       const params = dashboardDonationScopeParams({
@@ -590,10 +599,11 @@ export default function DashboardPage() {
     } catch (error) {
       if (requestId !== chartRequestId.current) return;
       console.error("Error fetching chart data:", error);
+      if (quiet) return;
       setChartError(true);
       setChartData([]);
     } finally {
-      if (requestId === chartRequestId.current) setChartLoading(false);
+      if (requestId === chartRequestId.current) { chartLoadingRef.current = false; setChartLoading(false); }
     }
   }, [selectedCategory, selectedCampaign, selectedUserId, chartPeriod, dateFrom, dateTo, donationLocaleFilter, donationCountryFilter, donationProviderFilter, donationSourceFilter, donationsStatusFilter, donationsTypeFilter]);
 
@@ -601,11 +611,15 @@ export default function DashboardPage() {
     fetchChartData();
   }, [fetchChartData]);
 
-  const fetchTodayData = useCallback(async () => {
+  const fetchTodayData = useCallback(async (quiet = false) => {
+    if (quiet && todayLoadingRef.current) return;
     const requestId = ++todayRequestId.current;
-    setTodayLoading(true);
-    setTodayError(false);
-    setTodayData([]);
+    if (!quiet) {
+      todayLoadingRef.current = true;
+      setTodayLoading(true);
+      setTodayError(false);
+      setTodayData([]);
+    }
     try {
       const { start, end } = getDonationsDateRange("day", "", "");
       const params = dashboardDonationScopeParams({
@@ -623,10 +637,11 @@ export default function DashboardPage() {
     } catch (error) {
       if (requestId !== todayRequestId.current) return;
       console.error("Error fetching today's donations:", error);
+      if (quiet) return;
       setTodayError(true);
       setTodayData([]);
     } finally {
-      if (requestId === todayRequestId.current) setTodayLoading(false);
+      if (requestId === todayRequestId.current) { todayLoadingRef.current = false; setTodayLoading(false); }
     }
   }, [selectedCategory, selectedCampaign, selectedUserId, donationLocaleFilter, donationCountryFilter, donationProviderFilter, donationSourceFilter, donationsTypeFilter]);
 
@@ -733,6 +748,16 @@ export default function DashboardPage() {
         const list = Array.isArray(data.donations) ? data.donations : [];
         setDonations((prev) => (append ? [...prev, ...list] : list));
         setDonationsTotal(data.pagination?.total ?? 0);
+        if (!append) {
+          // The live refresh reloads this list only. When it finds a new or changed first page, the
+          // indicators above it are stale too, so they are reloaded in place (no flicker, same filter).
+          const signature = `${data.pagination?.total ?? 0}|${list.map((row: DonationRow) => `${row.id}:${row.status}`).join(",")}`;
+          if (quiet && liveListSignature.current !== null && liveListSignature.current !== signature) {
+            void fetchChartData(true);
+            void fetchTodayData(true);
+          }
+          liveListSignature.current = signature;
+        }
       } catch (error) {
         if (requestId !== donationsRequestId.current) return;
         console.error("Error fetching donations:", error);
@@ -760,17 +785,20 @@ export default function DashboardPage() {
       donationProviderFilter,
       donationSourceFilter,
       donationsSearch,
+      fetchChartData,
+      fetchTodayData,
     ]
   );
 
-  useLiveDonationRefresh(() => fetchDonations(1, false, true), !loading && donationsPage === 1);
+  useLiveDonationRefresh(() => fetchDonations(1, false, true), donationsPage === 1);
 
-  // Fetch donations when filters or time span or sort change
+  // Fetch donations when filters or time span or sort change. fetchDonations is rebuilt exactly when one of
+  // them changes, so it is the only dependency. It does not wait for the statistics request any more: that
+  // one feeds the all-time band and the split charts, and used to hold this list back by its full duration.
   useEffect(() => {
-    if (loading) return;
     setDonationsPage(1);
-    fetchDonations(1, false);
-  }, [loading, selectedCategory, selectedCampaign, selectedUserId, chartPeriod, dateFrom, dateTo, donationsSortBy, donationsSortOrder, donationsStatusFilter, donationsTypeFilter, donationLocaleFilter, donationCountryFilter, donationProviderFilter, donationSourceFilter, donationsSearch, fetchDonations]);
+    void fetchDonations(1, false);
+  }, [fetchDonations]);
 
   const loadMoreDonations = () => {
     const next = donationsPage + 1;
@@ -833,10 +861,17 @@ export default function DashboardPage() {
       locale: donationLocaleFilter === "all" ? "all" : String(donationLocaleFilter),
       country: donationCountryFilter,
       provider: donationProviderFilter,
+      source: donationSourceFilter,
+      userId: selectedUserId,
+      // Same financial calendar and the same hidden recovered attempts as the list on screen.
+      dateBasis: "accounting" as const,
+      hideRecoveredFailures: donationsStatusFilter !== "FAILED",
       sortBy: donationsSortBy,
       sortOrder: donationsSortOrder,
     };
   }, [
+    donationSourceFilter,
+    selectedUserId,
     chartPeriod,
     dateFrom,
     dateTo,
@@ -850,6 +885,21 @@ export default function DashboardPage() {
     donationsSortBy,
     donationsSortOrder,
   ]);
+
+  /** What the report applies beyond the controls its form shows, and the one thing it cannot apply. */
+  const exportNotes = useMemo(() => {
+    const notes: string[] = [];
+    const carried: string[] = [];
+    if (donationSourceFilter !== "all") carried.push(dt("مصدر التبرع"));
+    if (selectedUserId !== "all") carried.push(dt("المتبرع"));
+    if (donationProviderFilter !== "all") carried.push(dt("بوابة الدفع"));
+    for (const [label, value] of [[dt("الفئة"), selectedCategory], [dt("المشروع"), selectedCampaign], [dt("اللغة"), donationLocaleFilter], [dt("الدولة"), donationCountryFilter]] as const) {
+      if (pickList(value).length > 1) carried.push(dt("{0} ({1} مختارة)", [label, pickList(value).length]));
+    }
+    if (carried.length) notes.push(dt("يطبّق التقرير أيضًا فلاتر الصفحة التالية: {0}.", [carried.join("، ")]));
+    if (donationsSearch) notes.push(dt("البحث النصي في الجدول لا يُطبَّق على التقرير؛ سيشمل كل ما يطابق الفلاتر."));
+    return notes;
+  }, [donationSourceFilter, selectedUserId, donationProviderFilter, selectedCategory, selectedCampaign, donationLocaleFilter, donationCountryFilter, donationsSearch]);
 
   const exportCategoryOptions = useMemo(
     () => categories.map((c) => ({ value: c.id, label: c.name })),
@@ -877,26 +927,18 @@ export default function DashboardPage() {
     []
   );
 
-  if (loading) {
-    return <LoadingSkeleton />;
-  }
-
-  if (!stats) {
-    return (
-      <div className="mx-auto flex min-h-[45vh] max-w-xl flex-col items-center justify-center gap-4 px-5 text-center">
-        <div className="text-base font-semibold text-slate-800">{dt("تعذر تحميل لوحة المعلومات")}</div>
-        <p role="alert" className="text-sm text-slate-600">{statsError || dt("لم تصل استجابة الإحصائيات. تحقق من الاتصال ثم أعد المحاولة.")}</p>
-        <Button onClick={() => { setLoading(true); void fetchStats(); }} className="gap-2">
-          <RefreshCw className="h-4 w-4" />{dt("إعادة المحاولة")}
-        </Button>
-      </div>
-    );
-  }
+  // The statistics request feeds only the all-time band and the projects/categories split. While it loads,
+  // or when it fails, those two say so in place; the indicators, chart, filters and list do not depend on it.
+  const statsUnavailable = !loading && !stats;
 
   // Filtered and confirmed chart series also powers the primary metric cards.
   const scoped = summarizeScopedDonationChart(chartData);
-  const oneTimeTotal = stats?.oneTimeTotalAmount ?? 0;
-  const monthlyTotal = stats?.monthlyTotalAmount ?? 0;
+  // One-time/recurring and paid/failed come from the same filtered series as the indicators, so they obey
+  // every filter (source, type, status, donor). The projects/categories split still comes from the statistics
+  // request, which has no source, type, status or donor filter; the page says so when one of those is set.
+  const oneTimeTotal = scoped.oneTimeAmountUSD;
+  const monthlyTotal = scoped.recurringAmountUSD;
+  const splitIgnoresFilters = donationSourceFilter !== "all" || donationsTypeFilter !== "all" || donationsStatusFilter !== "RESOLVED" || selectedUserId !== "all";
   const revenueSplitData = [
     {
       name: dt("مشاريع"),
@@ -916,13 +958,13 @@ export default function DashboardPage() {
     {
       name: dt("مرة واحدة"),
       value: oneTimeTotal,
-      count: stats?.oneTimeCount ?? 0,
+      count: scoped.oneTimeCount,
       color: "#025EB8",
     },
     {
       name: dt("شهرية"),
       value: monthlyTotal,
-      count: stats?.monthlyCount ?? 0,
+      count: scoped.recurringCount,
       color: "#7C3AED",
     },
   ].filter((d) => d.value > 0 || d.count > 0);
@@ -930,14 +972,14 @@ export default function DashboardPage() {
   const paidFailedSplitData = [
     {
       name: dt("مدفوعة"),
-      value: stats?.totalAmount ?? 0,
-      count: stats?.paidCount ?? 0,
+      value: scoped.paidAmountUSD,
+      count: scoped.paidCount,
       color: "#10B981",
     },
     {
       name: dt("فاشلة"),
-      value: stats?.failedTotalAmount ?? 0,
-      count: stats?.failedCount ?? 0,
+      value: scoped.attemptedFailedAmountUSD,
+      count: scoped.failedCount,
       color: "#F43F5E",
     },
   ].filter((d) => d.value > 0 || d.count > 0);
@@ -968,7 +1010,18 @@ export default function DashboardPage() {
 
 
 
-        {selectedUserId === "all" && (
+        {selectedUserId === "all" && loading && !stats && (
+          <div className="h-40 animate-pulse rounded-2xl bg-slate-200" role="status" aria-label={dt("جاري التحميل...")} />
+        )}
+        {selectedUserId === "all" && statsUnavailable && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 bg-white p-4 text-sm text-rose-700">
+            <span>{statsError || dt("لم تصل استجابة الإحصائيات. تحقق من الاتصال ثم أعد المحاولة.")}</span>
+            <Button variant="outline" size="sm" onClick={() => { setLoading(true); void fetchStats(); }} className="gap-2">
+              <RefreshCw className="h-4 w-4" />{dt("إعادة المحاولة")}
+            </Button>
+          </div>
+        )}
+        {selectedUserId === "all" && stats && (
           <MetricSummaryBand
             icon={Wallet}
             eyebrow={dt("إجمالي الإيرادات الناجحة")}
@@ -1401,6 +1454,11 @@ export default function DashboardPage() {
                         {dt("مقبول vs فاشل")}</TabsTrigger>
                     </TabsList>
                     <TabsContent value="campaign-category" className="mt-0">
+                      {splitIgnoresFilters ? (
+                        <p role="note" className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-start text-xs text-amber-900">
+                          {dt("هذا التوزيع لا يطبّق فلاتر المصدر والنوع والحالة والمتبرع؛ يطبّق الفترة والفئة والمشروع واللغة والدولة والبوابة فقط.")}
+                        </p>
+                      ) : null}
                       <div className="h-[340px] w-full flex items-center justify-center">
                         {revenueSplitData.length > 0 ? (
                           <ResponsiveContainer width="100%" height="100%">
@@ -1607,14 +1665,14 @@ export default function DashboardPage() {
               activeFilters={[
                 selectedCategory !== "all" && {
                   id: "category",
-                  label: dt("الحملة"),
-                  value: categories.find((c) => c.id === selectedCategory)?.name ?? selectedCategory,
+                  label: dt("الفئة"),
+                  value: pickList(selectedCategory).map((id) => categories.find((c) => c.id === id)?.name ?? id).join("، "),
                   onClear: () => setSelectedCategory("all"),
                 },
                 selectedCampaign !== "all" && {
                   id: "campaign",
                   label: dt("المشروع"),
-                  value: campaigns.find((c) => c.id === selectedCampaign)?.title ?? selectedCampaign,
+                  value: pickList(selectedCampaign).map((id) => campaigns.find((c) => c.id === id)?.title ?? id).join("، "),
                   onClear: () => setSelectedCampaign("all"),
                 },
                 selectedUserId !== "all" && {
@@ -1632,7 +1690,7 @@ export default function DashboardPage() {
                   categoryId: selectedCategory, campaignId: selectedCampaign,
                   userId: selectedUserId, period: chartPeriod, dateFrom, dateTo,
                   locale: donationLocaleFilter, country: donationCountryFilter,
-                  provider: donationProviderFilter, status: donationsStatusFilter,
+                  provider: donationProviderFilter, source: donationSourceFilter, status: donationsStatusFilter,
                   donationType: donationsTypeFilter, donationSearch: donationsSearch,
                 })
                   ? () => {
@@ -2116,6 +2174,7 @@ export default function DashboardPage() {
         title={dt("تصدير تقرير التبرعات")}
         description={dt("اضبط المعايير قبل التصدير. سيشمل التقرير قائمة كاملة بكل العمليات بالإضافة إلى ملخص شامل.")}
         defaults={exportDefaults}
+        notes={exportNotes}
         options={{
           categories: exportCategoryOptions,
           campaigns: exportCampaignOptions,
@@ -2135,21 +2194,6 @@ export default function DashboardPage() {
           limit: true,
         }}
       />
-    </div>
-  );
-}
-
-function LoadingSkeleton() {
-  return (
-    <div className="space-y-6 max-w-[1600px] mx-auto" dir={dashDir()}>
-      <div className="h-16 rounded-lg bg-slate-200 animate-pulse" />
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-        {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="h-24 rounded-lg bg-slate-200 animate-pulse" />
-        ))}
-      </div>
-      <div className="h-[480px] rounded-lg bg-slate-200 animate-pulse" />
-      <div className="h-64 rounded-lg bg-slate-200 animate-pulse" />
     </div>
   );
 }

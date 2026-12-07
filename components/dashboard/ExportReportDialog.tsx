@@ -61,6 +61,8 @@ export interface ExportReportDialogProps {
   description?: string;
   /** Initial values copied from the page filters when the dialog opens. */
   defaults: ExportFormState;
+  /** Page filters the report applies but this form has no control for, and anything it cannot apply. */
+  notes?: string[];
   /** Lookup data for the dropdowns. */
   options: {
     categories?: ExportFilterOption[];
@@ -102,6 +104,13 @@ export interface ExportFormState {
   locale: string;
   country: string;
   provider?: string;
+  /** Carried from the page as-is; the form has no control for them. */
+  source?: string;
+  userId?: string;
+  /** "accounting" files a settled donation under the day it was paid, as the dashboard list does. */
+  dateBasis?: "accounting";
+  /** Leave out a failed attempt the donor later completed, as the dashboard list does. */
+  hideRecoveredFailures?: boolean;
   subscriptionOnly: boolean;
   sortBy: "date" | "amount";
   sortOrder: "asc" | "desc";
@@ -164,6 +173,10 @@ function buildQuery(endpoint: string, state: ExportFormState, fields: ExportRepo
   if (fields.locale && state.locale !== "all") params.set("locale", state.locale);
   if (fields.country && state.country !== "all") params.set("country", state.country);
   if (state.provider && state.provider !== "all") params.set("provider", state.provider);
+  if (state.source && state.source !== "all") params.set("source", state.source);
+  if (state.userId && state.userId !== "all") params.set("userId", state.userId);
+  if (state.dateBasis && params.has("start") && params.has("end")) params.set("dateBasis", state.dateBasis);
+  if (state.hideRecoveredFailures) params.set("hideRecoveredFailures", "1");
   if (fields.subscriptionOnly && state.subscriptionOnly) params.set("subscriptionOnly", "true");
   if (fields.sort) {
     params.set("sortBy", state.sortBy);
@@ -203,7 +216,7 @@ async function triggerDownload(url: string): Promise<void> {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function ExportReportDialog(props: ExportReportDialogProps) {
-  const { open, onOpenChange, endpoint, title, description, defaults, options, enabledFields } = props;
+  const { open, onOpenChange, endpoint, title, description, defaults, options, enabledFields, notes } = props;
   const [state, setState] = useState<ExportFormState>(defaults);
   const [downloading, setDownloading] = useState(false);
 
@@ -572,6 +585,12 @@ export function ExportReportDialog(props: ExportReportDialogProps) {
             <li>{dt("KPI شاملة: عدد العمليات، الناجحة، الفاشلة، متبرعون فريدون")}</li>
           </ul>
         </div>
+
+        {notes?.length ? (
+          <ul className="mt-2 space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-start text-xs text-amber-900">
+            {notes.map((note) => <li key={note}>{note}</li>)}
+          </ul>
+        ) : null}
 
         <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={downloading}>

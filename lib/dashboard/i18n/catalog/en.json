@@ -10281,5 +10281,9 @@
   "مرجع الإعلان في مدير إعلانات ميتا": "Ad reference in Meta Ads Manager",
   "نسخ رقم {0}": "Copy the {0} ID",
   "الرابط لا يحمل رقمًا": "The link carries no ID",
-  "انسخ الرقم والصقه في خانة البحث في مدير الإعلانات للوصول إلى العنصر نفسه. الأسماء منقولة من رابط الإعلان وقد تختلف عن أسمائه هناك.": "Copy the ID and paste it into the Ads Manager search to open that exact item. The names come from the ad's link and may differ from its names there."
+  "انسخ الرقم والصقه في خانة البحث في مدير الإعلانات للوصول إلى العنصر نفسه. الأسماء منقولة من رابط الإعلان وقد تختلف عن أسمائه هناك.": "Copy the ID and paste it into the Ads Manager search to open that exact item. The names come from the ad's link and may differ from its names there.",
+  "هذا التوزيع لا يطبّق فلاتر المصدر والنوع والحالة والمتبرع؛ يطبّق الفترة والفئة والمشروع واللغة والدولة والبوابة فقط.": "This split does not apply the source, type, status and donor filters; it applies only the period, category, project, language, country and gateway.",
+  "{0} ({1} مختارة)": "{0} ({1} selected)",
+  "يطبّق التقرير أيضًا فلاتر الصفحة التالية: {0}.": "The report also applies these page filters: {0}.",
+  "البحث النصي في الجدول لا يُطبَّق على التقرير؛ سيشمل كل ما يطابق الفلاتر.": "The table's text search is not applied to the report; it will include everything that matches the filters."
 }
