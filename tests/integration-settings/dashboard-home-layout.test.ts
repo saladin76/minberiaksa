@@ -34,6 +34,6 @@ test("the language filter offers every site language and the two riyals are told
 });
 
 test("phones get two indicator cards per row and the amount axis has room", () => {
-  assert.match(fs.readFileSync("components/dashboard/HomeDonationSummary.tsx", "utf8"), /grid grid-cols-2 gap-2/);
+  assert.match(fs.readFileSync("components/dashboard/HomeDonationSummary.tsx", "utf8"), /grid grid-cols-1 gap-2 min-\[360px\]:grid-cols-2/, "two per row from 360px; one below, where a release gate measures 320px");
   assert.equal((page.match(/formatInSelectedCurrency\(Number\(v\), true\)\}\s*width=\{76\}/g) ?? []).length, 4);
 });

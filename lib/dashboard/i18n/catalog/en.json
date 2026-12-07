@@ -10291,5 +10291,6 @@
   "محاولات فاشلة لهذا المتبرع خلال 24 ساعة قبل هذا التبرع؛ تبقى في ملفه ولا تُحسب ضمن التبرعات الفاشلة.": "Failed attempts by this donor in the 24 hours before this donation; they stay in the donor's file and are not counted among failed donations.",
   "ر.س": "SAR",
   "ر.ق": "QAR",
-  "بحث بالاسم أو الهاتف أو البريد…": "Search by name, phone or email…"
+  "بحث بالاسم أو الهاتف أو البريد…": "Search by name, phone or email…",
+  "{0} فلاتر مفعّلة": "{0} filters active"
 }
