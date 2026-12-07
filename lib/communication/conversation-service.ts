@@ -358,6 +358,12 @@ const TIMELINE_PAGE = 60;
  * Paged at the database, and scoped to the business number, so a donor with thousands of messages
  * loads a page rather than an arbitrary 500-row window of the whole archive.
  */
+/** Where a page that was cut on one or both sides is complete from: the later of the two cut points. */
+export function pageFloor(eventCut: Date | null | undefined, deliveryCut: Date | null | undefined): string | null {
+  const cuts = [eventCut, deliveryCut].filter((d): d is Date => d instanceof Date && !Number.isNaN(d.getTime())).map(d => d.getTime());
+  return cuts.length ? new Date(Math.max(...cuts)).toISOString() : null;
+}
+
 export async function getConversation(
   idOrPhone: string,
   opts: { limit?: number; before?: string | Date | null } = {},
@@ -443,6 +449,13 @@ export async function getConversation(
     for (const delivery of deliveries) if (delivery.senderId) { resolvedSenderId = delivery.senderId; break; }
   }
   timeline.sort((a, b) => (a.at ?? "").localeCompare(b.at ?? ""));
+  /* The two sources are cut separately, so the page is only complete back to the later of the two cuts.
+     Anything older stays for the next page; otherwise the cut side's messages would be missing in between. */
+  const floor = pageFloor(
+    events.length > limit ? events[limit - 1].receivedAt : null,
+    deliveries.length > limit ? deliveries[limit - 1].createdAt : null,
+  );
+  const page = floor ? timeline.filter(item => !item.at || item.at >= floor) : timeline;
 
   const matches = donorMap.get(phoneDigits(phone)) ?? [];
   return {
@@ -450,10 +463,10 @@ export async function getConversation(
     phone: normalizePhoneE164(phone) ?? phone,
     donor: matches.length === 1 ? matches[0] : null,
     unresolved: matches.length !== 1,
-    timeline,
+    timeline: page,
     sender: resolvedSenderId ? senders.get(resolvedSenderId) ?? null : null,
     hasMore,
-    oldestAt: timeline.length ? timeline[0].at : null,
+    oldestAt: floor ?? (page.length ? page[0].at : null),
   };
 }
 

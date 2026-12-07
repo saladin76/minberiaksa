@@ -68,22 +68,36 @@ function localizedBody(tpl: TemplateRow, locale: string | null | undefined): str
 const fill = (text: string, values: Record<string, string>) => text.replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (m, key: string) => values[key] ?? m);
 
 /** Approved templates this conversation's number can send, in the conversation's language first. */
-export async function conversationTemplates(conversationId: string, locale: string, name: string | null): Promise<{ ok: true; templates: Array<{ id: string; name: string; language: string; preview: string }> } | { ok: false; reason: string }> {
+/** The greeting family: the approved message meant for opening (or re-opening) a conversation. */
+export const isOpenerTemplate = (name: string | null | undefined) => /^mia_greeting_/.test(String(name ?? ""));
+type Sendable = { id: string; name: string; language: string; preview: string; opener: boolean };
+
+export async function conversationTemplates(conversationId: string, locale: string, name: string | null): Promise<{ ok: true; templates: Sendable[]; openerBlocked: "MARKETING_OPTED_OUT" | "NEEDS_NAME" | null } | { ok: false; reason: string }> {
   const sender = await conversationSender(conversationId);
   if (!sender.ok) return sender;
   const { resolveMetaTemplateMapping } = await import("./automatic-message-dispatcher");
   const rows = (await prisma.whatsappTemplate.findMany({ select: { id: true, provider: true, name: true, body: true, variables: true, header: true, translations: true }, take: 200 })) as unknown as TemplateRow[];
   const values = { "user.name": name?.trim() || "", "user.phone": sender.to };
   const optedOut = await marketingOptedOut(sender.to);
-  const out: Array<{ id: string; name: string; language: string; preview: string }> = [];
+  const out: Sendable[] = [];
+  let openerBlocked: "MARKETING_OPTED_OUT" | "NEEDS_NAME" | null = null;
+  const { buildMetaComponents } = await import("./providers/meta-whatsapp/parameters");
   for (const tpl of rows) {
     const mapping = await resolveMetaTemplateMapping(tpl, locale, sender.businessAccountId).catch(() => null);
     if (!mapping) continue;
+    const opener = isOpenerTemplate(tpl.name);
+    if (mapping.category === "MARKETING" && optedOut && opener) openerBlocked = "MARKETING_OPTED_OUT";
     if (mapping.category === "MARKETING" && optedOut) continue;
-    out.push({ id: tpl.id, name: String(tpl.name ?? mapping.name), language: mapping.language, preview: fill(localizedBody(tpl, mapping.resolvedLocale), values).slice(0, 600) });
+    /* Offer only what can actually leave: a template that needs a donation's details would be refused on send. */
+    const sendable = buildMetaComponents({
+      componentsSchema: mapping.componentsSchema, values, positionalNames: mapping.positionalNames, scopedNames: mapping.scopedNames,
+      headerMediaUrl: mapping.headerMediaUrl, headerMediaFilename: mapping.headerMediaFilename, headerLocation: mapping.headerLocation,
+    });
+    if (!sendable.ok) { if (opener) openerBlocked = "NEEDS_NAME"; continue; }
+    out.push({ id: tpl.id, name: String(tpl.name ?? mapping.name), language: mapping.language, preview: fill(localizedBody(tpl, mapping.resolvedLocale), values).slice(0, 600), opener });
   }
-  out.sort((a, b) => Number(!a.language.startsWith(locale)) - Number(!b.language.startsWith(locale)) || a.name.localeCompare(b.name));
-  return { ok: true, templates: out };
+  out.sort((a, b) => Number(b.opener) - Number(a.opener) || Number(!a.language.startsWith(locale)) - Number(!b.language.startsWith(locale)) || a.name.localeCompare(b.name));
+  return { ok: true, templates: out, openerBlocked: out.some((t) => t.opener) ? null : openerBlocked };
 }
 
 export async function sendConversationTemplate(conversationId: string, templateId: string, locale: string, name: string | null, actor?: { actorId?: string | null } | null): Promise<ConversationTemplateResult> {
@@ -122,7 +136,7 @@ export async function sendConversationTemplate(conversationId: string, templateI
   const archived = await markDeliveryStatus(created.data.id, "SENT", { providerMessageId: res.providerMessageId });
   if (!archived.ok) return { ok: false, reason: "ACCEPTED_UNRECORDED" };
   void import("./inbox-conversations")
-    .then((m) => m.touchOutbound({ senderId: sender.senderId, phone: sender.to, text: renderedBody, at: new Date() }))
+    .then((m) => m.touchOutbound({ senderId: sender.senderId, phone: sender.to, text: renderedBody, at: new Date(), open: { language: locale, name } }))
     .catch(() => undefined);
   return { ok: true, deliveryId: created.data.id, providerMessageId: res.providerMessageId };
 }

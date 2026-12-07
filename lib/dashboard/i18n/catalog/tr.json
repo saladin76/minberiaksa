@@ -10236,5 +10236,20 @@
   "سبب غير مصنَّف": "Sınıflandırılmamış neden",
   "رسالة البنك كما وردت": "Bankanın mesajı, geldiği gibi",
   "لم يُرجع البنك رسالة": "Banka mesaj döndürmedi",
-  "تبرع المتبرع بنجاح خلال 24 ساعة بعدها": "Bağışçı sonraki 24 saat içinde başarıyla bağış yaptı"
+  "تبرع المتبرع بنجاح خلال 24 ساعة بعدها": "Bağışçı sonraki 24 saat içinde başarıyla bağış yaptı",
+  "تعذّر تحميل الرسائل الأقدم.": "Önceki mesajlar yüklenemedi.",
+  "تعذّر حفظ التغيير على المحادثة. حاول مرة أخرى.": "Görüşmedeki değişiklik kaydedilemedi. Tekrar deneyin.",
+  "أنت:": "Siz:",
+  "عرض محادثات أقدم": "Daha eski görüşmeleri göster",
+  "عرض رسائل أقدم": "Önceki mesajları göster",
+  "أُرسلت الرسالة. يُفتح الرد الحر عندما يجيب المتبرع.": "Mesaj gönderildi. Bağışçı yanıtlayınca serbest yanıt açılır.",
+  "لا توجد محادثة مع هذا الرقم. تأكد أنه مكتوب بمفتاح الدولة.": "Bu numarayla görüşme yok. Ülke koduyla yazıldığından emin olun.",
+  "بدء محادثة مع": "Şununla görüşme başlat:",
+  "واتساب لا يسمح بالكتابة الحرة إلا خلال 24 ساعة من آخر رسالة للمتبرع. أرسل رسالة الترحيب المعتمدة الآن، وعندما يجيب يُفتح الرد الحر.": "WhatsApp serbest metne yalnızca bağışçının son mesajından sonraki 24 saat içinde izin verir. Onaylı karşılama mesajını şimdi gönderin; bağışçı yanıtlayınca serbest yanıt açılır.",
+  "رسالة فتح المحادثة": "Görüşme açılış mesajı",
+  "إرسال رسالة الترحيب": "Karşılama mesajını gönder",
+  "رسالة الترحيب تبدأ باسم المتبرع، ولا اسم مسجّل لهذا الرقم. اكتب الاسم لتُجهَّز الرسالة.": "Karşılama mesajı bağışçının adıyla başlar ve bu numara için kayıtlı ad yok. Mesajı hazırlamak için adı yazın.",
+  "تجهيز الرسالة": "Mesajı hazırla",
+  "هذا المتبرع ضغط «إيقاف» على رسائلنا، فلا يمكن بدء المحادثة معه. يُفتح الرد عندما يراسلنا هو.": "Bu bağışçı mesajlarımızda “Durdur”a bastı; görüşmeyi biz başlatamayız. Bağışçı bize yazınca yanıt açılır.",
+  "رسالة الترحيب غير معتمدة بلغة هذه المحادثة لهذا الرقم.": "Karşılama mesajı bu numara için bu görüşmenin dilinde onaylı değil."
 }
