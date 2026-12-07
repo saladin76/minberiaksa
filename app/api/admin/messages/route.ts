@@ -59,7 +59,27 @@ export async function GET(request: NextRequest) {
     const baseAnd: Record<string, unknown>[] = [];
     if (locale) baseWhere.locale = locale;
     if (search && search.length > 0) {
-      baseAnd.push({ body: { contains: search } });
+      // The sender, not only the text: name, e-mail or number, for guests and for registered donors alike.
+      const term = search.slice(0, 80);
+      const digits = /[a-z\u0600-\u06FF]/i.test(term) ? "" : term.replace(/\D/g, "").replace(/^0+/, "");
+      const users = await prisma.user
+        .findMany({
+          where: { OR: [
+            { name: { contains: term, mode: "insensitive" } },
+            { email: { contains: term, mode: "insensitive" } },
+            ...(digits.length >= 5 ? [{ phone: { contains: digits } }] : []),
+          ] },
+          select: { id: true },
+          take: 100,
+        })
+        .catch(() => []);
+      baseAnd.push({ OR: [
+        { body: { contains: term, mode: "insensitive" } },
+        { guestName: { contains: term, mode: "insensitive" } },
+        { guestEmail: { contains: term, mode: "insensitive" } },
+        ...(digits.length >= 5 ? [{ contactPhone: { contains: digits } }, { body: { contains: digits } }] : []),
+        ...(users.length ? [{ userId: { in: users.map((u) => u.id) } }] : []),
+      ] });
     }
     if (subject !== "all" && isMessageSubject(subject)) {
       if (subject === "GENERAL") {

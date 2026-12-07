@@ -27,7 +27,7 @@ const preview = (text: string | null | undefined) => String(text ?? "").replace(
 export type InboxConversation = {
   id: string; senderId: string; phone: string; name: string | null; donorUserId: string | null;
   language: InboxLanguage; languageSource: LanguageSource;
-  assigneeId: string | null; assigneeName: string | null; status: "OPEN" | "DONE";
+  assigneeId: string | null; assigneeName: string | null; status: "OPEN" | "DONE" | "SPAM";
   unreadCount: number; lastInboundAt: string | null; lastOutboundAt: string | null; lastMessageAt: string | null;
   lastPreview: string; lastDirection: "in" | "out" | null; windowExpiresAt: string | null;
 };
@@ -49,7 +49,7 @@ const toConversation = (d: Record<string, unknown>): InboxConversation => {
     donorUserId: typeof d.donorUserId === "string" ? d.donorUserId : null,
     language: isInboxLanguage(d.language) ? d.language : "en", languageSource: (d.languageSource as LanguageSource) ?? "default",
     assigneeId: typeof d.assigneeId === "string" ? d.assigneeId : null, assigneeName: typeof d.assigneeName === "string" ? d.assigneeName : null,
-    status: d.status === "DONE" ? "DONE" : "OPEN", unreadCount: typeof d.unreadCount === "number" ? d.unreadCount : 0,
+    status: d.status === "DONE" || d.status === "SPAM" ? d.status : "OPEN", unreadCount: typeof d.unreadCount === "number" ? d.unreadCount : 0,
     lastInboundAt: iso(d.lastInboundAt), lastOutboundAt: iso(d.lastOutboundAt), lastMessageAt: iso(d.lastMessageAt),
     lastPreview: String(d.lastPreview ?? ""), lastDirection: d.lastDirection === "in" || d.lastDirection === "out" ? d.lastDirection : null,
     windowExpiresAt: iso(d.windowExpiresAt),
@@ -110,11 +110,11 @@ export async function touchOutbound(input: { senderId: string | null; phone: str
   } }] });
 }
 
-export type InboxFilter = { language?: InboxLanguage | "all"; view?: "all" | "mine" | "unread" | "done"; userId?: string | null; q?: string; limit?: number; before?: string | null };
+export type InboxFilter = { language?: InboxLanguage | "all"; view?: "all" | "mine" | "unread" | "done" | "spam"; userId?: string | null; q?: string; limit?: number; before?: string | null };
 export async function listInboxConversations(f: InboxFilter): Promise<InboxConversation[]> {
   const sid = await inboxSenderId();
   if (!sid) return [];
-  const filter: Record<string, unknown> = { senderId: sid, status: f.view === "done" ? "DONE" : "OPEN" };
+  const filter: Record<string, unknown> = { senderId: sid, status: f.view === "done" ? "DONE" : f.view === "spam" ? "SPAM" : "OPEN" };
   if (f.language && f.language !== "all") filter.language = f.language;
   if (f.view === "mine") filter.assigneeId = f.userId ?? "__none__";
   if (f.view === "unread") filter.unreadCount = { $gt: 0 };
@@ -142,6 +142,7 @@ export async function updateInboxConversation(id: string, patch: { assigneeId?: 
   if (patch.assigneeId !== undefined) { $set.assigneeId = patch.assigneeId; $set.assigneeName = patch.assigneeId ? patch.assigneeName ?? null : null; }
   if (patch.language !== undefined) { if (!isInboxLanguage(patch.language)) throw new Error("INVALID_LANGUAGE"); $set.language = patch.language; $set.languageSource = "manual"; }
   if (patch.read === true) $set.unreadCount = 0;
-  if (patch.status !== undefined) { if (patch.status !== "OPEN" && patch.status !== "DONE") throw new Error("INVALID_STATUS"); $set.status = patch.status; }
+  if (patch.status !== undefined) { /* SPAM only hides the conversation from the open list (owner, 2026-12-07): the number is not blocked, and a new message brings it back. */
+    if (patch.status !== "OPEN" && patch.status !== "DONE" && patch.status !== "SPAM") throw new Error("INVALID_STATUS"); $set.status = patch.status; }
   await raw({ update: COLLECTION, updates: [{ q: { _id: id }, u: { $set } }] });
 }

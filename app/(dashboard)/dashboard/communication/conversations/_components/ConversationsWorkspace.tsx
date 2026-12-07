@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dt } from "@/lib/dashboard/i18n";
+import { useViewUserProfile } from "@/context/ViewUserProfileContext";
 import { InboxAttachments, type InboxAttachment } from "../../inbox/_components/InboxAttachments";
 import { InboxMedia } from "../../inbox/_components/InboxMedia";
 import { inboxAlertsEnabled, notificationPermission, requestNotificationPermission, setInboxAlertsEnabled } from "@/lib/communication/inbox-alerts";
@@ -15,14 +16,14 @@ const TEMPLATE_ERRORS: Record<string, string> = {
 };
 
 type Lang = "ar" | "tr" | "fr" | "en";
-type View = "all" | "mine" | "unread" | "done";
+type View = "all" | "mine" | "unread" | "done" | "spam";
 type Conversation = {
   id: string; phone: string; name: string | null; language: Lang; assigneeId: string | null; assigneeName: string | null;
-  status: "OPEN" | "DONE"; unreadCount: number; lastMessageAt: string | null; lastPreview: string; lastDirection: "in" | "out" | null; windowExpiresAt: string | null;
+  status: "OPEN" | "DONE" | "SPAM"; unreadCount: number; lastMessageAt: string | null; lastPreview: string; lastDirection: "in" | "out" | null; windowExpiresAt: string | null;
 };
 type Counts = Record<Lang | "all" | "mine", number>;
 type TimelineItem = { id: string; kind: "inbound" | "outbound" | "status"; at: string | null; text: string | null; status: string | null; media?: { kind: string; mediaId: string | null; mimeType: string | null; filename: string | null; caption: string | null } | null };
-type Detail = { id: string; phone: string; timeline: TimelineItem[]; donor: { name: string | null; doNotContact: boolean } | null; hasMore: boolean; oldestAt: string | null };
+type Detail = { id: string; phone: string; timeline: TimelineItem[]; donor: { userId?: string | null; name: string | null; doNotContact: boolean; totalDonations?: number | null } | null; hasMore: boolean; oldestAt: string | null };
 type ReplyWindow = { open: boolean; remainingMs: number };
 
 const LANGS: Array<{ key: Lang; label: string; flag: string }> = [
@@ -59,6 +60,7 @@ function Ticks({ status }: { status: string | null }) {
 }
 
 export function ConversationsWorkspace({ currentUserId }: { currentUserId: string | null }) {
+  const { openUserProfile } = useViewUserProfile();
   const [lang, setLang] = useState<Lang | "all">("all");
   const [view, setView] = useState<View>("all");
   const [q, setQ] = useState(""), [query, setQuery] = useState("");
@@ -241,7 +243,7 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
     setPinned((p) => (p && p.id === activeId ? {
       ...p,
       ...(typeof body.language === "string" ? { language: body.language as Lang } : {}),
-      ...(typeof body.status === "string" ? { status: body.status as "OPEN" | "DONE" } : {}),
+      ...(typeof body.status === "string" ? { status: body.status as "OPEN" | "DONE" | "SPAM" } : {}),
       ...(body.unassign ? { assigneeId: null, assigneeName: null } : {}),
       ...(body.assignToMe ? { assigneeId: currentUserId } : {}),
       ...(typeof body.assigneeId === "string" ? { assigneeId: body.assigneeId, assigneeName: (body.assigneeName as string | null) ?? null } : {}),
@@ -284,9 +286,9 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
               </button>))}
           </div>
           <div className="flex gap-1 text-xs">
-            {(["all", "mine", "unread", "done"] as const).map((v) => (
+            {(["all", "mine", "unread", "done", "spam"] as const).map((v) => (
               <button key={v} type="button" onClick={() => setView(v)} className={`rounded px-2 py-1 ${view === v ? "bg-slate-800 text-white" : "text-slate-600 hover:bg-slate-100"}`}>
-                {v === "all" ? dt("المفتوحة") : v === "mine" ? dt("المعيّنة لي") : v === "unread" ? dt("غير المقروءة") : dt("المنتهية")}{v === "mine" && counts?.mine ? ` · ${counts.mine}` : ""}
+                {v === "all" ? dt("المفتوحة") : v === "mine" ? dt("المعيّنة لي") : v === "unread" ? dt("غير المقروءة") : v === "done" ? dt("المنتهية") : dt("المزعجة")}{v === "mine" && counts?.mine ? ` · ${counts.mine}` : ""}
               </button>))}
           </div>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={dt("بحث بالاسم أو الرقم أو نص الرسالة")} className="w-full rounded-lg bg-slate-100 px-3 py-2 text-sm outline-none" />
@@ -333,6 +335,7 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
               <b className="block truncate text-sm" dir="auto">{displayName(active)}</b>
               <span className="text-xs text-slate-500" dir="ltr">{active.phone}</span>
               {detail?.donor?.doNotContact ? <span className="ms-2 rounded bg-red-100 px-1.5 text-[10px] text-red-700">{dt("طلب عدم التواصل")}</span> : null}
+              {detail?.donor?.userId ? <button type="button" data-open-donor onClick={() => void openUserProfile(detail.donor!.userId!)} className="ms-2 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100">{dt("ملف المتبرع")}</button> : detail ? <span className="ms-2 text-[10px] text-slate-400">{dt("غير مرتبط بمتبرع")}</span> : null}
             </span>
             <span className={`rounded-full px-2 py-1 text-[11px] ${replyWindow?.open ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>⏱ {windowLabel}</span>
             <button type="button" onClick={() => setShowTools((v) => !v)} className={`grid h-9 w-9 place-items-center rounded-full text-lg md:hidden ${showTools ? "bg-slate-200" : "bg-slate-100"}`} aria-expanded={showTools} aria-label={dt("أدوات المحادثة")}>⋯</button>
@@ -346,6 +349,7 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
               {staff.map((s) => <option key={s.id} value={s.id}>{s.id === currentUserId ? `${s.name} (${dt("أنا")})` : s.name}</option>)}
             </select>
             <button type="button" onClick={() => void patch({ status: active.status === "DONE" ? "OPEN" : "DONE" })} className={`rounded px-2 py-1 text-xs font-bold ${active.status === "DONE" ? "bg-slate-200" : "bg-emerald-700 text-white"}`}>{active.status === "DONE" ? dt("إعادة فتح") : dt("تم ✓")}</button>
+            <button type="button" data-spam onClick={() => void patch({ status: active.status === "SPAM" ? "OPEN" : "SPAM" })} title={dt("تخفي المحادثة من القائمة دون حظر الرقم")} className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-700 hover:bg-slate-200">{active.status === "SPAM" ? dt("إلغاء الإخفاء") : dt("مزعجة")}</button>
             </div>
           </header>
 

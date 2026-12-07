@@ -10323,5 +10323,12 @@
   "رسالة الترحيب تبدأ باسم المتبرع، ولا اسم مسجّل لهذا الرقم. اكتب الاسم لتُجهَّز الرسالة.": "The greeting starts with the donor's name and none is recorded for this number. Type the name to prepare the message.",
   "تجهيز الرسالة": "Prepare the message",
   "هذا المتبرع ضغط «إيقاف» على رسائلنا، فلا يمكن بدء المحادثة معه. يُفتح الرد عندما يراسلنا هو.": "This donor pressed “Stop” on our messages, so we cannot start the conversation. Replies open when the donor writes to us.",
-  "رسالة الترحيب غير معتمدة بلغة هذه المحادثة لهذا الرقم.": "The greeting is not approved in this conversation's language for this number."
+  "رسالة الترحيب غير معتمدة بلغة هذه المحادثة لهذا الرقم.": "The greeting is not approved in this conversation's language for this number.",
+  "المزعجة": "Spam",
+  "ملف المتبرع": "Donor file",
+  "غير مرتبط بمتبرع": "Not linked to a donor",
+  "تخفي المحادثة من القائمة دون حظر الرقم": "Hides the conversation from the list without blocking the number",
+  "إلغاء الإخفاء": "Unhide",
+  "مزعجة": "Spam",
+  "ابحث بالاسم أو البريد أو الهاتف أو نص الرسالة…": "Search by name, e-mail, phone or message text…"
 }

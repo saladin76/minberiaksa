@@ -295,7 +295,7 @@ export function InboundMessagesView() {
       <FilterBar
         searchValue={searchInput}
         onSearchChange={setSearchInput}
-        searchPlaceholder={dt("ابحث في نص الرسائل…")}
+        searchPlaceholder={dt("ابحث بالاسم أو البريد أو الهاتف أو نص الرسالة…")}
         actions={
           <Button
             variant="outline"
