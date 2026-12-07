@@ -10,6 +10,7 @@ import { DashboardFilterPanel } from "@/components/dashboard/DashboardFilterPane
 import { normalizeDashboardCampaignFilterOptions, dashboardCampaignBelongsToCategory } from "@/lib/dashboard/home-campaign-filter";
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useLocale } from "next-intl";
+import { SUPPORTED_LOCALES } from "@/lib/locales";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -380,9 +381,7 @@ export default function DashboardPage() {
   /** Applied donor search (name or email) for the أحدث التبرعات table  server-side, not a page filter. */
   const [donationsSearch, setDonationsSearch] = useState("");
   const [donationsTypeFilter, setDonationsTypeFilter] = useState<"all" | "ONE_TIME" | "MONTHLY">("all");
-  const [donationLocaleFilter, setDonationLocaleFilter] = useState<
-    "all" | "ar" | "en" | "fr" | "tr" | "id" | "pt" | "es" | "de" | "__unset"
-  >("all");
+  const [donationLocaleFilter, setDonationLocaleFilter] = useState<string>("all");
   const [donationCountryFilter, setDonationCountryFilter] = useState<string>("all");
   const [donationProviderFilter, setDonationProviderFilter] = useState("all");
   const [donationSourceFilter, setDonationSourceFilter] = useState("all");
@@ -400,7 +399,7 @@ export default function DashboardPage() {
     if (f.selectedCategory) setSelectedCategory(f.selectedCategory);
     if (f.selectedCampaign) setSelectedCampaign(f.selectedCampaign);
     if (f.donationSourceFilter) setDonationSourceFilter(f.donationSourceFilter);
-    if (f.donationLocaleFilter) setDonationLocaleFilter(f.donationLocaleFilter as typeof donationLocaleFilter);
+    if (f.donationLocaleFilter) setDonationLocaleFilter(f.donationLocaleFilter);
     if (f.donationCountryFilter) setDonationCountryFilter(f.donationCountryFilter);
     if (f.donationProviderFilter) setDonationProviderFilter(f.donationProviderFilter);
     if (f.donationsStatusFilter) setDonationsStatusFilter(f.donationsStatusFilter as typeof donationsStatusFilter);
@@ -916,19 +915,16 @@ export default function DashboardPage() {
     () => countryOptions.map((c) => ({ value: c.code, label: c.code })),
     [countryOptions]
   );
-  const exportLocaleOptions = useMemo(
-    () => [
-      { value: "ar", label: dt("العربية") },
-      { value: "en", label: "English" },
-      { value: "tr", label: "Türkçe" },
-      { value: "fr", label: "Français" },
-      { value: "id", label: "Bahasa" },
-      { value: "pt", label: "Português" },
-      { value: "es", label: "Español" },
-      { value: "de", label: "Deutsch" },
-    ],
+  /** Every language the site is served in, each under its own name. The list used to stop at eight of nineteen. */
+  const siteLocaleOptions = useMemo(
+    () => SUPPORTED_LOCALES.map((code) => {
+      let label: string = code.toUpperCase();
+      try { label = new Intl.DisplayNames([code], { type: "language" }).of(code) ?? label; } catch { /* keep the code */ }
+      return { value: code as string, label };
+    }),
     []
   );
+  const exportLocaleOptions = siteLocaleOptions;
 
   // The statistics request feeds only the all-time band and the projects/categories split. While it loads,
   // or when it fails, those two say so in place; the indicators, chart, filters and list do not depend on it.
@@ -1041,6 +1037,268 @@ export default function DashboardPage() {
           />
         )}
 
+        {/* Filters sit above the indicators, chart and list they control (they used to follow the chart). */}
+        <Card className="border-border shadow-sm">
+          <CardHeader className="py-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between flex-row-reverse">
+              <CardTitle className="text-sm font-semibold text-slate-700 flex items-center gap-2 justify-end">
+                <Search className="w-4 h-4 shrink-0" />
+                <span>{dt("تصفية النتائج")}</span>
+              </CardTitle>
+              <DonationsFilterActions
+                canEditDonations={canEditDonations}
+                canExportReports={canExportReports}
+                onCreateDonation={() => donationActions.openCreate()}
+                onExportReport={() => setExportOpen(true)}
+              />
+            </div>
+          </CardHeader>
+          <CardContent className="pt-0 space-y-4" dir={dashDir()}>
+            <DashboardFilterPanel>
+            {/* Time span lives with the other filters rather than in a sticky bar of its own:
+                one place to change what the page is showing, instead of two controls in two
+                locations writing the same scope. */}
+            <DashboardFilterBar
+              // It renders its own card by default; nested inside this one it must drop that
+              // chrome or the page shows a card inside a card.
+              className="rounded-none border-0 bg-transparent p-0 shadow-none sm:p-0"
+              periods={(Object.keys(PERIOD_LABELS) as ChartPeriod[]).map((p) => ({
+                value: p,
+                label: PERIOD_LABELS[p],
+              }))}
+              period={chartPeriod}
+              onPeriodChange={(p) => {
+                setChartPeriod(p);
+                if (p === "custom") {
+                  const endKey = istanbulTodayKey();
+                  setDateTo(endKey);
+                  setDateFrom(istanbulAddCalendarDaysKey(endKey, -30));
+                } else {
+                  setDateFrom("");
+                  setDateTo("");
+                }
+              }}
+              customValue={"custom" as ChartPeriod}
+              dateFrom={dateFrom}
+              dateTo={dateTo}
+              onDateFromChange={setDateFrom}
+              onDateToChange={setDateTo}
+              activeFilters={[
+                selectedCategory !== "all" && {
+                  id: "category",
+                  label: dt("الفئة"),
+                  value: pickList(selectedCategory).map((id) => categories.find((c) => c.id === id)?.name ?? id).join("، "),
+                  onClear: () => setSelectedCategory("all"),
+                },
+                selectedCampaign !== "all" && {
+                  id: "campaign",
+                  label: dt("المشروع"),
+                  value: pickList(selectedCampaign).map((id) => campaigns.find((c) => c.id === id)?.title ?? id).join("، "),
+                  onClear: () => setSelectedCampaign("all"),
+                },
+                selectedUserId !== "all" && {
+                  id: "donor",
+                  label: dt("المتبرع"),
+                  value:
+                    users.find((u) => u.id === selectedUserId)?.name ||
+                    users.find((u) => u.id === selectedUserId)?.email ||
+                    selectedUserId,
+                  onClear: () => setSelectedUserId("all"),
+                },
+              ].filter(Boolean) as ActiveFilterChip[]}
+              onClearAll={
+                homeFiltersAreModified({
+                  categoryId: selectedCategory, campaignId: selectedCampaign,
+                  userId: selectedUserId, period: chartPeriod, dateFrom, dateTo,
+                  locale: donationLocaleFilter, country: donationCountryFilter,
+                  provider: donationProviderFilter, source: donationSourceFilter, status: donationsStatusFilter,
+                  donationType: donationsTypeFilter, donationSearch: donationsSearch,
+                })
+                  ? () => {
+                      setSelectedCategory("all");
+                      setSelectedCampaign("all");
+                      setSelectedUserId("all");
+                      setChartPeriod("month");
+                      setDateFrom("");
+                      setDateTo("");
+                      setDonationLocaleFilter("all");
+                      setDonationCountryFilter("all");
+                      setDonationProviderFilter("all");
+                      setDonationSourceFilter("all");
+                      setDonationsStatusFilter("RESOLVED");
+                      setDonationsTypeFilter("all");
+                      setDonationsSearch("");
+                      setUsersSearchInput("");
+                      setUsersSearchCommitted("");
+                      setDonationsPage(1);
+                    }
+                  : undefined
+              }
+            />
+
+
+<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+
+
+  {/* Saved views and campaign for this result */}
+  <div className="col-span-full flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-slate-200 bg-slate-50 p-2 text-xs">
+    <select value={activeViewId} onChange={(e) => { setActiveViewId(e.target.value); const v = savedViews.find((x) => x.id === e.target.value); if (v) applyView(v); }} className="h-8 rounded border border-slate-200 bg-white px-2">
+      <option value="">{dt("العروض المحفوظة…")}</option>
+      {savedViews.map((v) => <option key={v.id} value={v.id}>{v.name}{v.shared ? ` · ${dt("مشترك")}` : ""}{!v.mine && v.ownerName ? ` (${v.ownerName})` : ""}</option>)}
+    </select>
+    <button type="button" onClick={() => void saveView()} className="h-8 rounded border border-slate-300 bg-white px-3 hover:bg-slate-100">💾 {dt("حفظ الفلاتر")}</button>
+    {savedViews.find((x) => x.id === activeViewId)?.mine ? <button type="button" onClick={() => void deleteView()} className="h-8 rounded px-2 text-slate-500 hover:text-red-600">{dt("حذف العرض")}</button> : null}
+    <span className="flex-1" />
+    <button type="button" onClick={campaignForResult} className="h-8 rounded bg-emerald-700 px-3 font-bold text-white">📣 {dt("حملة لمتبرعي هذه النتيجة")}</button>
+  </div>
+
+  {/* Category — several at once (2026-11-21) */}
+  <MultiPick label={dt("الفئة")} allLabel={dt("جميع الفئات")} selected={pickList(selectedCategory)}
+    options={categories.map((c) => ({ value: c.id, label: c.name }))}
+    onChange={(next) => {
+      setSelectedCategory(pickValue(next));
+      if (next.length) setSelectedCampaign((cur) => pickValue(pickList(cur).filter((id) => { const c = campaigns.find((item) => item.id === id); return !c || next.some((cid) => dashboardCampaignBelongsToCategory(c, cid)); })));
+    }} />
+
+  {/* Campaign — several at once; limited to the chosen categories */}
+  <MultiPick label={dt("المشروع")} allLabel={dt("جميع المشاريع")} selected={pickList(selectedCampaign)} onChange={(next) => setSelectedCampaign(pickValue(next))}
+    options={campaigns.filter((c) => { const cats = pickList(selectedCategory); return cats.length === 0 || cats.some((cid) => dashboardCampaignBelongsToCategory(c, cid)); }).map((c) => ({ value: c.id, label: c.title }))} />
+
+  {/* Show donor selector again after the URL donor filter is cleared. */}
+  {selectedUserId === "all" && (
+    <div className="space-y-1 text-start">
+      <label className="text-[11px] font-semibold text-slate-600">
+        {dt("المتبرع")}</label>
+      <Select
+        value={selectedUserId}
+        onValueChange={(v) => {
+          setSelectedUserId(v);
+          if (v === "all") {
+            setUsersSearchInput("");
+            setUsersSearchCommitted("");
+            setUsers([]);
+          }
+        }}
+      >
+        <SelectTrigger className="w-full h-10 px-3 text-[13px] rounded-lg border-slate-200 bg-white shadow-sm transition-colors hover:border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/15">
+          <SelectValue placeholder={dt("اختر المستخدم")} />
+        </SelectTrigger>
+        <SelectContent>
+          <div className="p-2 border-b border-slate-100 flex gap-1.5 flex-row-reverse items-center">
+            <Input
+              placeholder={dt("بحث… ثم Enter أو زر البحث")}
+              value={usersSearchInput}
+              onChange={(e) => setUsersSearchInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  commitUsersSearch();
+                }
+              }}
+              className="w-full h-8 text-xs flex-1 min-w-0"
+            />
+            <button
+              type="button"
+              title={dt("بحث")}
+              disabled={usersSearchLoading}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                commitUsersSearch();
+              }}
+              className="shrink-0 h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-50"
+            >
+              {usersSearchLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" />
+              ) : (
+                <Search className="w-3.5 h-3.5 text-slate-600" />
+              )}
+            </button>
+          </div>
+          <SelectItem value="all" className="text-xs">{dt("الكل")}</SelectItem>
+          {users.map((u) => (
+            <SelectItem key={u.id} value={u.id} className="text-xs">
+              {u.name || u.email}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )}
+
+  {/* Chart Metric */}
+  <div className="space-y-1 text-start">
+    <label className="text-[11px] font-semibold text-slate-600">
+      {dt("القيمة")}</label>
+    <Select value={chartMetric} onValueChange={(v) => setChartMetric(v as ChartMetric)}>
+      <SelectTrigger className="w-full h-10 px-3 text-[13px] rounded-lg border-slate-200 bg-white shadow-sm transition-colors hover:border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/15">
+        <SelectValue placeholder={dt("اختر القيمة")} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="amount" className="text-xs">{dt("المبلغ")}</SelectItem>
+        <SelectItem value="teamSupport" className="text-xs">{dt("دعم الفريق")}</SelectItem>
+        <SelectItem value="fees" className="text-xs">{dt("الرسوم")}</SelectItem>
+      </SelectContent>
+    </Select>
+  </div>
+
+  {/* Donation source — several at once */}
+  <MultiPick label={dt("مصدر التبرع")} allLabel={dt("كل المصادر")} selected={pickList(donationSourceFilter)} onChange={(next) => setDonationSourceFilter(pickValue(next))}
+    options={[["facebook", "فيسبوك"], ["instagram", "إنستغرام"], ["whatsapp", "واتساب"], ["email", "البريد الإلكتروني"], ["google_ads", "إعلانات Google"], ["google_search", "بحث Google"], ["tiktok", "تيك توك"], ["direct", "مباشر"], ["other", "أخرى"], ["unknown", "غير معروف"]].map(([v, l]) => ({ value: v, label: dt(l) }))} />
+
+  {/* Site language — several at once */}
+  <MultiPick label={dt("لغة الموقع (التبرع)")} allLabel={dt("كل اللغات")} selected={pickList(donationLocaleFilter)} onChange={(next) => setDonationLocaleFilter(pickValue(next))}
+    options={[...siteLocaleOptions, { value: "__unset", label: dt("غير محدد") }]} />
+
+  {/* Donor country — several at once */}
+  <MultiPick label={dt("الدولة")} allLabel={dt("كل الدول")} selected={pickList(donationCountryFilter)} onChange={(next) => setDonationCountryFilter(pickValue(next))}
+    options={[...countryOptions.map((c) => ({ value: c.code, label: getCountryDisplayNameFromCode(c.code, locale || "ar"), count: c.count })), ...(countryUnsetCount > 0 ? [{ value: "__unset", label: dt("غير محدد"), count: countryUnsetCount }] : [])]} />
+
+  {/* Payment gateway — several at once */}
+  <MultiPick label={dt("بوابة الدفع")} allLabel={dt("كل البوابات")} selected={pickList(donationProviderFilter)} onChange={(next) => setDonationProviderFilter(pickValue(next))}
+    options={[...DONATION_PROVIDER_OPTIONS.map((o) => ({ value: o.value, label: o.value === "BANK_TRANSFER" ? dt("تحويل بنكي") : o.label })), { value: "__unset", label: dt("غير محدد") }]} />
+  <div className="space-y-1 text-start">
+    <label className="text-[11px] font-semibold text-slate-600">
+      {dt("حالة التبرع")}</label>
+    <Select value={donationsStatusFilter} onValueChange={(v) => setDonationsStatusFilter(v as typeof donationsStatusFilter)}>
+      <SelectTrigger className="w-full h-10 px-3 text-[13px] rounded-lg border-slate-200 bg-white shadow-sm transition-colors hover:border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/15">
+        <SelectValue placeholder={dt("الحالة")} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="RESOLVED" className="text-xs">{dt("ناجح وفاشل فقط")}</SelectItem>
+        <SelectItem value="PAID" className="text-xs">{dt("ناجح")}</SelectItem>
+        <SelectItem value="FAILED" className="text-xs">{dt("فاشل")}</SelectItem>
+        <SelectItem value="PENDING" className="text-xs">{dt("محاولات بحاجة لتحقق")}</SelectItem>
+        <SelectItem value="all" className="text-xs">{dt("كل الحالات (مع غير المحسومة)")}</SelectItem>
+      </SelectContent>
+    </Select>
+  </div>
+
+  {/* Donation Type Filter (ONE_TIME / MONTHLY) */}
+  <div className="space-y-1 text-start">
+    <label className="text-[11px] font-semibold text-slate-600">
+      {dt("نوع التبرع")}</label>
+    <Select value={donationsTypeFilter} onValueChange={(v) => setDonationsTypeFilter(v as typeof donationsTypeFilter)}>
+      <SelectTrigger className="w-full h-10 px-3 text-[13px] rounded-lg border-slate-200 bg-white shadow-sm transition-colors hover:border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/15">
+        <SelectValue placeholder={dt("النوع")} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all" className="text-xs">{dt("كل الأنواع")}</SelectItem>
+        <SelectItem value="ONE_TIME" className="text-xs">{dt("لمرة واحدة")}</SelectItem>
+        <SelectItem value="MONTHLY" className="text-xs">{dt("شهري")}</SelectItem>
+      </SelectContent>
+    </Select>
+  </div>
+
+</div>
+
+</DashboardFilterPanel>
+          </CardContent>
+
+
+
+        </Card>
+
         <section className="space-y-3" aria-label={dt("المؤشرات الأساسية")}>
           {chartError ? (
             <div role="alert" className="rounded-xl border border-rose-200 bg-white p-4 text-sm text-rose-700">
@@ -1094,7 +1352,8 @@ export default function DashboardPage() {
                             />
                             <YAxis
                               tick={{ fill: CHART_COLORS.text, fontSize: 11 }}
-                              tickFormatter={(v) => formatInSelectedCurrency(Number(v))}
+                              tickFormatter={(v) => formatInSelectedCurrency(Number(v), true)}
+                              width={76}
                               domain={[0, "auto"]}
                             />
                             <Tooltip
@@ -1150,7 +1409,7 @@ export default function DashboardPage() {
                                 );
                               }}
                             />
-                            <Legend />
+                            <Legend wrapperStyle={{ paddingTop: 14 }} />
                             <Bar
                               dataKey="amountOneTime"
                               fill="#025EB8"
@@ -1199,7 +1458,8 @@ export default function DashboardPage() {
                               yAxisId="amount"
                               orientation="left"
                               tick={{ fill: CHART_COLORS.text, fontSize: 11 }}
-                              tickFormatter={(v) => formatInSelectedCurrency(Number(v))}
+                              tickFormatter={(v) => formatInSelectedCurrency(Number(v), true)}
+                              width={76}
                               domain={[0, "auto"]}
                             />
                             <YAxis
@@ -1231,7 +1491,7 @@ export default function DashboardPage() {
                                 return [String(Math.round(Number(value))), dt("العدد")];
                               }}
                             />
-                            <Legend />
+                            <Legend wrapperStyle={{ paddingTop: 14 }} />
                             <Bar
                               yAxisId="amount"
                               dataKey={chartMetric}
@@ -1274,7 +1534,8 @@ export default function DashboardPage() {
                             yAxisId="amount"
                             orientation="right"
                             tick={{ fill: CHART_COLORS.text, fontSize: 11 }}
-                            tickFormatter={(v) => formatInSelectedCurrency(Number(v))}
+                            tickFormatter={(v) => formatInSelectedCurrency(Number(v), true)}
+                              width={76}
                           />
                           <YAxis
                             yAxisId="count"
@@ -1306,7 +1567,7 @@ export default function DashboardPage() {
                               return [String(Math.round(Number(value))), dt("العدد")];
                             }}
                           />
-                          <Legend />
+                          <Legend wrapperStyle={{ paddingTop: 14 }} />
                           <Line
                             yAxisId="amount"
                             type="monotone"
@@ -1361,7 +1622,8 @@ export default function DashboardPage() {
                             yAxisId="amount"
                             orientation="right"
                             tick={{ fill: CHART_COLORS.text, fontSize: 11 }}
-                            tickFormatter={(v) => formatInSelectedCurrency(Number(v))}
+                            tickFormatter={(v) => formatInSelectedCurrency(Number(v), true)}
+                              width={76}
                           />
                           <YAxis
                             yAxisId="count"
@@ -1393,7 +1655,7 @@ export default function DashboardPage() {
                               return [String(Math.round(Number(value))), dt("العدد")];
                             }}
                           />
-                          <Legend />
+                          <Legend wrapperStyle={{ paddingTop: 14 }} />
                           <Area
                             yAxisId="amount"
                             type="monotone"
@@ -1620,267 +1882,6 @@ export default function DashboardPage() {
           </Card>
         </section>
 
-        <Card className="border-border shadow-sm">
-          <CardHeader className="py-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between flex-row-reverse">
-              <CardTitle className="text-sm font-semibold text-slate-700 flex items-center gap-2 justify-end">
-                <Search className="w-4 h-4 shrink-0" />
-                <span>{dt("تصفية النتائج")}</span>
-              </CardTitle>
-              <DonationsFilterActions
-                canEditDonations={canEditDonations}
-                canExportReports={canExportReports}
-                onCreateDonation={() => donationActions.openCreate()}
-                onExportReport={() => setExportOpen(true)}
-              />
-            </div>
-          </CardHeader>
-          <CardContent className="pt-0 space-y-4" dir={dashDir()}>
-            <DashboardFilterPanel>
-            {/* Time span lives with the other filters rather than in a sticky bar of its own:
-                one place to change what the page is showing, instead of two controls in two
-                locations writing the same scope. */}
-            <DashboardFilterBar
-              // It renders its own card by default; nested inside this one it must drop that
-              // chrome or the page shows a card inside a card.
-              className="rounded-none border-0 bg-transparent p-0 shadow-none sm:p-0"
-              periods={(Object.keys(PERIOD_LABELS) as ChartPeriod[]).map((p) => ({
-                value: p,
-                label: PERIOD_LABELS[p],
-              }))}
-              period={chartPeriod}
-              onPeriodChange={(p) => {
-                setChartPeriod(p);
-                if (p === "custom") {
-                  const endKey = istanbulTodayKey();
-                  setDateTo(endKey);
-                  setDateFrom(istanbulAddCalendarDaysKey(endKey, -30));
-                } else {
-                  setDateFrom("");
-                  setDateTo("");
-                }
-              }}
-              customValue={"custom" as ChartPeriod}
-              dateFrom={dateFrom}
-              dateTo={dateTo}
-              onDateFromChange={setDateFrom}
-              onDateToChange={setDateTo}
-              activeFilters={[
-                selectedCategory !== "all" && {
-                  id: "category",
-                  label: dt("الفئة"),
-                  value: pickList(selectedCategory).map((id) => categories.find((c) => c.id === id)?.name ?? id).join("، "),
-                  onClear: () => setSelectedCategory("all"),
-                },
-                selectedCampaign !== "all" && {
-                  id: "campaign",
-                  label: dt("المشروع"),
-                  value: pickList(selectedCampaign).map((id) => campaigns.find((c) => c.id === id)?.title ?? id).join("، "),
-                  onClear: () => setSelectedCampaign("all"),
-                },
-                selectedUserId !== "all" && {
-                  id: "donor",
-                  label: dt("المتبرع"),
-                  value:
-                    users.find((u) => u.id === selectedUserId)?.name ||
-                    users.find((u) => u.id === selectedUserId)?.email ||
-                    selectedUserId,
-                  onClear: () => setSelectedUserId("all"),
-                },
-              ].filter(Boolean) as ActiveFilterChip[]}
-              onClearAll={
-                homeFiltersAreModified({
-                  categoryId: selectedCategory, campaignId: selectedCampaign,
-                  userId: selectedUserId, period: chartPeriod, dateFrom, dateTo,
-                  locale: donationLocaleFilter, country: donationCountryFilter,
-                  provider: donationProviderFilter, source: donationSourceFilter, status: donationsStatusFilter,
-                  donationType: donationsTypeFilter, donationSearch: donationsSearch,
-                })
-                  ? () => {
-                      setSelectedCategory("all");
-                      setSelectedCampaign("all");
-                      setSelectedUserId("all");
-                      setChartPeriod("month");
-                      setDateFrom("");
-                      setDateTo("");
-                      setDonationLocaleFilter("all");
-                      setDonationCountryFilter("all");
-                      setDonationProviderFilter("all");
-                      setDonationSourceFilter("all");
-                      setDonationsStatusFilter("RESOLVED");
-                      setDonationsTypeFilter("all");
-                      setDonationsSearch("");
-                      setUsersSearchInput("");
-                      setUsersSearchCommitted("");
-                      setDonationsPage(1);
-                    }
-                  : undefined
-              }
-            />
-
-
-<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-
-
-  {/* Saved views and campaign for this result */}
-  <div className="col-span-full flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-slate-200 bg-slate-50 p-2 text-xs">
-    <select value={activeViewId} onChange={(e) => { setActiveViewId(e.target.value); const v = savedViews.find((x) => x.id === e.target.value); if (v) applyView(v); }} className="h-8 rounded border border-slate-200 bg-white px-2">
-      <option value="">{dt("العروض المحفوظة…")}</option>
-      {savedViews.map((v) => <option key={v.id} value={v.id}>{v.name}{v.shared ? ` · ${dt("مشترك")}` : ""}{!v.mine && v.ownerName ? ` (${v.ownerName})` : ""}</option>)}
-    </select>
-    <button type="button" onClick={() => void saveView()} className="h-8 rounded border border-slate-300 bg-white px-3 hover:bg-slate-100">💾 {dt("حفظ الفلاتر")}</button>
-    {savedViews.find((x) => x.id === activeViewId)?.mine ? <button type="button" onClick={() => void deleteView()} className="h-8 rounded px-2 text-slate-500 hover:text-red-600">{dt("حذف العرض")}</button> : null}
-    <span className="flex-1" />
-    <button type="button" onClick={campaignForResult} className="h-8 rounded bg-emerald-700 px-3 font-bold text-white">📣 {dt("حملة لمتبرعي هذه النتيجة")}</button>
-  </div>
-
-  {/* Category — several at once (2026-11-21) */}
-  <MultiPick label={dt("الفئة")} allLabel={dt("جميع الفئات")} selected={pickList(selectedCategory)}
-    options={categories.map((c) => ({ value: c.id, label: c.name }))}
-    onChange={(next) => {
-      setSelectedCategory(pickValue(next));
-      if (next.length) setSelectedCampaign((cur) => pickValue(pickList(cur).filter((id) => { const c = campaigns.find((item) => item.id === id); return !c || next.some((cid) => dashboardCampaignBelongsToCategory(c, cid)); })));
-    }} />
-
-  {/* Campaign — several at once; limited to the chosen categories */}
-  <MultiPick label={dt("المشروع")} allLabel={dt("جميع المشاريع")} selected={pickList(selectedCampaign)} onChange={(next) => setSelectedCampaign(pickValue(next))}
-    options={campaigns.filter((c) => { const cats = pickList(selectedCategory); return cats.length === 0 || cats.some((cid) => dashboardCampaignBelongsToCategory(c, cid)); }).map((c) => ({ value: c.id, label: c.title }))} />
-
-  {/* Show donor selector again after the URL donor filter is cleared. */}
-  {selectedUserId === "all" && (
-    <div className="space-y-1 text-start">
-      <label className="text-[11px] font-semibold text-slate-600">
-        {dt("المستخدم")}</label>
-      <Select
-        value={selectedUserId}
-        onValueChange={(v) => {
-          setSelectedUserId(v);
-          if (v === "all") {
-            setUsersSearchInput("");
-            setUsersSearchCommitted("");
-            setUsers([]);
-          }
-        }}
-      >
-        <SelectTrigger className="w-full h-10 px-3 text-[13px] rounded-lg border-slate-200 bg-white shadow-sm transition-colors hover:border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/15">
-          <SelectValue placeholder={dt("اختر المستخدم")} />
-        </SelectTrigger>
-        <SelectContent>
-          <div className="p-2 border-b border-slate-100 flex gap-1.5 flex-row-reverse items-center">
-            <Input
-              placeholder={dt("بحث… ثم Enter أو زر البحث")}
-              value={usersSearchInput}
-              onChange={(e) => setUsersSearchInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  commitUsersSearch();
-                }
-              }}
-              className="w-full h-8 text-xs flex-1 min-w-0"
-            />
-            <button
-              type="button"
-              title={dt("بحث")}
-              disabled={usersSearchLoading}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                commitUsersSearch();
-              }}
-              className="shrink-0 h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-50"
-            >
-              {usersSearchLoading ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" />
-              ) : (
-                <Search className="w-3.5 h-3.5 text-slate-600" />
-              )}
-            </button>
-          </div>
-          <SelectItem value="all" className="text-xs">{dt("الكل")}</SelectItem>
-          {users.map((u) => (
-            <SelectItem key={u.id} value={u.id} className="text-xs">
-              {u.name || u.email}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  )}
-
-  {/* Chart Metric */}
-  <div className="space-y-1 text-start">
-    <label className="text-[11px] font-semibold text-slate-600">
-      {dt("القيمة")}</label>
-    <Select value={chartMetric} onValueChange={(v) => setChartMetric(v as ChartMetric)}>
-      <SelectTrigger className="w-full h-10 px-3 text-[13px] rounded-lg border-slate-200 bg-white shadow-sm transition-colors hover:border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/15">
-        <SelectValue placeholder={dt("اختر القيمة")} />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="amount" className="text-xs">{dt("المبلغ")}</SelectItem>
-        <SelectItem value="teamSupport" className="text-xs">{dt("دعم الفريق")}</SelectItem>
-        <SelectItem value="fees" className="text-xs">{dt("الرسوم")}</SelectItem>
-      </SelectContent>
-    </Select>
-  </div>
-
-  {/* Donation source — several at once */}
-  <MultiPick label={dt("مصدر التبرع")} allLabel={dt("كل المصادر")} selected={pickList(donationSourceFilter)} onChange={(next) => setDonationSourceFilter(pickValue(next))}
-    options={[["facebook", "فيسبوك"], ["instagram", "إنستغرام"], ["whatsapp", "واتساب"], ["email", "البريد الإلكتروني"], ["google_ads", "إعلانات Google"], ["google_search", "بحث Google"], ["tiktok", "تيك توك"], ["direct", "مباشر"], ["other", "أخرى"], ["unknown", "غير معروف"]].map(([v, l]) => ({ value: v, label: dt(l) }))} />
-
-  {/* Site language — several at once */}
-  <MultiPick label={dt("لغة الموقع (التبرع)")} allLabel={dt("كل اللغات")} selected={pickList(donationLocaleFilter)} onChange={(next) => setDonationLocaleFilter(pickValue(next) as typeof donationLocaleFilter)}
-    options={[["ar", dt("العربية")], ["en", "English"], ["fr", "Français"], ["tr", "Türkçe"], ["id", "Indonesia"], ["pt", "Português"], ["es", "Español"], ["de", "Deutsch"], ["__unset", dt("غير محدد")]].map(([v, l]) => ({ value: v, label: l }))} />
-
-  {/* Donor country — several at once */}
-  <MultiPick label={dt("الدولة")} allLabel={dt("كل الدول")} selected={pickList(donationCountryFilter)} onChange={(next) => setDonationCountryFilter(pickValue(next))}
-    options={[...countryOptions.map((c) => ({ value: c.code, label: getCountryDisplayNameFromCode(c.code, locale || "ar"), count: c.count })), ...(countryUnsetCount > 0 ? [{ value: "__unset", label: dt("غير محدد"), count: countryUnsetCount }] : [])]} />
-
-  {/* Payment gateway — several at once */}
-  <MultiPick label={dt("بوابة الدفع")} allLabel={dt("كل البوابات")} selected={pickList(donationProviderFilter)} onChange={(next) => setDonationProviderFilter(pickValue(next))}
-    options={[...DONATION_PROVIDER_OPTIONS.map((o) => ({ value: o.value, label: o.value === "BANK_TRANSFER" ? dt("تحويل بنكي") : o.label })), { value: "__unset", label: dt("غير محدد") }]} />
-  <div className="space-y-1 text-start">
-    <label className="text-[11px] font-semibold text-slate-600">
-      {dt("حالة التبرع")}</label>
-    <Select value={donationsStatusFilter} onValueChange={(v) => setDonationsStatusFilter(v as typeof donationsStatusFilter)}>
-      <SelectTrigger className="w-full h-10 px-3 text-[13px] rounded-lg border-slate-200 bg-white shadow-sm transition-colors hover:border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/15">
-        <SelectValue placeholder={dt("الحالة")} />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="RESOLVED" className="text-xs">{dt("ناجح وفاشل فقط")}</SelectItem>
-        <SelectItem value="PAID" className="text-xs">{dt("ناجح")}</SelectItem>
-        <SelectItem value="FAILED" className="text-xs">{dt("فاشل")}</SelectItem>
-        <SelectItem value="PENDING" className="text-xs">{dt("محاولات بحاجة لتحقق")}</SelectItem>
-        <SelectItem value="all" className="text-xs">{dt("كل الحالات (مع غير المحسومة)")}</SelectItem>
-      </SelectContent>
-    </Select>
-  </div>
-
-  {/* Donation Type Filter (ONE_TIME / MONTHLY) */}
-  <div className="space-y-1 text-start">
-    <label className="text-[11px] font-semibold text-slate-600">
-      {dt("نوع التبرع")}</label>
-    <Select value={donationsTypeFilter} onValueChange={(v) => setDonationsTypeFilter(v as typeof donationsTypeFilter)}>
-      <SelectTrigger className="w-full h-10 px-3 text-[13px] rounded-lg border-slate-200 bg-white shadow-sm transition-colors hover:border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/15">
-        <SelectValue placeholder={dt("النوع")} />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="all" className="text-xs">{dt("كل الأنواع")}</SelectItem>
-        <SelectItem value="ONE_TIME" className="text-xs">{dt("لمرة واحدة")}</SelectItem>
-        <SelectItem value="MONTHLY" className="text-xs">{dt("شهري")}</SelectItem>
-      </SelectContent>
-    </Select>
-  </div>
-
-</div>
-
-</DashboardFilterPanel>
-          </CardContent>
-
-
-
-        </Card>
-
         {/* التبرعات */}
         <section className="space-y-4">
           <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-wider text-start">
@@ -1926,15 +1927,15 @@ export default function DashboardPage() {
                     <tr className="border-b border-slate-200 bg-slate-50">
                       <th className="text-start py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                         {dt("المتبرع")}</th>
-                      <th className="text-start py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 min-w-[100px] max-w-[130px]">
-                        <span title={dt("دولة حساب المتبرع أو رمز هاتفه وقت التبرع؛ اسم الحملة الإعلانية لا يحدد دولته.")}>{dt("دولة المتبرع")}</span></th>
-                      <th className="px-3 py-3 text-start text-[11px] font-semibold text-slate-500">{dt("اللغة")}</th>
                       <th className="text-start py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
                         {dt("التبرع")}</th>
                       <th className="text-start py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                         {dt("الحالة")}</th>
                       <th className="text-start py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                         {dt("البوابة")}</th>
+                      <th className="text-start py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 min-w-[100px] max-w-[130px]">
+                        <span title={dt("دولة حساب المتبرع أو رمز هاتفه وقت التبرع؛ اسم الحملة الإعلانية لا يحدد دولته.")}>{dt("دولة المتبرع")}</span></th>
+                      <th className="px-3 py-3 text-start text-[11px] font-semibold text-slate-500">{dt("اللغة")}</th>
                       <th className="text-start py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
                         {dt("دعم الفريق")}</th>
                       <th className="text-start py-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -1989,10 +1990,6 @@ export default function DashboardPage() {
                               )}
                             </button>
                           </td>
-                          <td className="py-2.5 px-3 align-middle max-w-[130px]">
-                            <DonationTableCountryColumn countryCode={d.donorCountryCode} />
-                          </td>
-                          <td className="px-3 py-2.5 text-center font-medium" dir="ltr">{d.locale?.toUpperCase() || "—"}</td>
                           <td className="py-2.5 px-3 font-medium text-slate-800" dir={dashDir()}>
                             <span dir="ltr">
                               {formatMoney(donationDisplayTotalLocal(d), d.currency, d.amountUSD ?? undefined)}
@@ -2009,6 +2006,10 @@ export default function DashboardPage() {
                           <td className="py-2.5 px-3">
                             <DonationGatewayBadge donation={d} onOpen={() => openDonationDetails("payment", d)} />
                           </td>
+                          <td className="py-2.5 px-3 align-middle max-w-[130px]">
+                            <DonationTableCountryColumn countryCode={d.donorCountryCode} />
+                          </td>
+                          <td className="px-3 py-2.5 text-center font-medium" dir="ltr">{d.locale?.toUpperCase() || "—"}</td>
                           <td className="py-2.5 px-3 font-medium text-slate-800" dir={dashDir()}>
                             {(d.teamSupport ?? 0) > 0 ? (
                               <span dir="ltr">
@@ -2122,13 +2123,13 @@ export default function DashboardPage() {
                           <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap">
                             <div className="flex flex-col leading-tight">
                               <span>
-                                {dashboardDonationDisplayDate(d).toLocaleDateString("en-US", {
+                                {dashboardDonationDisplayDate(d).toLocaleDateString(dashIntl("ar-EG-u-nu-latn"), {
                                   dateStyle: "medium",
                                   timeZone: "Europe/Istanbul",
                                 })}
                               </span>
                               <span className="text-[10px] text-slate-400" dir="ltr">
-                                {dashboardDonationDisplayDate(d).toLocaleTimeString("en-US", {
+                                {dashboardDonationDisplayDate(d).toLocaleTimeString(dashIntl("ar-EG-u-nu-latn"), {
                                   hour: "2-digit",
                                   minute: "2-digit",
                                   hour12: true,
