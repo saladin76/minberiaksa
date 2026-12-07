@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { SUPPORTED_LOCALES } from "../../lib/locales";
-import { DASHBOARD_DISPLAY_SYMBOLS } from "../../lib/dashboard/format-dashboard-money";
 
 const page = fs.readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8");
 
@@ -27,7 +26,11 @@ test("the language filter offers every site language and the two riyals are told
   assert.match(page, /SUPPORTED_LOCALES\.map\(\(code\) =>/);
   assert.doesNotMatch(page, /\["de", "Deutsch"\], \["__unset"/);
   assert.equal(SUPPORTED_LOCALES.length, 19);
-  assert.notEqual(DASHBOARD_DISPLAY_SYMBOLS.SAR, DASHBOARD_DISPLAY_SYMBOLS.QAR);
+  // Read as text: the module imports through the "@/" alias, which the deploy's compiled test run cannot resolve.
+  const money = fs.readFileSync("lib/dashboard/format-dashboard-money.ts", "utf8");
+  assert.match(money, /get SAR\(\) \{ return `\$\{dt\("ر\.س"\)\} `; \}/);
+  assert.match(money, /get QAR\(\) \{ return `\$\{dt\("ر\.ق"\)\} `; \}/);
+  assert.doesNotMatch(money, /(SAR|QAR): "﷼"/);
 });
 
 test("phones get two indicator cards per row and the amount axis has room", () => {
