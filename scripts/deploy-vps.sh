@@ -173,11 +173,20 @@ if [[ "$lock_before" != "$lock_after" || ! -d "$ROOT/node_modules" || "$PACKAGE_
   BUILD_ROOT="$STAGE_APP"
 fi
 
+# The typechecks, the lint ratchet and both test suites already ran on GitHub for a reviewed change.
+# When that is proven for exactly this source they are not repeated here (they were most of a
+# thirty-minute deploy); when it is not, or MINBER_FULL_BUILD=1, the full build runs as before.
+BUILD_SCRIPT="build"
+if [[ -n "${MINBER_REVIEWED_SOURCE_SHA:-}" && "${MINBER_FULL_BUILD:-0}" != "1" ]] \
+  && (cd "$ROOT" && node scripts/release-gates-passed.mjs "$MINBER_REVIEWED_SOURCE_SHA"); then
+  BUILD_SCRIPT="build:verified"
+  echo "▶ release gates already passed on GitHub for this exact source; building without repeating them"
+fi
 echo "▶ building into .next-build"
 rm -rf "$BUILD_ROOT/.next-build"
 (
   cd "$BUILD_ROOT"
-  NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=6144" NEXT_DIST_DIR=.next-build npm run build
+  NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=6144" NEXT_DIST_DIR=.next-build npm run "$BUILD_SCRIPT"
 )
 
 if [[ "$STAGED_DEPENDENCIES" == "1" ]]; then
