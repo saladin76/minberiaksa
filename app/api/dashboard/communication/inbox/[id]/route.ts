@@ -43,6 +43,7 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("read"), eventId: z.string().regex(/^event:[a-f0-9]{24}$/i) }),
   z.object({ action: z.literal("followup") }),
   z.object({ action: z.literal("link") }),
+  z.object({ action: z.literal("retry"), itemId: z.string().regex(/^delivery:[a-f0-9]{24}$/i) }),
   z.object({ action: z.literal("template"), templateId: z.string().regex(/^[a-f0-9]{24}$/i), language: z.string().regex(/^[a-z]{2}$/), name: z.string().max(120).nullish() }),
 ]);
 
@@ -82,6 +83,31 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const sent = await sendConversationTemplate(conversationId, parsed.data.templateId, parsed.data.language, parsed.data.name ?? null, actor);
     if (!sent.ok) return NextResponse.json({ error: sent.reason, detail: sent.detail ?? null }, { status: ["DO_NOT_CONTACT", "TEMPLATE_NEEDS_DATA", "TEMPLATE_NOT_APPROVED", "MARKETING_OPTED_OUT"].includes(sent.reason) ? 409 : 502 });
     return NextResponse.json({ ok: true, deliveryId: sent.deliveryId, providerMessageId: sent.providerMessageId });
+  }
+
+  if (parsed.data.action === "retry") {
+    /* Send a message that did not go out once more, from the conversation it belongs to (owner, 2026-12-08).
+       The retry service keeps every rule of the first send: consent, do-not-contact, the 24-hour window, one retry per message. */
+    const deliveryId = parsed.data.itemId.slice("delivery:".length);
+    const { parseConversationId } = await import("@/lib/communication/conversation-service");
+    const { phoneMatchVariants } = await import("@/lib/communication/phone");
+    const { prisma } = await import("@/lib/prisma");
+    const row = await prisma.communicationDelivery.findUnique({ where: { id: deliveryId }, select: { channel: true, recipientPhone: true } }).catch(() => null);
+    // Only a WhatsApp message of this very conversation: an id from elsewhere is not found here.
+    if (!row || row.channel !== "WHATSAPP" || !row.recipientPhone || !phoneMatchVariants(parseConversationId(conversationId).phone).includes(row.recipientPhone)) {
+      return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+    }
+    const { retryDelivery } = await import("@/lib/communication/delivery-retry-service");
+    const { resolveTriggerSendConfig } = await import("@/lib/events/dispatch");
+    const { writeAuditLog } = await import("@/lib/audit-log");
+    let result;
+    try { result = await retryDelivery(deliveryId, { actorId: actor.actorId, config: await resolveTriggerSendConfig() }); }
+    catch { return NextResponse.json({ error: "RETRY_UNAVAILABLE" }, { status: 502 }); }
+    await writeAuditLog({ ...actor, action: "communication.conversation.retry", messageAr: result.ok ? "أعاد إرسال رسالة واتساب لم تصل" : "حاول إعادة إرسال رسالة واتساب ولم تُرسل",
+      messageEn: result.ok ? "Resent a WhatsApp message that had not gone out" : "Tried to resend a WhatsApp message; it was not sent",
+      entityType: "CommunicationConversation", entityId: conversationId, metadata: { deliveryId, code: result.code, newDeliveryId: result.newDeliveryId ?? null }, stream: "TEAM" });
+    if (!result.ok) return NextResponse.json({ error: result.code, message: result.message, detail: result.detail ?? null }, { status: 409 });
+    return NextResponse.json({ ok: true, newDeliveryId: result.newDeliveryId ?? null });
   }
 
   if (parsed.data.action === "read") {
