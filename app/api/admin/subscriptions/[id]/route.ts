@@ -108,6 +108,8 @@ export async function PATCH(
       if (!reductionEligibility.allowed) {
         return NextResponse.json({ error: "Reduction is blocked by the current billing state", code: reductionEligibility.reason === "RECONCILIATION_REQUIRED" ? "RECONCILE_REQUIRED" : "BILLING_WINDOW_LOCKED", reductionEligibility }, { status: 409 });
       }
+      // A Ramadan schedule's amount is set from its chosen days at every charge; a reduction here would be overwritten the next day.
+      if (sub.frequency === "RAMADAN") return NextResponse.json({ error: "A Ramadan schedule's amounts are its chosen days; it cannot be reduced here", code: "RAMADAN_SCHEDULE" }, { status: 409 });
       const newAmount = Math.round(amount * 100) / 100;
       /* Team support follows the gift down in the same proportion (owner, 2026-12-08). Left as it was,
          a donor who lowered 100 to 10 kept paying the old support on top: 22 instead of 11.2. */

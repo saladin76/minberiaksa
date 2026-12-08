@@ -850,7 +850,9 @@ const ProfilePage = () => {
   };
 
   const renderSubscriptions = (u: UserProfile) => {
-    const subscriptionRows = profileSubscriptionRows(u);
+    // Ramadan schedules are their own thing, never mixed with recurring plans (owner, 2026-12-08).
+    const allRows = profileSubscriptionRows(u);
+    const recurringRows = allRows.filter((d) => d.frequency !== "RAMADAN"), ramadanRows = allRows.filter((d) => d.frequency === "RAMADAN");
 
     const statusLabel = (d: DonationForProfile) => {
       if (d.status === "ACTIVE") return t("subscriptions.active");
@@ -867,11 +869,11 @@ const ProfilePage = () => {
         ? new Date(iso).toLocaleDateString(withLatn(locale))
         : t("subscriptions.noDate");
 
-    return (
+    const block = (subscriptionRows: typeof allRows, title: string) => (
       <section>
         <h3 className="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
           <Repeat className="w-5 h-5 text-[#A5243D]" />
-          {t("subscriptions.settingsTableTitle")}
+          {title}
         </h3>
         <Card className="overflow-hidden">
           {subscriptionRows.length === 0 ? (
@@ -970,6 +972,12 @@ const ProfilePage = () => {
           )}
         </Card>
       </section>
+    );
+    return (
+      <>
+        {block(recurringRows, t("subscriptions.settingsTableTitle"))}
+        {ramadanRows.length > 0 && <div className="mt-8" data-ramadan-schedules>{block(ramadanRows, tRamadan("title"))}</div>}
+      </>
     );
   };
 

@@ -134,7 +134,9 @@ function buildSubscriptionWhere(
   referralId: string | null,
   frequency: FrequencyFilter
 ): Prisma.SubscriptionWhereInput {
-  const where = buildSubscriptionScopeWhere(categoryId, campaignId, referralId);
+  /* A Ramadan schedule is not a recurring plan: it charges chosen days and ends. Counted here it read as a
+     monthly plan in MRR and in the plan counts (owner, 2026-12-08). Field-less legacy plans still match. */
+  const where: Prisma.SubscriptionWhereInput = { AND: [buildSubscriptionScopeWhere(categoryId, campaignId, referralId), { NOT: { frequency: "RAMADAN" } }] };
   if (!frequency) return where;
   // AND, not spread: the scope may own a top-level OR (category) and so may the cadence.
   return { AND: [where, subscriptionFrequencyWhere(frequency)] };

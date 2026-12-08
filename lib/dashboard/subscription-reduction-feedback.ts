@@ -15,6 +15,7 @@ export function reductionBlockMessage(reason: ReductionBlockReason | null): stri
 /** Unknown server prose must not leak as untranslated instructions or imply success. */
 export function reductionErrorMessage(code: unknown, reason?: ReductionBlockReason | null): string {
   switch (code) {
+    case "RAMADAN_SCHEDULE": return dt("هذه جدولة رمضان: مبالغها هي أيامها المختارة، ولا تُخفَّض من هنا. يمكن إيقافها أو إلغاؤها.");
     case "BILLING_WINDOW_LOCKED": return reductionBlockMessage(reason ?? null);
     case "RECONCILE_REQUIRED": return reductionBlockMessage("RECONCILIATION_REQUIRED");
     case "DONOR_REQUEST_MISMATCH": return dt("طلب المتبرع غير صالح لهذا الاشتراك أو لهذا المبلغ.");

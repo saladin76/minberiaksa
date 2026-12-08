@@ -135,7 +135,8 @@ export async function GET(
         orderBy: { order: 'asc' },
       }),
       prisma.subscription.findMany({
-        where: { donorId: id, AND: [subscriptionLifecycleWhere("ACTIVE")] },
+        // Recurring plans only: a Ramadan schedule is not counted among them nor in the monthly figure.
+        where: { donorId: id, AND: [subscriptionLifecycleWhere("ACTIVE"), { NOT: { frequency: "RAMADAN" } }] },
         select: { id: true, amountUSD: true, amount: true, currency: true },
       }),
     ]);
