@@ -455,7 +455,11 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
                 <div className={`${showAttach || attachment || recording ? "block" : "hidden"} md:block`}>
                   <InboxAttachments attachment={attachment ?? undefined} onChange={setAttachment} disabled={sending} onError={(m: string) => setNotice(m)} onRecordingChange={setRecording} />
                 </div>
-                <textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
+                <textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => {
+                    // On a phone the keyboard's Enter is the only way to start a new line, so it never sends there; the send button does (owner, 2026-12-08).
+                    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || window.matchMedia?.("(pointer: coarse)").matches) return;
+                    e.preventDefault(); void send();
+                  }}
                   rows={1} placeholder={dt("اكتب رسالة")} dir="auto" className="max-h-32 min-h-[40px] min-w-0 flex-1 resize-none rounded-lg bg-white px-3 py-2 text-base outline-none md:text-sm" />
                 <button type="button" onClick={() => void send()} disabled={sending || recording || (!draft.trim() && !attachment)} className="grid h-10 w-10 place-items-center rounded-full bg-emerald-600 text-white disabled:opacity-40" aria-label={dt("إرسال")}>➤</button>
               </div></>)}
