@@ -15,6 +15,10 @@ export interface InboundMessage {
   source?: string | null;
   /** The donation the sender picked in the concierge, if any. */
   donationId?: string | null;
+  /** What the giving assistant attached (donation line, chat), split off the body by the route. */
+  context?: string | null;
+  /** Set when the team filed the message away; such rows are only listed in the archive view. */
+  archivedAt?: string | null;
   createdAt: string;
 
   /** Triage state  see lib/messages/inbox-status.ts. Null means "not yet". */
@@ -45,6 +49,7 @@ export interface InboxCounts {
   unread: number;
   pending: number;
   replied: number;
+  archived: number;
 }
 
 /** Who wrote it, resolved once so the card and the dialog cannot disagree. */

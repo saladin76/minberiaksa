@@ -10265,5 +10265,14 @@
   "لا توجد نتائج لهذا البحث": "Bu arama için sonuç yok",
   "بحث بالاسم أو الوصف…": "Ad veya açıklamayla ara…",
   "فتح التبرع": "Bağışı aç",
-  "يصدّر ما يطابق الفلاتر الحالية، حتى 5000 سطر": "Geçerli filtrelere uyanları dışa aktarır, en fazla 5000 satır"
+  "يصدّر ما يطابق الفلاتر الحالية، حتى 5000 سطر": "Geçerli filtrelere uyanları dışa aktarır, en fazla 5000 satır",
+  "المؤرشفة": "Arşivlenen",
+  "أُرشفت الرسالة": "Mesaj arşivlendi",
+  "أُعيدت الرسالة من الأرشيف": "Mesaj arşivden geri alındı",
+  "فتح التبرع المقصود": "İlgili bağışı aç",
+  "تفاصيل من مساعد التبرع": "Bağış asistanından ayrıntılar",
+  "تُخرج الرسالة من القائمة والعدّادات دون حذفها": "Mesajı silmeden listeden ve sayaçlardan çıkarır",
+  "إعادة من الأرشيف": "Arşivden geri al",
+  "{0} أرشف رسالة واردة": "{0} gelen bir mesajı arşivledi",
+  "{0} أعاد رسالة واردة من الأرشيف": "{0} gelen bir mesajı arşivden geri aldı"
 }

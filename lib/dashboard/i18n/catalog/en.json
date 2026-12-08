@@ -10337,5 +10337,14 @@
   "لا توجد نتائج لهذا البحث": "No results for this search",
   "بحث بالاسم أو الوصف…": "Search by name or description…",
   "فتح التبرع": "Open donation",
-  "يصدّر ما يطابق الفلاتر الحالية، حتى 5000 سطر": "Exports what matches the current filters, up to 5000 rows"
+  "يصدّر ما يطابق الفلاتر الحالية، حتى 5000 سطر": "Exports what matches the current filters, up to 5000 rows",
+  "المؤرشفة": "Archived",
+  "أُرشفت الرسالة": "Message archived",
+  "أُعيدت الرسالة من الأرشيف": "Message restored from the archive",
+  "فتح التبرع المقصود": "Open the donation in question",
+  "تفاصيل من مساعد التبرع": "Details from the giving assistant",
+  "تُخرج الرسالة من القائمة والعدّادات دون حذفها": "Takes the message out of the list and the counts without deleting it",
+  "إعادة من الأرشيف": "Restore from archive",
+  "{0} أرشف رسالة واردة": "{0} archived an incoming message",
+  "{0} أعاد رسالة واردة من الأرشيف": "{0} restored an incoming message from the archive"
 }

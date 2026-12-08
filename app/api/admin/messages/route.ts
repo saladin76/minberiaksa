@@ -16,7 +16,10 @@ import {
   NOT_REPLIED_WHERE,
   IS_READ_WHERE,
   IS_REPLIED_WHERE,
+  NOT_ARCHIVED_WHERE,
+  IS_ARCHIVED_WHERE,
 } from "@/lib/messages/inbox-status";
+import { splitMessageContext } from "@/lib/messages/message-context";
 import { resolveContactPhone, splitTrailingPhone } from "@/lib/messages/contact-phone";
 
 type SortKey = "priority" | "createdAt" | "body";
@@ -102,10 +105,13 @@ export async function GET(request: NextRequest) {
     if (hasUser === "true") baseWhere.userId = { not: null };
     if (hasUser === "false") baseWhere.userId = null;
 
-    const withClause = (extra?: Record<string, unknown>) => {
-      const and = extra ? [...baseAnd, extra] : baseAnd;
-      return and.length > 0 ? { ...baseWhere, AND: and } : { ...baseWhere };
-    };
+    // Archived messages are a separate pile: out of the list and of every tab count unless asked for.
+    const archivedView = searchParams.get("archived") === "1";
+    const pile = archivedView ? IS_ARCHIVED_WHERE : NOT_ARCHIVED_WHERE;
+    const withClause = (extra?: Record<string, unknown>) => ({
+      ...baseWhere,
+      AND: extra ? [...baseAnd, pile, extra] : [...baseAnd, pile],
+    });
 
     const where = withClause(status ? inboxStatusWhere(status) : undefined);
 
@@ -115,7 +121,7 @@ export async function GET(request: NextRequest) {
         ? PRIORITY_ORDER_BY
         : [{ [sortBy]: sortOrder === "asc" ? ("asc" as const) : ("desc" as const) }];
 
-    const [messages, total, unread, pending, replied, all] = await Promise.all([
+    const [messages, total, unread, pending, replied, all, archived] = await Promise.all([
       prisma.message.findMany({
         where,
         orderBy,
@@ -140,13 +146,17 @@ export async function GET(request: NextRequest) {
         prisma.message.count({ where: withClause(IS_REPLIED_WHERE) }),
       ),
       safeCountValue("inbox.count.all", () => prisma.message.count({ where: withClause() })),
+      safeCountValue("inbox.count.archived", () =>
+        prisma.message.count({ where: { ...baseWhere, AND: [...baseAnd, IS_ARCHIVED_WHERE] } }),
+      ),
     ]);
 
     const normalized = messages.map((m) => {
       const decoded = decodeMessageBodySubject(m.body);
       // Legacy rows carry the number as a trailing body line; strip it so it is not shown twice
       // once the resolved phone is rendered as its own field.
-      const split = splitTrailingPhone(decoded.body);
+      const parts = splitMessageContext(decoded.body);
+      const split = splitTrailingPhone(parts.body);
       const { user, ...rest } = m;
       const { phone, whatsapp } = resolveContactPhone({
         contactPhone: m.contactPhone,
@@ -157,6 +167,7 @@ export async function GET(request: NextRequest) {
       return {
         ...rest,
         body: split.body,
+        context: parts.context,
         subject: isMessageSubject(m.subject) ? m.subject : decoded.subject,
         phone,
         whatsapp,
@@ -168,7 +179,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       messages: normalized,
-      counts: { all, unread, pending, replied },
+      counts: { all, unread, pending, replied, archived },
       pagination: { total, page, limit, totalPages: Math.ceil(total / limit) },
     });
   } catch (err) {

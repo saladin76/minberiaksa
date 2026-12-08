@@ -67,6 +67,9 @@ export const NOT_READ_WHERE = { OR: [{ readAt: null }, { readAt: { isSet: false 
 export const NOT_REPLIED_WHERE = { OR: [{ repliedAt: null }, { repliedAt: { isSet: false } }] };
 export const IS_READ_WHERE = { readAt: { isSet: true, not: null } };
 export const IS_REPLIED_WHERE = { repliedAt: { isSet: true, not: null } };
+/** Absent on every row written before archiving existed, so "not archived" is the union again. */
+export const NOT_ARCHIVED_WHERE = { OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }] };
+export const IS_ARCHIVED_WHERE = { archivedAt: { isSet: true, not: null } };
 
 /** The `where` fragment that selects exactly one triage state. */
 export function inboxStatusWhere(status: InboxStatus): Record<string, unknown> {

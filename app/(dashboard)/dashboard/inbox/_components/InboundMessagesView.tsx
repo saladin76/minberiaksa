@@ -34,7 +34,7 @@ const PAGE_SIZE = 12;
 
 /** `priority` is a server-side composite order, so it has no direction of its own. */
 type SortValue = "priority" | "createdAt:desc" | "createdAt:asc" | "body:asc" | "body:desc";
-type StatusFilter = "all" | InboxStatus;
+type StatusFilter = "all" | InboxStatus | "archived";
 
 const DEFAULTS = {
   localeFilter: "all",
@@ -44,13 +44,14 @@ const DEFAULTS = {
   sort: "priority" as SortValue,
 };
 
-const EMPTY_COUNTS: InboxCounts = { all: 0, unread: 0, pending: 0, replied: 0 };
+const EMPTY_COUNTS: InboxCounts = { all: 0, unread: 0, pending: 0, replied: 0, archived: 0 };
 
 const STATUS_TABS: { value: StatusFilter; label: string; countKey: keyof InboxCounts }[] = [
   { value: "all", get label() { return dt("الكل"); }, countKey: "all" },
   { value: "unread", label: INBOX_STATUS_LABELS.unread, countKey: "unread" },
   { value: "pending", label: INBOX_STATUS_LABELS.pending, countKey: "pending" },
   { value: "replied", label: INBOX_STATUS_LABELS.replied, countKey: "replied" },
+  { value: "archived", get label() { return dt("المؤرشفة"); }, countKey: "archived" },
 ];
 
 /** Compact select  the six filters previously used a 7-column grid that collapsed to one on phones. */
@@ -123,7 +124,8 @@ export function InboundMessagesView() {
         if (search) params.set("search", search);
         if (localeFilter !== "all") params.set("locale", localeFilter);
         if (subjectFilter !== "all") params.set("subject", subjectFilter);
-        if (statusFilter !== "all") params.set("status", statusFilter);
+        if (statusFilter === "archived") params.set("archived", "1");
+        else if (statusFilter !== "all") params.set("status", statusFilter);
         if (hasUserFilter === "yes") params.set("hasUser", "true");
         if (hasUserFilter === "no") params.set("hasUser", "false");
 
@@ -180,6 +182,15 @@ export function InboundMessagesView() {
         const res = await axios.patch(`/api/admin/messages/${id}`, { action, via });
         const updated: InboundMessage | undefined = res.data?.message;
         if (!updated) return;
+        if (action === "archive" || action === "unarchive") {
+          // The message changes pile, so it leaves this list; the counts and the badge are read again.
+          setSelectedId(null);
+          toast.success(action === "archive" ? dt("أُرشفت الرسالة") : dt("أُعيدت الرسالة من الأرشيف"));
+          setPage(1);
+          await fetchMessages(1, false);
+          if (statusBefore === "unread" && action === "archive") emitInboxUnreadDelta(-1);
+          return;
+        }
         const statusAfter = inboxStatusOf(updated);
         if (statusBefore === statusAfter) return;
 
@@ -198,7 +209,7 @@ export function InboundMessagesView() {
         toast.error(dt("تعذّر تحديث حالة الرسالة"));
       }
     },
-    [messages],
+    [messages, fetchMessages],
   );
 
   /** Opening a message is what marks it seen  no separate "mark as read" gesture to remember. */

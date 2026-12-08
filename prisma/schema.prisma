@@ -354,6 +354,9 @@ model Message {
   /// relation here would put a back-reference on User for something never queried from that side.
   repliedById   String?              @db.ObjectId
   repliedByName String?
+  /// Set when the team files the message away (spam, a test, nothing to answer). Archived
+  /// messages leave the list, its counts and the sidebar badge; nothing is deleted.
+  archivedAt    DateTime?
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 }
