@@ -4,6 +4,9 @@ import { dt } from "@/lib/dashboard/i18n";
 import { useViewUserProfile } from "@/context/ViewUserProfileContext";
 import { InboxAttachments, type InboxAttachment } from "../../inbox/_components/InboxAttachments";
 import { InboxMedia } from "../../inbox/_components/InboxMedia";
+import { whatsappRichText } from "@/lib/communication/whatsapp-rich-text";
+import { messageReason, messageState } from "@/lib/dashboard/donor-file-messages";
+import { REASON_LABEL } from "@/components/dashboard/donor-file/message-labels";
 import { inboxAlertsEnabled, notificationPermission, requestNotificationPermission, setInboxAlertsEnabled } from "@/lib/communication/inbox-alerts";
 
 type QuickReply = { id: string; language: string; title: string; body: string };
@@ -22,7 +25,9 @@ type Conversation = {
   status: "OPEN" | "DONE" | "SPAM"; unreadCount: number; lastMessageAt: string | null; lastPreview: string; lastDirection: "in" | "out" | null; windowExpiresAt: string | null;
 };
 type Counts = Record<Lang | "all" | "mine", number>;
-type TimelineItem = { id: string; kind: "inbound" | "outbound" | "status"; at: string | null; text: string | null; status: string | null; media?: { kind: string; mediaId: string | null; mimeType: string | null; filename: string | null; caption: string | null } | null };
+type Preview = { header: { type: string; text?: string | null } | null; footerText: string | null; buttons: Array<{ type: string; text: string; url?: string | null; phoneNumber?: string | null; index: number }> };
+type Sender = { kind: "staff" | "auto" | "campaign" | "app"; name: string | null };
+type TimelineItem = { id: string; kind: "inbound" | "outbound" | "status"; at: string | null; text: string | null; status: string | null; whatsappPreview?: Preview | null; sender?: Sender | null; error?: string | null; canRetry?: boolean; media?: { kind: string; mediaId: string | null; mimeType: string | null; filename: string | null; caption: string | null } | null };
 type Detail = { id: string; phone: string; timeline: TimelineItem[]; donor: { userId?: string | null; name: string | null; doNotContact: boolean; totalDonations?: number | null } | null; hasMore: boolean; oldestAt: string | null };
 type ReplyWindow = { open: boolean; remainingMs: number };
 
@@ -56,8 +61,28 @@ function Ticks({ status }: { status: string | null }) {
   if (s === "FAILED" || s === "BOUNCED") return <span className="text-red-600" title={dt("فشل الإرسال")}>⚠</span>;
   if (s === "READ" || s === "REPLIED") return <span className="text-sky-500" title={dt("قُرئت")}>✓✓</span>;
   if (s === "DELIVERED") return <span className="text-slate-400" title={dt("وصلت")}>✓✓</span>;
+  // Skipped or still queued: it has not left, so it gets no tick (it used to show the "sent" tick).
+  if (messageState(s) === "skipped") return <span className="text-amber-700" title={dt("لم تُرسل")}>⊘</span>;
+  if (messageState(s) === "pending") return <span className="text-slate-400" title={dt("قيد الإرسال")}>🕓</span>;
   return <span className="text-slate-400" title={dt("أُرسلت")}>✓</span>;
 }
+/** Message text as the donor sees it in WhatsApp: bold, italic, strike, and links that open. */
+function RichText({ text }: { text: string }) {
+  return (
+    <p className="whitespace-pre-wrap break-words" dir="auto" data-rich-text>
+      {whatsappRichText(text).map((part, i) => part.href
+        ? <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" dir="ltr" className="break-all text-sky-700 underline">{part.text}</a>
+        : part.bold ? <b key={i}>{part.text}</b> : part.italic ? <i key={i}>{part.text}</i> : part.strike ? <s key={i}>{part.text}</s>
+        : part.mono ? <code key={i} className="rounded bg-black/5 px-1 font-mono text-[0.9em]">{part.text}</code> : <span key={i}>{part.text}</span>)}
+    </p>
+  );
+}
+const SENDER_LABEL: Record<Sender["kind"], string> = {
+  get staff() { return dt("الفريق"); },
+  get auto() { return dt("رسالة آلية"); },
+  get campaign() { return dt("حملة"); },
+  get app() { return dt("من تطبيق واتساب"); },
+};
 
 export function ConversationsWorkspace({ currentUserId }: { currentUserId: string | null }) {
   const { openUserProfile } = useViewUserProfile();
@@ -88,6 +113,9 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
   const [showAttach, setShowAttach] = useState(false);
   const [staff, setStaff] = useState<Array<{ id: string; name: string }>>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
+  // What was typed in each conversation and not sent, kept while the page is open: going back to the list no longer loses it.
+  const drafts = useRef(new Map<string, string>()), draftRef = useRef(""), draftBox = useRef<HTMLTextAreaElement>(null);
+  const [detailError, setDetailError] = useState(false), [retrying, setRetrying] = useState<string | null>(null);
   // The open conversation stays on screen even when it leaves the current list (e.g. marked done).
   const [pinned, setPinned] = useState<Conversation | null>(null);
   const shown = useMemo(() => (extra.length ? [...items, ...extra.filter((e) => !items.some((c) => c.id === e.id))] : items), [items, extra]);
@@ -189,13 +217,15 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
   const loadDetail = useCallback(async (id: string) => {
     try {
       const r = await fetch(`${API}/${encodeURIComponent(id)}?limit=60`, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
-      if (!r.ok) return;
+      // A first load that fails is said so, with a way to try again; a failed refresh keeps the last good view.
+      if (!r.ok) { if (activeIdRef.current === id && !seen.current.size) setDetailError(true); return; }
       const d = (await r.json()) as { conversation: Detail; replyWindow: ReplyWindow };
       // A slow answer for a conversation the operator has already left must not replace the open one.
       if (activeIdRef.current !== id) return;
       setDetail({ ...d.conversation, timeline: keep(seen.current, d.conversation.timeline) }); setReplyWindow(d.replyWindow);
+      setDetailError(false);
       if (!olderLoaded.current) setEarlierBefore(d.conversation.hasMore ? d.conversation.oldestAt : null);
-    } catch { /* keep the last good view */ }
+    } catch { if (activeIdRef.current === id && !seen.current.size) setDetailError(true); }
   }, []);
   const loadEarlier = async () => {
     const id = activeIdRef.current;
@@ -212,15 +242,26 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
     } catch { setNotice(dt("تعذّر تحميل الرسائل الأقدم.")); }
     finally { setEarlierBusy(false); }
   };
+  // The list loader changes with every filter and search; the open conversation must not reload (and lose its draft) because of that.
+  const loadListRef = useRef(loadList);
+  useEffect(() => { loadListRef.current = loadList; }, [loadList]);
+  useEffect(() => { draftRef.current = draft; }, [draft]);
   useEffect(() => {
     activeIdRef.current = activeId; seen.current = new Map(); olderLoaded.current = false; setEarlierBefore(null);
     if (!activeId) return;
-    setDetail(null); setReplyWindow(null); setDraft(""); setAttachment(null); setNotice("");
+    setDetail(null); setDetailError(false); setReplyWindow(null); setDraft(drafts.current.get(activeId) ?? ""); setAttachment(null); setNotice("");
     void loadDetail(activeId);
-    void fetch(`${API}/conversations`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: activeId, read: true }) }).then(() => { window.dispatchEvent(new Event("whatsapp-inbox-updated")); return loadList(); }).catch(() => undefined);
-    const t = setInterval(() => void loadDetail(activeId), 5_000);
-    return () => clearInterval(t);
-  }, [activeId, loadDetail, loadList]);
+    void fetch(`${API}/conversations`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: activeId, read: true }) }).then(() => { window.dispatchEvent(new Event("whatsapp-inbox-updated")); return loadListRef.current(); }).catch(() => undefined);
+    const t = setInterval(() => void loadDetail(activeId), 5_000), kept = drafts.current;
+    return () => { clearInterval(t); if (draftRef.current.trim()) kept.set(activeId, draftRef.current); else kept.delete(activeId); };
+  }, [activeId, loadDetail]);
+  // The text box grows with what is typed, up to about five lines, then scrolls: a new line is seen, not hidden.
+  useEffect(() => {
+    const box = draftBox.current;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = `${Math.min(box.scrollHeight, 128)}px`;
+  }, [draft, activeId, replyWindow?.open]);
   const detailRef = useRef<Detail | null>(null);
   useEffect(() => { detailRef.current = detail; }, [detail]);
   // Window closed: the ways to write are loaded at once, so the operator sees the send button, not a hunt for it.
@@ -263,7 +304,7 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
       } else {
         res = await fetch(`${API}/${encodeURIComponent(activeId)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reply", body: draft.trim() }) });
       }
-      if (res.ok) { setDraft(""); setAttachment(null); await loadDetail(activeId); await loadList(); }
+      if (res.ok) { setDraft(""); drafts.current.delete(activeId); setAttachment(null); await loadDetail(activeId); await loadList(); }
       else {
         const e = (await res.json().catch(() => ({}))) as { error?: string };
         setNotice(e.error === "REPLY_WINDOW_CLOSED" ? dt("انتهت نافذة الـ24 ساعة: لا يمكن الرد إلا بقالب معتمد.") : dt("تعذّر الإرسال") + (e.error ? ` (${e.error})` : ""));
@@ -271,6 +312,19 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
     } finally { setSending(false); }
   };
 
+  const retry = async (m: TimelineItem) => {
+    if (!activeId || retrying) return;
+    if (!window.confirm(dt("إعادة إرسال هذه الرسالة إلى المتبرع الآن؟"))) return;
+    setRetrying(m.id); setNotice("");
+    try {
+      const r = await fetch(`${API}/${encodeURIComponent(activeId)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "retry", itemId: m.id }) });
+      const d = (await r.json().catch(() => ({}))) as { error?: string; message?: string };
+      setNotice(r.ok ? dt("أُعيد إرسال الرسالة؛ تابع حالتها هنا.") : `${dt("لم تُرسل الرسالة")}: ${d.message || d.error || r.status}`);
+      await loadDetail(activeId);
+    } catch { setNotice(dt("تعذّر الاتصال. لم يُعد إرسال الرسالة.")); }
+    finally { setRetrying(null); }
+  };
+  const windowShort = replyWindow?.open ? `${Math.floor(replyWindow.remainingMs / 3_600_000)}:${String(Math.floor((replyWindow.remainingMs % 3_600_000) / 60_000)).padStart(2, "0")}` : dt("مغلقة");
   const windowLabel = replyWindow?.open ? dt("نافذة الرد مفتوحة: متبقٍّ {0}", [`${Math.floor(replyWindow.remainingMs / 3_600_000)}:${String(Math.floor((replyWindow.remainingMs % 3_600_000) / 60_000)).padStart(2, "0")}`]) : dt("نافذة الرد مغلقة");
 
   return (
@@ -279,9 +333,9 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
       <aside className={`${activeId ? "hidden md:flex" : "flex"} w-full flex-col border-l md:w-[380px] md:min-w-[380px]`}>
         <div className="space-y-2 border-b p-3">
           <div className="flex gap-1 overflow-x-auto text-xs">
-            <button type="button" onClick={() => setLang("all")} className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-3 py-1 ${lang === "all" ? "bg-emerald-700 text-white" : "bg-slate-100"}`}>{dt("الكل")}{counts?.all ? ` · ${counts.all}` : ""}</button>
+            <button type="button" onClick={() => setLang("all")} className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-3 py-1 min-h-9 md:min-h-0 ${lang === "all" ? "bg-emerald-700 text-white" : "bg-slate-100"}`}>{dt("الكل")}{counts?.all ? ` · ${counts.all}` : ""}</button>
             {LANGS.map((l) => (
-              <button key={l.key} type="button" onClick={() => setLang(l.key)} className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-3 py-1 ${lang === l.key ? "bg-emerald-700 text-white" : "bg-slate-100"}`}>
+              <button key={l.key} type="button" onClick={() => setLang(l.key)} className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-3 py-1 min-h-9 md:min-h-0 ${lang === l.key ? "bg-emerald-700 text-white" : "bg-slate-100"}`}>
                 {l.flag} {dt(l.label)}{counts?.[l.key] ? <b className="ms-1 rounded-full bg-emerald-500 px-1.5 text-white">{counts[l.key]}</b> : null}
               </button>))}
           </div>
@@ -328,34 +382,37 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
         {!active ? (
           <div className="m-auto text-center text-sm text-slate-500"><p className="text-base font-bold text-slate-700">{dt("اختر محادثة")}</p><p>{dt("المحادثات مصنّفة حسب اللغة، ويمكن تعيين كل محادثة لموظف.")}</p></div>
         ) : (<>
-          <header className="flex flex-wrap items-center gap-2 border-b bg-white px-2 py-1.5 md:px-3 md:py-2">
+          <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b bg-white px-2 py-1.5 md:px-3 md:py-2" data-conversation-header>
             <button type="button" onClick={() => setActiveId(null)} className="rounded px-2 py-1 text-lg md:hidden" aria-label={dt("رجوع")}>→</button>
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">{initials(active)}</span>
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800 md:h-10 md:w-10">{initials(active)}</span>
             <span className="min-w-0 flex-1">
-              <b className="block truncate text-sm" dir="auto">{displayName(active)}</b>
+              <span className="flex items-center gap-1.5">
+                <b className="min-w-0 truncate text-sm" dir="auto">{displayName(active)}</b>
+                {detail?.donor?.userId ? <button type="button" data-open-donor onClick={() => void openUserProfile(detail.donor!.userId!)} className="shrink-0 whitespace-nowrap rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100">{dt("ملف المتبرع")}</button> : null}
+              </span>
               <span className="text-xs text-slate-500" dir="ltr">{active.phone}</span>
               {detail?.donor?.doNotContact ? <span className="ms-2 rounded bg-red-100 px-1.5 text-[10px] text-red-700">{dt("طلب عدم التواصل")}</span> : null}
-              {detail?.donor?.userId ? <button type="button" data-open-donor onClick={() => void openUserProfile(detail.donor!.userId!)} className="ms-2 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100">{dt("ملف المتبرع")}</button> : detail ? <span className="ms-2 text-[10px] text-slate-400">{dt("غير مرتبط بمتبرع")}</span> : null}
+              {detail && !detail.donor?.userId ? <span className="ms-2 text-[10px] text-slate-400">{dt("غير مرتبط بمتبرع")}</span> : null}
             </span>
-            <span className={`rounded-full px-2 py-1 text-[11px] ${replyWindow?.open ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>⏱ {windowLabel}</span>
+            <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[11px] ${replyWindow?.open ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`} title={windowLabel} data-window>⏱ <span className="md:hidden">{windowShort}</span><span className="hidden md:inline">{windowLabel}</span></span>
             <button type="button" onClick={() => setShowTools((v) => !v)} className={`grid h-9 w-9 place-items-center rounded-full text-lg md:hidden ${showTools ? "bg-slate-200" : "bg-slate-100"}`} aria-expanded={showTools} aria-label={dt("أدوات المحادثة")}>⋯</button>
             <div className={`${showTools ? "flex" : "hidden"} w-full flex-wrap items-center gap-2 md:flex md:w-auto`}>
-            <select value={active.language} onChange={(e) => void patch({ language: e.target.value })} className="rounded border px-1 py-1 text-xs" aria-label={dt("اللغة")}>
+            <select value={active.language} onChange={(e) => void patch({ language: e.target.value })} className="min-w-0 flex-1 basis-[45%] md:basis-auto rounded border px-1 py-1 text-xs md:flex-none" aria-label={dt("اللغة")}>
               {LANGS.map((l) => <option key={l.key} value={l.key}>{l.flag} {dt(l.label)}</option>)}
             </select>
-            <select value={active.assigneeId ?? ""} onChange={(e) => { const v = e.target.value; if (!v) void patch({ unassign: true }); else if (v === currentUserId) void patch({ assignToMe: true }); else void patch({ assigneeId: v, assigneeName: staff.find((s) => s.id === v)?.name ?? null }); }} className="max-w-[150px] rounded border px-1 py-1 text-xs" aria-label={dt("المسؤول")}>
+            <select value={active.assigneeId ?? ""} onChange={(e) => { const v = e.target.value; if (!v) void patch({ unassign: true }); else if (v === currentUserId) void patch({ assignToMe: true }); else void patch({ assigneeId: v, assigneeName: staff.find((s) => s.id === v)?.name ?? null }); }} className="min-w-0 flex-1 basis-[45%] md:basis-auto rounded border px-1 py-1 text-xs md:max-w-[150px] md:flex-none" aria-label={dt("المسؤول")}>
               <option value="">{dt("بلا مسؤول")}</option>
               {currentUserId && !staff.some((s) => s.id === currentUserId) ? <option value={currentUserId}>{dt("أنا")}</option> : null}
               {staff.map((s) => <option key={s.id} value={s.id}>{s.id === currentUserId ? `${s.name} (${dt("أنا")})` : s.name}</option>)}
             </select>
-            <button type="button" onClick={() => void patch({ status: active.status === "DONE" ? "OPEN" : "DONE" })} className={`rounded px-2 py-1 text-xs font-bold ${active.status === "DONE" ? "bg-slate-200" : "bg-emerald-700 text-white"}`}>{active.status === "DONE" ? dt("إعادة فتح") : dt("تم ✓")}</button>
-            <button type="button" data-spam onClick={() => void patch({ status: active.status === "SPAM" ? "OPEN" : "SPAM" })} title={dt("تخفي المحادثة من القائمة دون حظر الرقم")} className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-700 hover:bg-slate-200">{active.status === "SPAM" ? dt("إلغاء الإخفاء") : dt("مزعجة")}</button>
+            <button type="button" onClick={() => void patch({ status: active.status === "DONE" ? "OPEN" : "DONE" })} className={`min-h-9 flex-1 rounded px-2 py-1 text-xs font-bold md:min-h-0 md:flex-none ${active.status === "DONE" ? "bg-slate-200" : "bg-emerald-700 text-white"}`}>{active.status === "DONE" ? dt("إعادة فتح") : dt("تم ✓")}</button>
+            <button type="button" data-spam onClick={() => void patch({ status: active.status === "SPAM" ? "OPEN" : "SPAM" })} title={dt("تخفي المحادثة من القائمة دون حظر الرقم")} className="min-h-9 flex-1 rounded bg-slate-100 px-2 py-1 text-xs text-slate-700 hover:bg-slate-200 md:min-h-0 md:flex-none">{active.status === "SPAM" ? dt("إلغاء الإخفاء") : dt("مزعجة")}</button>
             </div>
           </header>
 
-          <div className="flex-1 space-y-1 overflow-y-auto px-4 py-3">
+          <div className="flex-1 space-y-1 overflow-y-auto px-2 py-2 md:px-4 md:py-3" data-messages>
             {detail && earlierBefore ? <div className="pb-1 text-center"><button type="button" data-load-earlier disabled={earlierBusy} onClick={() => void loadEarlier()} className="rounded-full bg-white/90 px-3 py-1 text-[11px] font-bold text-slate-700 shadow-sm disabled:opacity-50">{earlierBusy ? dt("جارٍ التحميل…") : dt("عرض رسائل أقدم")}</button></div> : null}
-            {!detail ? <p className="text-center text-sm text-slate-500">{dt("جارٍ التحميل…")}</p> : (() => {
+            {!detail ? (detailError ? <div className="space-y-2 p-4 text-center" role="alert" data-detail-error><p className="text-sm text-red-700">{dt("تعذّر فتح المحادثة. تحقق من الاتصال ثم أعد المحاولة.")}</p><button type="button" onClick={() => { setDetailError(false); if (activeId) void loadDetail(activeId); }} className="min-h-9 rounded-lg bg-white px-4 text-xs font-bold text-slate-700 shadow-sm">{dt("إعادة المحاولة")}</button></div> : <p className="text-center text-sm text-slate-500">{dt("جارٍ التحميل…")}</p>) : (() => {
               // Status lines (SENT/DELIVERED/READ) that follow an outgoing message become its ticks.
               const rank: Record<string, number> = { SENT: 1, DELIVERED: 2, READ: 3, REPLIED: 3 };
               const best = new Map<string, string>(); let owner: string | null = null;
@@ -375,12 +432,24 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
                     /FAIL|BOUNCE|ERROR/i.test(m.status || "") ? <p className="text-center text-[11px] text-red-600">⚠ {m.text || m.status}</p> : null
                   ) : (
                     <div className={`flex ${m.kind === "inbound" ? "justify-start" : "justify-end"}`}>
-                      <div className={`max-w-[75%] rounded-lg px-3 py-1.5 text-sm shadow-sm ${m.kind === "inbound" ? "rounded-tr-none bg-white" : "rounded-tl-none bg-[#d9fdd3]"}`}>
+                      <div className={`max-w-[88%] rounded-lg px-3 py-1.5 text-sm shadow-sm md:max-w-[75%] ${m.kind === "inbound" ? "rounded-tr-none bg-white" : messageState(best.get(m.id) ?? m.status) === "failed" || messageState(m.status) === "skipped" ? "rounded-tl-none bg-red-50" : "rounded-tl-none bg-[#d9fdd3]"}`} data-bubble={m.kind}>
+                        {m.kind === "outbound" && m.sender && !(m.sender.kind === "staff" && !m.sender.name) ? <span className="mb-0.5 block text-[10px] font-bold text-emerald-900/70" data-sender={m.sender.kind}>{m.sender.kind === "staff" ? m.sender.name : SENDER_LABEL[m.sender.kind]}</span> : null}
+                        {m.whatsappPreview?.header?.type === "text" && m.whatsappPreview.header.text ? <b className="mb-1 block" dir="auto" data-template-header>{m.whatsappPreview.header.text}</b> : null}
                         {m.media ? <InboxMedia conversationId={active.id} itemId={m.id} media={m.media} /> : null}
-                        {m.text ? <p className="whitespace-pre-wrap break-words" dir="auto">{m.text}</p> : null}
+                        {m.text ? <RichText text={m.text} /> : null}
+                        {m.whatsappPreview?.footerText ? <span className="mt-1 block text-[11px] text-slate-500" dir="auto">{m.whatsappPreview.footerText}</span> : null}
+                        {m.whatsappPreview?.buttons?.length ? <span className="mt-1.5 flex flex-col gap-1 border-t border-black/10 pt-1.5" data-template-buttons>
+                          {m.whatsappPreview.buttons.map((b) => b.url && /^https?:\/\//.test(b.url)
+                            ? <a key={b.index} href={b.url} target="_blank" rel="noopener noreferrer" className="rounded bg-white/70 px-2 py-1 text-center text-xs font-bold text-sky-700">{b.text} ↗</a>
+                            : <span key={b.index} className="rounded bg-white/70 px-2 py-1 text-center text-xs font-bold text-slate-700">{b.text}</span>)}
+                        </span> : null}
                         <span className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-slate-500">
                           {d ? d.toLocaleTimeString("ar-u-nu-latn", { hour: "2-digit", minute: "2-digit" }) : ""}{m.kind === "outbound" ? <Ticks status={best.get(m.id) ?? m.status} /> : null}
                         </span>
+                        {m.kind === "outbound" && (m.error || m.canRetry) ? <span className="mt-1 block border-t border-red-200 pt-1 text-[11px] text-red-700" data-send-failure>
+                          {messageState(m.status) === "skipped" ? dt("لم تُرسل") : dt("لم تصل")}{m.error ? `: ${messageReason(m.error) && messageReason(m.error) !== "other" ? REASON_LABEL[messageReason(m.error)!] : m.error}` : ""}
+                          {m.canRetry ? <button type="button" data-retry disabled={retrying !== null} onClick={() => void retry(m)} className="ms-2 inline-flex min-h-8 items-center rounded bg-white px-2 font-bold text-red-700 shadow-sm disabled:opacity-40">{retrying === m.id ? dt("جارٍ الإرسال…") : dt("إعادة الإرسال")}</button> : null}
+                        </span> : null}
                       </div>
                     </div>)}
                 </div>);
@@ -390,7 +459,7 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
           </div>
 
           <footer className="border-t bg-[#f0f2f5] p-2">
-            {notice ? <p className="mb-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">{notice}</p> : null}
+            {notice ? <p className="mb-1 flex items-start justify-between gap-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800" role="status"><span className="min-w-0 break-words">{notice}</span><button type="button" onClick={() => setNotice("")} aria-label={dt("إغلاق")} className="shrink-0 px-1 font-bold">✕</button></p> : null}
             {replyWindow && !replyWindow.open ? (
               <div className="space-y-2" data-closed-window>
                 <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs text-amber-800">{dt("واتساب لا يسمح بالكتابة الحرة إلا خلال 24 ساعة من آخر رسالة للمتبرع. أرسل رسالة الترحيب المعتمدة الآن، وعندما يجيب يُفتح الرد الحر.")}</p>
@@ -455,12 +524,12 @@ export function ConversationsWorkspace({ currentUserId }: { currentUserId: strin
                 <div className={`${showAttach || attachment || recording ? "block" : "hidden"} md:block`}>
                   <InboxAttachments attachment={attachment ?? undefined} onChange={setAttachment} disabled={sending} onError={(m: string) => setNotice(m)} onRecordingChange={setRecording} />
                 </div>
-                <textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => {
+                <textarea ref={draftBox} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => {
                     // On a phone the keyboard's Enter is the only way to start a new line, so it never sends there; the send button does (owner, 2026-12-08).
                     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || window.matchMedia?.("(pointer: coarse)").matches) return;
                     e.preventDefault(); void send();
                   }}
-                  rows={1} placeholder={dt("اكتب رسالة")} dir="auto" className="max-h-32 min-h-[40px] min-w-0 flex-1 resize-none rounded-lg bg-white px-3 py-2 text-base outline-none md:text-sm" />
+                  rows={1} placeholder={dt("اكتب رسالة")} dir="auto" className="max-h-32 min-h-[40px] min-w-0 flex-1 resize-none overflow-y-auto rounded-lg bg-white px-3 py-2 text-base outline-none md:text-sm" data-draft />
                 <button type="button" onClick={() => void send()} disabled={sending || recording || (!draft.trim() && !attachment)} className="grid h-10 w-10 place-items-center rounded-full bg-emerald-600 text-white disabled:opacity-40" aria-label={dt("إرسال")}>➤</button>
               </div></>)}
           </footer>

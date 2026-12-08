@@ -492,6 +492,26 @@
   ]
  },
  {
+  "ar": "أعاد إرسال رسالة واتساب لم تصل",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/api/dashboard/communication/inbox/[id]/route.ts (api)"
+  ]
+ },
+ {
+  "ar": "حاول إعادة إرسال رسالة واتساب ولم تُرسل",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/api/dashboard/communication/inbox/[id]/route.ts (api)"
+  ]
+ },
+ {
   "ar": "أضاف ملاحظة على ملف المتبرع",
   "missing": [
    "en",

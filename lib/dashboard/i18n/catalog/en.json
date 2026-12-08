@@ -10462,5 +10462,13 @@
   "تأكيد الاشتراك": "Plan confirmation",
   "إشعار دفعة الاشتراك": "Plan payment notice",
   "إشعار إلغاء الاشتراك": "Plan cancellation notice",
-  "تذكير بالتبرع": "Donation reminder"
+  "تذكير بالتبرع": "Donation reminder",
+  "رسالة آلية": "Automatic message",
+  "من تطبيق واتساب": "From the WhatsApp app",
+  "إعادة إرسال هذه الرسالة إلى المتبرع الآن؟": "Send this message to the donor again now?",
+  "أُعيد إرسال الرسالة؛ تابع حالتها هنا.": "The message was sent again; follow its status here.",
+  "لم تُرسل الرسالة": "The message was not sent",
+  "تعذّر الاتصال. لم يُعد إرسال الرسالة.": "Connection failed. The message was not sent again.",
+  "مغلقة": "Closed",
+  "تعذّر فتح المحادثة. تحقق من الاتصال ثم أعد المحاولة.": "The conversation could not be opened. Check the connection and try again."
 }

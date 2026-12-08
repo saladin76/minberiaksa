@@ -325,6 +325,29 @@ export async function listConversations(opts: { senderId?: string | null; summar
   return summaries;
 }
 
+
+/* What the conversation screen says about an outgoing message beyond its text: who sent it, and whether a
+   message that did not go out can be sent again. Kept in this file: its loaders are read by tests that
+   allow no further imports. */
+export type TimelineSender = { kind: "staff" | "auto" | "campaign" | "app"; name: string | null };
+
+/** `origin` as stored on the delivery row: MANUAL | CAMPAIGN | TRIGGER | TEST | REACTIVATION | SYSTEM. */
+export function outboundSender(origin: string | null | undefined, staffName: string | null | undefined): TimelineSender {
+  const value = String(origin ?? "").toUpperCase();
+  if (value === "CAMPAIGN" || value === "REACTIVATION") return { kind: "campaign", name: null };
+  if (value === "MANUAL" || value === "TEST") return { kind: "staff", name: staffName?.trim() || null };
+  return { kind: "auto", name: null };
+}
+
+/**
+ * The same gate the retry service applies first: only a failed or skipped original that has not been retried.
+ * A retry is its own row; retrying a retry is refused there, so it is not offered here.
+ */
+export function canRetryOutbound(row: { status: string | null | undefined; retriedAt?: Date | string | null; retryOfDeliveryId?: string | null }): boolean {
+  const status = String(row.status ?? "").toUpperCase();
+  return (status === "FAILED" || status === "SKIPPED") && !row.retriedAt && !row.retryOfDeliveryId;
+}
+
 export type TimelineItem = {
   id: string;
   kind: "inbound" | "outbound" | "status";
@@ -335,6 +358,12 @@ export type TimelineItem = {
   media?: { kind: string; mediaId: string | null; mimeType: string | null; filename: string | null; caption: string | null } | null;
   /** Outbound only: frozen provider-approved WhatsApp message, including header/footer/buttons. */
   whatsappPreview?: WhatsappRenderedPreview | null;
+  /** Outbound only: who sent it (a team member, the site itself, a campaign, or the phone app). */
+  sender?: TimelineSender | null;
+  templateName?: string | null;
+  /** Outbound only: why it did not go out, when it did not. */
+  error?: string | null;
+  canRetry?: boolean;
 };
 
 export type ConversationDetail = {
@@ -389,7 +418,8 @@ export async function getConversation(
         where: { channel: "WHATSAPP", recipientPhone: { in: variants }, ...senderScope, ...(before ? { createdAt: { lt: before } } : {}) },
         orderBy: { createdAt: "desc" },
         take: limit + 1,
-        select: { id: true, createdAt: true, renderedBody: true, variables: true, status: true, senderId: true },
+        select: { id: true, createdAt: true, renderedBody: true, variables: true, status: true, senderId: true,
+          origin: true, createdBy: true, templateName: true, errorMessage: true, retriedAt: true, retryOfDeliveryId: true },
       }),
     matchDonors([phoneDigits(phone)]),
     senderMap(),
@@ -398,6 +428,13 @@ export async function getConversation(
   /* One page more than asked for from each side tells us whether older messages exist without a
      second count query. */
   const hasMore = events.length > limit || deliveries.length > limit;
+
+  // Who wrote each manual message: one lookup for the page, names only.
+  const authorIds = [...new Set(deliveries.map((row) => row.createdBy).filter((value): value is string => Boolean(value)))];
+  const authors = authorIds.length
+    ? await prisma.user.findMany({ where: { id: { in: authorIds } }, select: { id: true, name: true } }).catch(() => [] as Array<{ id: string; name: string | null }>)
+    : [];
+  const authorName = new Map<string, string | null>(authors.map((row): [string, string | null] => [row.id, row.name]));
 
   const timeline: TimelineItem[] = [];
   for (const delivery of deliveries.slice(0, limit)) {
@@ -415,6 +452,10 @@ export async function getConversation(
       status: delivery.status,
       whatsappPreview: preview,
       media: vars?.media as TimelineItem["media"] || null,
+      sender: outboundSender(delivery.origin, delivery.createdBy ? authorName.get(delivery.createdBy) : null),
+      templateName: delivery.templateName ?? null,
+      error: delivery.status === "FAILED" || delivery.status === "SKIPPED" || delivery.status === "BOUNCED" ? delivery.errorMessage ?? null : null,
+      canRetry: canRetryOutbound(delivery),
     });
   }
   let resolvedSenderId: string | null = senderId;
@@ -438,7 +479,9 @@ export async function getConversation(
           : states.includes("DELIVERED") ? "DELIVERED" : "SENT";
         timeline.push({ id: `event:${event.id}`, kind: "outbound", at: event.receivedAt.toISOString(),
           text: typeof payload?.text === "string" ? payload.text : null, status,
-          media: (payload?.media ?? null) as TimelineItem["media"] });
+          media: (payload?.media ?? null) as TimelineItem["media"],
+          // No delivery row of ours: it was typed in the WhatsApp Business app on the phone.
+          sender: { kind: "app", name: null } });
       }
     } else {
       timeline.push({ id: `event:${event.id}`, kind: "status", at: event.receivedAt?.toISOString() ?? null, text: null, status: event.status ?? event.eventType });
