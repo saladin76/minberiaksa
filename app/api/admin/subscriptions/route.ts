@@ -67,6 +67,10 @@ export async function GET(request: NextRequest) {
       ];
     }
 
+    /* Ramadan schedules live on the Ramadan page, not among recurring plans. One is still returned when it is
+       asked for by id (a donor's request links straight to it), and it is then marked for what it is. */
+    if (!sp.get("subscriptionId")) where.AND = [...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []), { NOT: { frequency: "RAMADAN" } }];
+
     // Free-text donor search (name OR email). Goes through AND rather than a second
     // top-level OR, because the category branch above may already own `where.OR` 
     // assigning it twice would silently drop the category filter.
@@ -138,6 +142,9 @@ export async function GET(request: NextRequest) {
 
     // Read through the legacy-safe lookup rather than selecting `frequency`: plans from before
     // the field existed have none, and they are monthly.
+    const ramadanIds = new Set(sp.get("subscriptionId")
+      ? (await prisma.subscription.findMany({ where: { id: { in: rows.map((s) => s.id) }, frequency: "RAMADAN" }, select: { id: true } }).catch(() => [])).map((r) => r.id)
+      : []);
     const frequencyOf = await loadSubscriptionFrequencies(
       prisma,
       rows.map((s) => s.id)
@@ -161,7 +168,8 @@ export async function GET(request: NextRequest) {
         lastBillingDate: s.lastBillingDate,
         provider: s.provider || "STRIPE",
         billingReadiness: recurringReadiness({ ...s, hasPaidDonation: s.donations.length > 0 }),
-        reductionEligibility: subscriptionReductionEligibility({ ...s, frequency }),
+        kind: ramadanIds.has(s.id) ? "RAMADAN" : "RECURRING",
+        reductionEligibility: ramadanIds.has(s.id) ? { allowed: false, reason: "PLAN_INACTIVE" as const, nextBillingDate: s.nextBillingDate?.toISOString() ?? null, chargeAttempts: s.chargeAttempts ?? 0, checkedAt: new Date().toISOString() } : subscriptionReductionEligibility({ ...s, frequency }),
         chargeAttempts: s.chargeAttempts,
         lastChargeError: s.lastChargeError,
         donor: s.donor,

@@ -179,6 +179,8 @@ interface DonationRow {
 }
 
 interface SubscriptionRow {
+  /** A Ramadan schedule reached by a direct link: shown for what it is, and never offered a reduction. */
+  kind?: "RAMADAN" | "RECURRING";
   lifecycle?: SubscriptionLifecycle;
   reductionEligibility?: ReductionEligibility;
   provider?: string; billingReadiness?: BillingReadiness; lastChargeError?: string | null; chargeAttempts?: number;
@@ -2803,7 +2805,8 @@ function MonthlySubscriptionsDashboard() {
                             <span dir="ltr">
                               {formatMoney(s.amount, s.currency, s.amountUSD ?? undefined)}
                             </span>
-                            {(s.status === "ACTIVE" || s.status === "PAUSED") && (
+                            {s.kind === "RAMADAN" ? <span data-ramadan-schedule className="mt-1 block text-[11px] font-bold text-amber-700">{dt("جدولة رمضان: مبلغ اليوم")}</span> : null}
+                            {s.kind !== "RAMADAN" && (s.status === "ACTIVE" || s.status === "PAUSED") && (
                               <button type="button" className="block mt-1 text-[11px] text-brand underline hover:text-brand/80" disabled={linkedRequestLoading} onClick={() => openSubscriptionReduction(s)}>
                                 {dt("تخفيض مبلغ الاشتراك")}</button>
                             )}
@@ -2898,7 +2901,7 @@ function MonthlySubscriptionsDashboard() {
                             )}
                           </td>
                           <td className="py-2.5 px-3 text-slate-600 align-top whitespace-nowrap">
-                            <FrequencyBadge frequency={s.frequency} />
+                            {s.kind === "RAMADAN" ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">{dt("جدولة رمضان")}</span> : <FrequencyBadge frequency={s.frequency} />}
                           </td>
                           <td className="py-2.5 px-3 text-slate-600 align-top whitespace-nowrap">
                             {s.lastBillingDate

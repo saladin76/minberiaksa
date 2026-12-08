@@ -3,10 +3,14 @@
  * donations (the API route reads them; this file is tested without a database).
  */
 export type StatsPlan = { id: string; status: string; hasCard: boolean; createdAt: Date; donorId: string | null; scheduleRule: unknown };
-export type StatsDonation = { subscriptionId: string | null; status: string; amountUSD: number | null };
+export type StatsDonation = { subscriptionId: string | null; status: string; amountUSD: number | null; billingReason?: string | null };
 export type RamadanStats = {
   confirmed: number; awaitingCard: number; stopped: number; ended: number; donors: number;
   scheduledTotal: number; collected: number; failedCharges: number;
+  /** The one-unit card check taken when a schedule is confirmed: real money, outside the scheduled total. */
+  verification: number;
+  /** What schedules that are no longer running collected; kept apart so it does not read as progress of the current ones. */
+  endedCollected: number;
   perDay: number[]; slot: { fajr: number; maghrib: number }; intent: { self: number; parents: number; other: number };
   projects: { id: string; total: number }[];
 };
@@ -34,6 +38,8 @@ export function ramadanStats(plans: StatsPlan[], donations: StatsDonation[]): Ra
   const ids = new Set(plans.map((p) => p.id));
   const mine = donations.filter((d) => d.subscriptionId && ids.has(d.subscriptionId));
   const round = (v: number) => Math.round(v * 100) / 100;
+  const running = new Set(confirmedPlans.map((p) => p.id)), paid = mine.filter((d) => d.status === "PAID");
+  const sum = (rows: StatsDonation[]) => round(rows.reduce((s, d) => s + (d.amountUSD ?? 0), 0));
   return {
     confirmed: confirmedPlans.length,
     awaitingCard: plans.filter((p) => !p.hasCard && p.status === "ACTIVE").length,
@@ -41,7 +47,11 @@ export function ramadanStats(plans: StatsPlan[], donations: StatsDonation[]): Ra
     ended: plans.filter((p) => p.status === "CANCELLED" && p.hasCard).length,
     donors: new Set(confirmedPlans.map((p) => p.donorId).filter(Boolean)).size,
     scheduledTotal: round(scheduledTotal),
-    collected: round(mine.filter((d) => d.status === "PAID").reduce((s, d) => s + (d.amountUSD ?? 0), 0)),
+    // "Collected" is the scheduled days paid by the schedules still running. It used to add the card checks and
+    // every finished schedule too, so 9 was shown where the running schedule had collected 4 (review, 2026-12-08).
+    collected: sum(paid.filter((d) => running.has(d.subscriptionId!) && d.billingReason !== null)),
+    verification: sum(paid.filter((d) => running.has(d.subscriptionId!) && d.billingReason === null)),
+    endedCollected: sum(paid.filter((d) => !running.has(d.subscriptionId!))),
     failedCharges: mine.filter((d) => d.status === "FAILED").length,
     perDay: perDay.map(round), slot, intent,
     projects: [...projects].map(([id, total]) => ({ id, total: round(total) })).sort((a, b) => b.total - a.total),

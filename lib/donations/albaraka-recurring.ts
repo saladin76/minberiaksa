@@ -34,7 +34,7 @@ import { normalizeDonationCurrencyCode } from "@/lib/exchange/convert-amount-in-
 import { getDonorCountryCodeForSnapshot } from "@/lib/donations/donor-country-code";
 import { dispatchDonationPaid, dispatchEvent } from "@/lib/events/dispatch";
 import { sendDonationFailedConversions } from "@/lib/tracking/donation-conversion-server";
-import { classifyRecurringDecline, nextAttemptAfterDecline, nextChargeAfterPayment, ramadanAdvance, ramadanStartDateFrom, shouldTellDonorAboutDecline } from "./recurring-schedule";
+import { classifyRecurringDecline, nextAttemptAfterDecline, nextChargeAfterPayment, ramadanAdvance, ramadanAfterDecline, ramadanStartDateFrom, shouldTellDonorAboutDecline } from "./recurring-schedule";
 
 /** 1 Ramadan from the dashboard, read at each charge so a moon-sighting change moves the next days at once. */
 async function ramadanStartDate(): Promise<string> {
@@ -503,7 +503,13 @@ async function recordFailure(
     : undefined;
   const declineIso = typeof declineCode === "string" || typeof declineCode === "number" ? albarakaIsoCode(String(declineCode).trim()) : null;
   const kind = txnResult === "Unknown" ? "soft" : classifyRecurringDecline(declineIso, reason);
-  const retryAt = nextAttemptAfterDecline(sub, attempt, now, kind);
+  /* A Ramadan day is its own cycle: retried every hour until that day ends or it is paid, then the plan
+     moves to its next chosen day instead of stopping (owner, 2026-12-08). A hard decline still stops it. */
+  const ramadanNext = !rehearsal && sub.frequency === "RAMADAN" && kind !== "hard"
+    ? ramadanAfterDecline(sub.scheduleRule, await ramadanStartDate(), sub.items.map((item) => item.campaignId), now)
+    : null;
+  const skipTo = ramadanNext && "skipTo" in ramadanNext ? ramadanNext.skipTo : null;
+  const retryAt = ramadanNext ? ("retryAt" in ramadanNext ? ramadanNext.retryAt : skipTo && !skipTo.done ? skipTo.nextBillingDate : null) : nextAttemptAfterDecline(sub, attempt, now, kind);
 
   const recorded = await prisma.$transaction(async (tx) => {
     const fresh = await tx.donation.findUnique({ where: { id: donationId }, select: { paidAt: true, providerRaw: true } });
@@ -529,6 +535,21 @@ async function recordFailure(
         ...(raw ? { providerRaw: { ...previousRaw, albarakaSale: raw } as Prisma.InputJsonValue } : {}),
       },
     });
+    if (skipTo) {
+      // The day ended unpaid. Its amount is not carried over: the plan takes the next chosen day's amount and
+      // projects, with a clean attempt count, or closes as completed when no chosen day is left.
+      if (!skipTo.done) {
+        await tx.subscriptionItem.deleteMany({ where: { subscriptionId: sub.id } });
+        await tx.subscriptionItem.createMany({ data: skipTo.items.map((item) => ({ subscriptionId: sub.id, campaignId: item.campaignId, amount: item.amount, amountUSD: item.amount })) });
+      }
+      await tx.subscription.updateMany({
+        where: { id: sub.id, status: "ACTIVE" },
+        data: skipTo.done
+          ? { status: "CANCELLED", chargeAttempts: 0, lastChargeError: reason.slice(0, 300) }
+          : { amount: skipTo.amount, amountUSD: skipTo.amount, nextBillingDate: skipTo.nextBillingDate, chargeAttempts: 0, lastChargeError: reason.slice(0, 300) },
+      });
+      return true;
+    }
     await tx.subscription.updateMany({
       where: { id: sub.id, status: "ACTIVE" },
       data: retryAt
@@ -539,7 +560,7 @@ async function recordFailure(
   });
   if (!recorded) return { subscriptionId: sub.id, donationId, result: "already_attempted", amountUSD };
 
-  if (!rehearsal && shouldTellDonorAboutDecline(attempt, !retryAt, kind)) {
+  if (!rehearsal && shouldTellDonorAboutDecline(attempt, !retryAt && !skipTo, kind)) {
     runAfterResponse(() => dispatchEvent("DONATION_FAILED", { donationId }));
     void sendDonationFailedConversions(donationId);
   }

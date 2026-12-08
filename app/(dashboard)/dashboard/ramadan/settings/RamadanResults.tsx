@@ -31,7 +31,8 @@ export function RamadanResults() {
   const s = data?.stats, max = s ? Math.max(1, ...s.perDay) : 1;
   const kpis = s ? [
     [dt("جداول مؤكدة"), String(s.confirmed)], [dt("بانتظار تحقق البطاقة"), String(s.awaitingCard)], [dt("متبرعون"), String(s.donors)],
-    [dt("إجمالي المبالغ المجدولة"), money(s.scheduledTotal)], [dt("تم تحصيله"), money(s.collected)], [dt("سحوبات فاشلة"), String(s.failedCharges)],
+    [dt("إجمالي المبالغ المجدولة"), money(s.scheduledTotal)], [dt("تم تحصيله من الأيام المجدولة"), money(s.collected)], [dt("سحوبات فاشلة"), String(s.failedCharges)],
+    [dt("تحقق البطاقة (خارج المجموع)"), money(s.verification ?? 0)], [dt("حصّلته جداول منتهية"), money(s.endedCollected ?? 0)],
   ] : [];
   return <Card className="space-y-5 p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">

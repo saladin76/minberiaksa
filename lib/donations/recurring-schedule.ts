@@ -607,4 +607,4 @@ export function shouldTellDonorAboutDecline(attempt: number, stopped: boolean, k
 }
 
 // Ramadan plans (frequency RAMADAN): the scheduler reaches their billing step through this module.
-export { ramadanAdvance, ramadanStartDateFrom } from "./ramadan-billing";
+export { ramadanAdvance, ramadanAfterDecline, ramadanStartDateFrom } from "./ramadan-billing";

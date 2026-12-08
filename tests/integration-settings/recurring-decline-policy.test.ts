@@ -46,8 +46,9 @@ test("the donor hears once per streak and when the plan stops — never about ou
 
 test("wiring: the Albaraka charge uses the policy for both the schedule and the donor message", () => {
   const s = fs.readFileSync("lib/donations/albaraka-recurring.ts", "utf8");
-  assert.match(s, /const retryAt = nextAttemptAfterDecline\(sub, attempt, now, kind\);/);
+  // Every plan but a Ramadan schedule takes the policy; a Ramadan day has its own same-day rule (2026-12-08).
+  assert.match(s, /const retryAt = ramadanNext \? [^\n]* : nextAttemptAfterDecline\(sub, attempt, now, kind\);/);
   assert.match(s, /const kind = txnResult === "Unknown" \? "soft" : classifyRecurringDecline\(declineIso, reason\);/);
-  assert.match(s, /if \(!rehearsal && shouldTellDonorAboutDecline\(attempt, !retryAt, kind\)\) \{\s*\n\s*runAfterResponse\(\(\) => dispatchEvent\("DONATION_FAILED"/);
+  assert.match(s, /if \(!rehearsal && shouldTellDonorAboutDecline\(attempt, !retryAt && !skipTo, kind\)\) \{\s*\n\s*runAfterResponse\(\(\) => dispatchEvent\("DONATION_FAILED"/);
   assert.match(s, /\? \{ chargeAttempts: attempt, nextBillingDate: retryAt, lastChargeError: reason\.slice\(0, 300\) \}\s*\n\s*: \{ status: "PAYMENT_FAILED"/, "stopping still keeps the plan for a new card (not a cancellation)");
 });

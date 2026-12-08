@@ -10314,5 +10314,10 @@
   "بحث (اسم أو بريد أو هاتف)": "Ara (ad, e-posta veya telefon)",
   "لم يتبرع بعد": "Henüz bağış yok",
   "هذا التاريخ يبعد {0} يومًا عن الموعد الفلكي المتوقع لرمضان {1} ({2}). الجداول تبدأ الخصم من التاريخ المكتوب هنا، فتأكد منه قبل الحفظ أو أوقف الخدمة.": "Bu tarih, Ramazan {1} için takvimin öngördüğü başlangıçtan ({2}) {0} gün uzak. Planlar burada yazan tarihten itibaren tahsilata başlar; kaydetmeden önce kontrol edin veya hizmeti kapatın.",
-  "{0} صحّح مبلغ تحويل بنكي من {1}: {2} ← {3}": "{0}, {1} adlı bağışçının havale tutarını düzeltti: {2} → {3}"
+  "{0} صحّح مبلغ تحويل بنكي من {1}: {2} ← {3}": "{0}, {1} adlı bağışçının havale tutarını düzeltti: {2} → {3}",
+  "تم تحصيله من الأيام المجدولة": "Planlanan günlerden tahsil edilen",
+  "تحقق البطاقة (خارج المجموع)": "Kart doğrulaması (toplam dışında)",
+  "حصّلته جداول منتهية": "Biten planların tahsil ettiği",
+  "هذه جدولة رمضان: مبالغها هي أيامها المختارة، ولا تُخفَّض من هنا. يمكن إيقافها أو إلغاؤها.": "Bu bir Ramazan planıdır: tutarları seçilen günlerdir ve buradan düşürülemez. Duraklatılabilir veya iptal edilebilir.",
+  "جدولة رمضان: مبلغ اليوم": "Ramazan planı: bugünün tutarı"
 }
