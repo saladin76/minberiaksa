@@ -22,7 +22,11 @@ test("a Ramadan date weeks away from the calendar is flagged before it charges a
 test("finance can correct a transfer's amount and currency, only before it is confirmed", () => {
   const body = claims.slice(claims.indexOf("export async function correctBankTransferClaimAmount"), claims.indexOf("export async function rejectBankTransferClaim"));
   assert.match(body, /if \(claim\.status === "CONFIRMED" \|\| claim\.donation\.paidAt\) return \{ ok: false, reason: "ALREADY_CONFIRMED" \};/);
-  assert.match(body, /if \(!fresh \|\| fresh\.paidAt != null \|\| fresh\.status === "PAID"\) return false;/, "checked again inside the transaction");
+  assert.match(body, /if \(!fresh \|\| fresh\.paidAt != null\) return false;/, "checked again inside the transaction");
+  // A waiting transfer already has status PAID; only paidAt says it is settled. Testing the status blocked every correction.
+  assert.doesNotMatch(body, /fresh\.status === "PAID"/);
+  const confirm = claims.slice(claims.indexOf("export async function confirmBankTransferClaim"), claims.indexOf("export function scaleTransferAmounts"));
+  assert.match(confirm, /if \(!fresh \|\| fresh\.paidAt != null\) return false;/, "the same rule confirming uses");
   assert.match(body, /SUPPORTED_CURRENCY_OPTIONS\.some\(\(o\) => o\.code === currency\)/);
   assert.match(body, /action: "BANK_TRANSFER_AMOUNT_CORRECTED"/);
   assert.match(body, /oldTotal: before\.total, oldCurrency: before\.currency, newTotal: total, newCurrency: currency/, "both figures are kept in the log");
@@ -48,4 +52,9 @@ test("a Ramadan schedule is named as one, and a donor who never gave is not call
   assert.match(read("components/minbar/account/DonationManagementRequests.tsx"), /plan\.frequency === "RAMADAN" \? ramadan\("title"\)/);
   assert.equal((read("app/[locale]/profile/page.tsx").match(/frequency === "RAMADAN" \? tRamadan\("title"\)/g) ?? []).length, 2);
   assert.match(read("app/(dashboard)/dashboard/users/_components/UsersManagement.tsx"), /scope === "donors" && !u\.totalDonationsCount \? dt\("لم يتبرع بعد"\) : dt\("متبرع"\)/);
+});
+
+test("on a phone Enter starts a new line in the conversation box; it sends only with a keyboard", () => {
+  const ui = read("app/(dashboard)/dashboard/communication/conversations/_components/ConversationsWorkspace.tsx");
+  assert.match(ui, /if \(e\.key !== "Enter" \|\| e\.shiftKey \|\| e\.nativeEvent\.isComposing \|\| window\.matchMedia\?\.\("\(pointer: coarse\)"\)\.matches\) return;\s*\n\s*e\.preventDefault\(\); void send\(\);/);
 });

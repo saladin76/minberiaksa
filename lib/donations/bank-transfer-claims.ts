@@ -365,7 +365,10 @@ export async function correctBankTransferClaimAmount(claimId: string, actor: Cla
 
   const changed = await prisma.$transaction(async (tx) => {
     const fresh = await tx.donation.findUnique({ where: { id: claim.donationId }, include: { items: true, categoryItems: true, waqfItems: true } });
-    if (!fresh || fresh.paidAt != null || fresh.status === "PAID") return false;
+    /* Settled means paidAt is set, exactly as confirming reads it. A transfer still waiting for review
+       already carries status PAID (the enum has only PAID and FAILED), so testing the status here refused
+       every correction with "already confirmed" (found by the owner on the first real use, 2026-12-08). */
+    if (!fresh || fresh.paidAt != null) return false;
     const next = scaleTransferAmounts({ amount: fresh.amount, teamSupport: fresh.teamSupport ?? 0, fees: fresh.fees ?? 0, totalAmount: fresh.totalAmount }, total);
     const usdOf = (part: number) => r2(usdTotal * (part / total));
     await tx.donation.update({ where: { id: fresh.id }, data: { amount: next.amount, teamSupport: next.teamSupport, fees: next.fees, totalAmount: next.totalAmount, currency, amountUSD: usdOf(next.amount) } });
