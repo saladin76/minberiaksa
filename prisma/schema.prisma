@@ -3801,3 +3801,16 @@ model BankTransferBankRecord {
   @@map("BankTransferBank")
 }
 
+
+/// The team's own notes on a donor's file (a call, a promise, a preference). Internal: never shown to the donor.
+model DonorNote {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId     String    @db.ObjectId
+  authorId   String    @db.ObjectId
+  authorName String?
+  body       String
+  createdAt  DateTime  @default(now())
+  deletedAt  DateTime?
+
+  @@index([userId, createdAt(sort: Desc)])
+}

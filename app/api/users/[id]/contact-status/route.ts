@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
 import { requireAdminOrDashboardPermission } from "@/lib/dashboard/api-auth";
 import { prisma } from "@/lib/prisma";
+import { channelHealth } from "@/lib/dashboard/donor-file-messages";
 
 export const dynamic = "force-dynamic";
 
@@ -29,10 +30,16 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const undeliverable = await prisma.communicationDelivery
     .count({ where: { recipientUserId: id, channel: "WHATSAPP", status: "FAILED", errorMessage: { contains: "131026" } } })
     .catch(() => 0);
+  // "Receives" has to mean messages arrive. One error code said nothing about a number whose every recent
+  // message failed for another reason (found on a donor with six failures and a green tick, 2026-12-08).
+  const recent = (channel: string) => prisma.communicationDelivery
+    .findMany({ where: { recipientUserId: id, channel }, orderBy: { createdAt: "desc" }, take: 10, select: { status: true, errorMessage: true } })
+    .catch(() => [] as Array<{ status: string; errorMessage: string | null }>);
+  const [recentWhatsapp, recentEmail] = await Promise.all([recent("WHATSAPP"), recent("EMAIL")]);
   const whatsappStopped = isWhatsappExplicitlyUnsubscribed(profile);
   return NextResponse.json({
     doNotContact: profile?.doNotContact === true,
-    whatsapp: { hasPhone: Boolean(user.phone), stopped: whatsappStopped, at: whatsappStopped ? profile?.lastConsentAt ?? null : null, undeliverable },
-    email: { hasEmail: Boolean(email), suppressed: suppression ? String(suppression.reason ?? suppression.type ?? "SUPPRESSED") : null, optedOut: profile?.emailOptIn === false && Boolean(suppression) },
+    whatsapp: { recent: channelHealth(recentWhatsapp), hasPhone: Boolean(user.phone), stopped: whatsappStopped, at: whatsappStopped ? profile?.lastConsentAt ?? null : null, undeliverable },
+    email: { recent: channelHealth(recentEmail), hasEmail: Boolean(email), suppressed: suppression ? String(suppression.reason ?? suppression.type ?? "SUPPRESSED") : null, optedOut: profile?.emailOptIn === false && Boolean(suppression) },
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

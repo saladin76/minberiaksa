@@ -60,7 +60,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SendTemplateDialog } from "@/components/dashboard/SendTemplateDialog";
 import { SmartWhatsappDialog } from "@/components/dashboard/SmartWhatsappDialog";
-import { dashDir, dashIntl, dt, dtx } from "@/lib/dashboard/i18n";
+import { dashDir, dt, dtx } from "@/lib/dashboard/i18n";
+import { fileDate } from "@/components/dashboard/donor-file/message-labels";
 
 // lucide-react is pinned at 0.474, which predates its `Mars`/`Venus` icons.
 // They are redrawn here with lucide's own geometry and default attributes so
@@ -120,12 +121,8 @@ const ROLE_STYLE: Record<string, { label: string; cls: string }> = {
   DONOR: { get label() { return dt("متبرع"); }, cls: "bg-white/15 text-white" },
 };
 
-function formatDateAr(value: string | null | undefined): string {
-  if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString(dashIntl("ar-EG"), { dateStyle: "medium" });
-}
+/** One date format for the whole file (Latin digits, Istanbul): the header used to read ٢٠٢٦ beside a table reading 2026. */
+const formatDateAr = (value: string | null | undefined): string => fileDate(value);
 
 /** One label/value row inside a Card; keeps spacing consistent and dense. */
 function InfoRow({
@@ -170,7 +167,7 @@ function StatBox({
         <Icon className="w-3.5 h-3.5" />
         <span className="truncate">{label}</span>
       </div>
-      <div className="mt-1 text-sm font-semibold text-foreground truncate">
+      <div className="mt-1 break-words text-[13px] font-semibold leading-tight text-foreground sm:text-sm">
         {value}
       </div>
     </div>
@@ -311,8 +308,11 @@ export function ViewUserProfileDialog({
   user,
   badges,
   loading,
+  failed,
   onOpenChange,
 }: {
+  /** The file could not be loaded: say why and offer another try, in place of closing silently. */
+  failed?: { denied: boolean; retry: () => void } | null;
   open: boolean;
   user: UserProfileCardData | null;
   badges: ViewUserBadgeOption[];
@@ -402,6 +402,16 @@ export function ViewUserProfileDialog({
           </>
         )}
 
+        {!loading && !user && failed && (
+          <>
+            <DialogTitle className="sr-only">{dt("تعذّر تحميل الملف")}</DialogTitle>
+            <div className="space-y-3 bg-background p-10 text-center" role="alert" data-profile-error>
+              <p className="text-sm font-semibold">{failed.denied ? dt("لا تملك صلاحية فتح هذا الملف.") : dt("تعذّر تحميل الملف. تحقق من الاتصال ثم أعد المحاولة.")}</p>
+              {!failed.denied && <Button type="button" variant="outline" size="sm" onClick={failed.retry}>{dt("إعادة المحاولة")}</Button>}
+            </div>
+          </>
+        )}
+
         {!loading && user && (
           <>
             <DialogTitle id="view-user-title-global" className="sr-only">
@@ -431,10 +441,9 @@ export function ViewUserProfileDialog({
                       {roleStyle.label}
                     </span>
                   </div>
-                  <p className="text-white/70 text-xs truncate mt-0.5">
-                    {user.email || "—"}
-                    {user.phone ? <span className="mx-2 opacity-60">·</span> : null}
-                    {user.phone ? <span dir="ltr">{user.phone}</span> : null}
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-white/70">
+                    <span className="min-w-0 truncate">{user.email || "—"}</span>
+                    {user.phone ? <span dir="ltr" className="whitespace-nowrap">{user.phone}</span> : null}
                   </p>
                 </div>
               </div>
@@ -625,7 +634,7 @@ export function ViewUserProfileDialog({
             </div>
 
             {/* ── Footer (sticky) ────────────────────────────────────────────── */}
-            <div className="px-4 py-2.5 border-t border-border bg-card shrink-0 flex items-center justify-between gap-2">
+            <div className="px-4 py-2.5 border-t border-border bg-card shrink-0 flex items-start justify-between gap-2">
               <div className="flex items-center">
                 {viewerIsAdmin && (
                   <Popover>
@@ -656,7 +665,14 @@ export function ViewUserProfileDialog({
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {user.role === "DONOR" && (
+                  <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 border-brand text-brand">
+                    <Link href={`/dashboard/users/donors/${user.id}`} data-open-full-file onClick={() => onOpenChange(false)}>
+                      <ExternalLink className="h-3.5 w-3.5" />{dt("الملف الكامل")}
+                    </Link>
+                  </Button>
+                )}
                 {canOpenCommunication && (
                   <Button asChild size="sm" variant="outline" className="h-8 gap-1.5">
                     <Link href={`/dashboard/users/donors/${user.id}/communication`} onClick={() => onOpenChange(false)}>

@@ -2,11 +2,13 @@ import { subscriptionLifecycleWhere } from "@/lib/donations/subscription-lifecyc
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from 'next-auth';
+import type { Session } from 'next-auth';
 import { authOptions } from '../../auth/[...nextauth]/options';
 import {
   isDashboardRoutePermissionKey,
   sanitizeDashboardPermissions,
   userCanViewUserProfilesInDashboard,
+  userCanViewTeamProfilesInDashboard,
 } from '@/lib/dashboard/permissions';
 import { requireAdminSession, isRevenueDashboardUser } from '@/lib/dashboard/api-auth';
 import { donationListSafeFields } from "@/lib/dashboard/donation-list-privacy";
@@ -25,6 +27,14 @@ function roleLabelAr(r: string) {
 }
 
 // GET /api/users/[id] - Get user by ID
+/** A team member's file is read by that person, an admin, or whoever manages the team; a donor's by anyone on the donors desk. */
+function canViewTarget(session: Session, target: { id: string; role: string }): boolean {
+  const viewer = session.user;
+  if (!viewer) return false;
+  if (target.role === 'DONOR' || viewer.id === target.id || viewer.role === 'ADMIN') return true;
+  return userCanViewTeamProfilesInDashboard(viewer);
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -44,6 +54,36 @@ export async function GET(
       userCanViewUserProfilesInDashboard(session.user);
     if (!canViewOthers && session.user.id !== id) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    // The donor file's header needs the person and three figures, not every donation three times over:
+    // `summary=1` answers with exactly that (a busy donor's full answer was 1.3 MB and 5 s, 2026-12-08).
+    if (request.nextUrl?.searchParams.get('summary') === '1') {
+      const found = await prisma.user.findUnique({ where: { id }, include: { _count: { select: { accounts: true } } } });
+      if (!found) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      const { password: summaryPassword, ...person } = found;
+      if (!canViewTarget(session, person)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      const [totals, firstPaid, lastPaid, badges] = await Promise.all([
+        prisma.donation.groupBy({ by: ['donorId'], where: { donorId: id, ...PAID_DONATION_FILTER }, _sum: { totalAmount: true, amountUSD: true }, _count: { id: true } }),
+        prisma.donation.findFirst({ where: { donorId: id, ...PAID_DONATION_FILTER }, orderBy: { paidAt: 'asc' }, select: { paidAt: true } }),
+        prisma.donation.findFirst({ where: { donorId: id, ...PAID_DONATION_FILTER }, orderBy: { paidAt: 'desc' }, select: { paidAt: true } }),
+        prisma.badge.findMany({ select: { id: true, criteria: true }, orderBy: { order: 'asc' } }),
+      ]);
+      const badgeIds = badges.length > 0 ? (await getBadgeIdsByUser([id], badges)).get(id) ?? [] : [];
+      return NextResponse.json({
+        user: {
+          ...person,
+          hasPassword: Boolean(summaryPassword),
+          accountStatus: donorAccountStatus(found),
+          donations: [],
+          totalDonationsCount: totals[0]?._count.id ?? 0,
+          totalDonatedAmount: totals[0]?._sum.totalAmount ?? 0,
+          totalDonatedAmountUSD: totals[0]?._sum.amountUSD ?? 0,
+          firstDonationAt: firstPaid?.paidAt ?? null,
+          lastDonationAt: lastPaid?.paidAt ?? null,
+          badgeIds,
+        },
+      }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
 
     const user = await prisma.user.findUnique({
@@ -93,6 +133,7 @@ export async function GET(
         { status: 404 }
       );
     }
+    if (!canViewTarget(session, user)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const financialSummaries = await loadDonationFinancialSummaries(prisma, user.donations.filter(d => d.provider === 'ALBARAKA' || d.provider === 'PAYFOR').map(d => d.id));
     const oneTimeDonations = user.donations.filter((d) => d.subscriptionId == null);

@@ -2,55 +2,9 @@
 
 import * as React from "react";
 import axios from "axios";
-import { toast } from "react-hot-toast";
 import { ViewUserProfileDialog } from "@/components/dashboard/ViewUserProfileDialog";
-import type { UserProfileCardData } from "@/lib/dashboard/user-profile-card";
+import { mapApiUserToProfileCard, type UserProfileCardData } from "@/lib/dashboard/user-profile-card";
 import type { ViewUserBadgeOption } from "@/components/dashboard/ViewUserProfileDialog";
-import { dt } from "@/lib/dashboard/i18n";
-
-function mapApiUserToProfileCard(data: unknown): UserProfileCardData | null {
-  if (!data || typeof data !== "object") return null;
-  const u = data as Record<string, unknown>;
-  const id = u.id;
-  if (typeof id !== "string") return null;
-  return {
-    id,
-    name: (u.name as string | null) ?? null,
-    email: (u.email as string | null) ?? null,
-    image: (u.image as string | null) ?? null,
-    role: typeof u.role === "string" ? u.role : "DONOR",
-    dashboardPermissions: Array.isArray(u.dashboardPermissions)
-      ? (u.dashboardPermissions as string[])
-      : [],
-    preferredLang: (u.preferredLang as string | null) ?? null,
-    country: (u.country as string | null) ?? null,
-    countryCode: (u.countryCode as string | null) ?? null,
-    countryName: (u.countryName as string | null) ?? null,
-    region: (u.region as string | null) ?? null,
-    city: (u.city as string | null) ?? null,
-    phone: (u.phone as string | null) ?? null,
-    gender: (u.gender as string | null) ?? null,
-    birthdate: (u.birthdate as string | null) ?? null,
-    createdAt:
-      u.createdAt instanceof Date
-        ? u.createdAt.toISOString()
-        : String(u.createdAt ?? ""),
-    updatedAt:
-      u.updatedAt instanceof Date
-        ? u.updatedAt.toISOString()
-        : String(u.updatedAt ?? ""),
-    totalDonationsCount: typeof u.totalDonationsCount === "number" ? u.totalDonationsCount : 0,
-    totalDonatedAmount: typeof u.totalDonatedAmount === "number" ? u.totalDonatedAmount : 0,
-    totalDonatedAmountUSD: typeof u.totalDonatedAmountUSD === "number" ? u.totalDonatedAmountUSD : 0,
-    lastDonationAt: u.lastDonationAt
-      ? u.lastDonationAt instanceof Date
-        ? u.lastDonationAt.toISOString()
-        : String(u.lastDonationAt)
-      : null,
-    badgeIds: Array.isArray(u.badgeIds) ? (u.badgeIds as string[]) : [],
-    clarityId: (u.clarityId as string | null) ?? null,
-  };
-}
 
 type ViewUserProfileContextValue = {
   openUserProfile: (userId: string) => Promise<void>;
@@ -72,6 +26,8 @@ export function ViewUserProfileProvider({ children }: { children: React.ReactNod
   const [open, setOpen] = React.useState(false);
   const [user, setUser] = React.useState<UserProfileCardData | null>(null);
   const [loading, setLoading] = React.useState(false);
+  const [failedId, setFailedId] = React.useState<string | null>(null);
+  const [failedDenied, setFailedDenied] = React.useState(false);
   const [badges, setBadges] = React.useState<ViewUserBadgeOption[]>([]);
 
   React.useEffect(() => {
@@ -85,10 +41,12 @@ export function ViewUserProfileProvider({ children }: { children: React.ReactNod
     setOpen(false);
     setUser(null);
     setLoading(false);
+    setFailedId(null);
   }, []);
 
   const openUserProfileCard = React.useCallback((u: UserProfileCardData) => {
     setUser(u);
+    setFailedId(null);
     setLoading(false);
     setOpen(true);
   }, []);
@@ -98,21 +56,18 @@ export function ViewUserProfileProvider({ children }: { children: React.ReactNod
     setOpen(true);
     setLoading(true);
     setUser(null);
+    setFailedId(null);
     try {
-      const res = await axios.get(`/api/users/${userId}`);
+      // The light answer: the person and three figures. The donations table loads its own rows.
+      const res = await axios.get(`/api/users/${userId}?summary=1`);
       const mapped = mapApiUserToProfileCard(res.data?.user);
-      if (!mapped) {
-        toast.error(dt("تعذر تحميل بيانات المستخدم"));
-        setOpen(false);
-        setUser(null);
-        setLoading(false);
-        return;
-      }
+      if (!mapped) throw new Error("NOT_A_USER");
       setUser(mapped);
-    } catch {
-      toast.error(dt("فشل تحميل ملف المستخدم"));
-      setOpen(false);
+    } catch (error) {
+      // Stay open and say so, with a way to try again: a closed dialog and a passing toast read as "nothing happened".
       setUser(null);
+      setFailedId(userId);
+      setFailedDenied(axios.isAxiosError(error) && error.response?.status === 403);
     } finally {
       setLoading(false);
     }
@@ -131,6 +86,7 @@ export function ViewUserProfileProvider({ children }: { children: React.ReactNod
         user={user}
         badges={badges}
         loading={loading}
+        failed={failedId ? { denied: failedDenied, retry: () => void openUserProfile(failedId) } : null}
         onOpenChange={(next) => {
           if (!next) closeUserProfile();
           else setOpen(true);

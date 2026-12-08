@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '../../../auth/[...nextauth]/options';
-import { userCanViewUserProfilesInDashboard } from '@/lib/dashboard/permissions';
+import { userCanViewUserProfilesInDashboard, userHasDashboardPermission } from '@/lib/dashboard/permissions';
+import { loadDonationDeliveries } from '@/lib/dashboard/donor-file-deliveries';
 import { donationRowUsdApprox } from '@/lib/dashboard/donation-usd-revenue';
 import { loadSubscriptionFrequencies } from '@/lib/dashboard/recurring-frequency-filter';
 import { loadDonationFinancialSummaries } from '@/lib/dashboard/donation-financial-summary';
@@ -18,7 +19,7 @@ import { resolvePaymentError } from '@/lib/donations/payment-error-catalog';
  * the same rule as PAID_DONATION_FILTER), so it matches the dialog's «الإجمالي».
  */
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -54,13 +55,15 @@ export async function GET(
         subscriptionId: true,
         items: { select: { campaign: { select: { id: true, title: true } } } },
         categoryItems: { select: { category: { select: { id: true, name: true } } } },
+        // A waqf purchase has no project or category line; without these the row read as a gift to nothing.
+        waqfItems: { select: { unit: true, count: true } },
         referral: { select: { id: true, code: true } },
       },
       orderBy: { createdAt: 'desc' },
     }),
     prisma.subscription.findMany({
       where: { donorId: id }, orderBy: { createdAt: "desc" },
-      select: { id: true, status: true, amount: true, amountUSD: true, currency: true, provider: true,
+      select: { id: true, status: true, frequency: true, amount: true, amountUSD: true, currency: true, provider: true,
         createdAt: true, lastBillingDate: true, nextBillingDate: true, chargeAttempts: true, lastChargeError: true,
         donations: { where: ACTIVATING_DONATION_WHERE, select: { id: true }, take: 1 },
         items: { select: { campaign: { select: { title: true } } } },
@@ -76,6 +79,8 @@ export async function GET(
       const failure = plan.lastChargeError || (latest?.status === "FAILED" ? latest.providerErrorMessage : null);
       return {
       id: plan.id, status: plan.status, lifecycle: subscriptionLifecycle({ ...plan, hasPaidDonation: plan.donations.length > 0 }),
+      // A Ramadan schedule is not a recurring plan: the file lists it apart (owner, 2026-12-08).
+      kind: plan.frequency === "RAMADAN" ? "RAMADAN" as const : "RECURRING" as const,
       activated: plan.donations.length > 0, frequency: frequencyOf(plan.id),
       amount: plan.amount, currency: plan.currency, provider: plan.provider || "STRIPE",
       lastBillingDate: plan.lastBillingDate, nextBillingDate: plan.nextBillingDate,
@@ -87,11 +92,17 @@ export async function GET(
     // The certificates issued for each donation (thank-you, waqf metres or shares), so the file answers
     // "what did this donor receive" without a database query (owner, 2026-12-08).
     const issued = await prisma.certificate
-      .findMany({ where: { donationId: { in: donations.map((d) => d.id) } }, select: { donationId: true, serial: true, type: true, count: true, dedicatedTo: true } })
-      .catch(() => [] as Array<{ donationId: string; serial: string; type: string; count: number; dedicatedTo: string | null }>);
-    const certificatesOf = new Map<string, Array<{ serial: string; type: string; count: number; dedicatedTo: string | null }>>();
-    for (const c of issued) certificatesOf.set(c.donationId, [...(certificatesOf.get(c.donationId) ?? []), { serial: c.serial, type: String(c.type), count: c.count, dedicatedTo: c.dedicatedTo }]);
+      .findMany({ where: { donationId: { in: donations.map((d) => d.id) } }, select: { id: true, donationId: true, serial: true, type: true, count: true, dedicatedTo: true } })
+      .catch(() => [] as Array<{ id: string; donationId: string; serial: string; type: string; count: number; dedicatedTo: string | null }>);
+    const certificatesOf = new Map<string, Array<{ id: string; serial: string; type: string; count: number; dedicatedTo: string | null }>>();
+    for (const c of issued) certificatesOf.set(c.donationId, [...(certificatesOf.get(c.donationId) ?? []), { id: c.id, serial: c.serial, type: String(c.type), count: c.count, dedicatedTo: c.dedicatedTo }]);
 
+    const ramadanPlans = new Set(plans.filter((plan) => plan.frequency === "RAMADAN").map((plan) => plan.id));
+    // What reached the donor about each donation (receipt, thanks, failure notice) and whether it arrived.
+    // Asked for by the full donor page only: it reads every message row of the donor.
+    const reached = request.nextUrl?.searchParams.get("deliveries") === "1" && userHasDashboardPermission(session.user, "messages")
+      ? await loadDonationDeliveries(id)
+      : null;
     const rows = donations.map((d) => {
       const outcome =
         d.status === 'FAILED' ? 'FAILED' : d.paidAt != null ? 'SUCCESS' : 'PENDING';
@@ -109,6 +120,9 @@ export async function GET(
         // The donor completed another donation within 24 hours of this failed attempt.
         recoveredLater: outcome === 'FAILED' && Boolean(d.overviewRecoveredByDonationId),
         certificates: certificatesOf.get(d.id) ?? [],
+        deliveries: reached ? reached.get(d.id) ?? [] : undefined,
+        ramadan: Boolean(d.subscriptionId && ramadanPlans.has(d.subscriptionId)),
+        waqf: d.waqfItems.map((w) => ({ unit: String(w.unit), count: w.count })),
         subscriptionId: d.subscriptionId,
         frequency: d.subscriptionId ? frequencyOf(d.subscriptionId) : null,
         amount: d.totalAmount ?? d.amount,

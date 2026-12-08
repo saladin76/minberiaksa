@@ -85,6 +85,10 @@ export function userCanAccessLogs(user: UserLike | undefined): boolean { return 
 export function userCanViewUserProfilesInDashboard(user: UserLike | undefined): boolean {
   return userHasDashboardPermission(user, "donors") || userHasDashboardPermission(user, "team") || hasLegacyUsersPermission(user);
 }
+/** Team members' files (role, permissions) are for whoever manages the team, not for every donors-desk user. */
+export function userCanViewTeamProfilesInDashboard(user: UserLike | undefined): boolean {
+  return userHasDashboardPermission(user, "team") || hasLegacyUsersPermission(user);
+}
 export function userCanEditDonations(user: UserLike | undefined): boolean { return userHasDashboardPermission(user, "donationsEdit"); }
 export function userCanExportReports(user: UserLike | undefined): boolean { return userHasDashboardPermission(user, "reportsExport"); }
 
