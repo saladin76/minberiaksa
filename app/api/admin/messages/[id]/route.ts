@@ -11,8 +11,9 @@ import {
   type MessageReplyChannel,
 } from "@/lib/messages/inbox-status";
 import { resolveContactPhone, splitTrailingPhone } from "@/lib/messages/contact-phone";
+import { splitMessageContext } from "@/lib/messages/message-context";
 
-const ACTIONS = ["read", "unread", "replied", "unreplied"] as const;
+const ACTIONS = ["read", "unread", "replied", "unreplied", "archive", "unarchive"] as const;
 type Action = (typeof ACTIONS)[number];
 
 function isAction(value: unknown): value is Action {
@@ -53,7 +54,7 @@ export async function PATCH(
 
     const existing = await prisma.message.findUnique({
       where: { id },
-      select: { id: true, readAt: true, repliedAt: true },
+      select: { id: true, readAt: true, repliedAt: true, archivedAt: true },
     });
     if (!existing) {
       return NextResponse.json({ error: "Message not found" }, { status: 404 });
@@ -85,6 +86,14 @@ export async function PATCH(
       // The channel is refreshed even on a repeat click: answering again by WhatsApp after an
       // email should show WhatsApp as the last thing that happened.
       data.repliedVia = via;
+    } else if (action === "archive") {
+      // Filed away, nothing deleted. It also counts as seen, or it would keep the badge lit from the archive.
+      if (existing.archivedAt) return respond(id);
+      data.archivedAt = now;
+      if (!existing.readAt) data.readAt = now;
+    } else if (action === "unarchive") {
+      if (!existing.archivedAt) return respond(id);
+      data.archivedAt = null;
     } else {
       data.repliedAt = null;
       data.repliedVia = null;
@@ -93,6 +102,18 @@ export async function PATCH(
     }
 
     await prisma.message.update({ where: { id }, data });
+
+    if (action === "archive" || action === "unarchive") {
+      const actor = auditActorFromSiteSession(session);
+      await writeAuditLog({
+        ...actor,
+        action: action === "archive" ? "CONTACT_MESSAGE_ARCHIVED" : "CONTACT_MESSAGE_UNARCHIVED",
+        messageAr: action === "archive" ? `${actorName} أرشف رسالة واردة` : `${actorName} أعاد رسالة واردة من الأرشيف`,
+        entityType: "Message",
+        entityId: id,
+        stream: auditStreamForRole(actor.actorRole),
+      });
+    }
 
     // Only the reply transitions are worth an audit entry  `read` fires on every open and
     // would drown the log.
@@ -131,7 +152,8 @@ async function respond(id: string) {
   if (!m) return NextResponse.json({ error: "Message not found" }, { status: 404 });
 
   const decoded = decodeMessageBodySubject(m.body);
-  const split = splitTrailingPhone(decoded.body);
+  const parts = splitMessageContext(decoded.body);
+  const split = splitTrailingPhone(parts.body);
   const { user, ...rest } = m;
   const { phone, whatsapp } = resolveContactPhone({
     contactPhone: m.contactPhone,
@@ -144,6 +166,7 @@ async function respond(id: string) {
     message: {
       ...rest,
       body: split.body,
+      context: parts.context,
       subject: isMessageSubject(m.subject) ? m.subject : decoded.subject,
       phone,
       whatsapp,

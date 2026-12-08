@@ -32,7 +32,7 @@ import { type InboundMessage, senderOf, absoluteDate, relativeTime } from "./inb
 import { InboundStatusPill, WaitingBadge } from "./InboundStatusPill";
 import { dashDir, dt, dtx } from "@/lib/dashboard/i18n";
 
-export type TriageAction = "read" | "unread" | "replied" | "unreplied";
+export type TriageAction = "read" | "unread" | "replied" | "unreplied" | "archive" | "unarchive";
 
 /**
  * The full message.
@@ -164,6 +164,19 @@ export function InboundMessageDialog({
             {message.body}
           </p>
 
+          {/* What the giving assistant attached: the donation as a link, the chat folded away. */}
+          {message.donationId ? (
+            <a href={`/dashboard?donationId=${message.donationId}`} data-open-donation className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[13px] font-bold text-emerald-800 hover:bg-emerald-100">
+              {dt("فتح التبرع المقصود")}
+            </a>
+          ) : null}
+          {message.context ? (
+            <details className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2" data-message-context>
+              <summary className="cursor-pointer text-[12px] font-medium text-slate-600">{dt("تفاصيل من مساعد التبرع")}</summary>
+              <p className="mt-2 whitespace-pre-wrap break-words text-[12px] leading-6 text-slate-600" dir="auto">{message.context}</p>
+            </details>
+          ) : null}
+
           {/* The number used to be buried in the last line of the body text. It is contact
               information, so it belongs beside the reply controls, not inside the prose. */}
           {message.phone && (
@@ -202,6 +215,16 @@ export function InboundMessageDialog({
         )}
 
         <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50/80 px-4 py-3">
+          <button
+            type="button"
+            data-archive
+            onClick={() => run(message.id, message.archivedAt ? "unarchive" : "archive")}
+            disabled={busy !== null}
+            title={dt("تُخرج الرسالة من القائمة والعدّادات دون حذفها")}
+            className="text-[11px] text-slate-500 underline underline-offset-2 transition-colors hover:text-slate-800 disabled:opacity-50"
+          >
+            {message.archivedAt ? dt("إعادة من الأرشيف") : dt("أرشفة")}
+          </button>
           {!replied && (
             <div className="me-auto flex items-center gap-2">
               {/* Most replies to this inbox go out by phone or from someone's own mail client,
