@@ -31,18 +31,20 @@ try {
  for(const lang of ['ar','en','tr'])for(const width of [390,1440]){
   const page=await browser.newPage({viewport:{width,height:1000}});page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>assert.ok(request.url().startsWith(origin),'No external requests'));
   await page.goto(`${origin}/?lang=${lang}`);
+  // Phones draw each donation as a card; wider screens keep the table (2026-12-08).
+  const rowsSel=width<640?'[data-donation-cards] > li':'tbody tr',bodySel=width<640?'[data-donation-cards]':'tbody';
   await expect(page.getByRole('region',{name:label(lang,'الاشتراكات الدورية')}).getByText(label(lang,'لم يتفعّل — لا توجد دفعة مؤكدة'),{exact:true})).toBeVisible();checks++;
   await expect(page.getByText(label(lang,'معلق — تعثر التجديد'),{exact:true})).toBeVisible();checks++;
   await expect(page.getByText('Issuer declined renewal',{exact:false})).toBeVisible();checks++;
   // The donor's file opens on every attempt (2026-12-07), and a failed one states its reason.
-  await expect(page.locator('tbody tr')).toHaveCount(3);checks++;
-  await expect(page.locator('tbody').getByText(label(lang,'رصيد غير كافٍ'),{exact:false})).toBeVisible();await expect(page.locator('tbody').getByText('(51)',{exact:true})).toBeVisible();await expect(page.locator('tbody').getByText('Fixture limit yetersiz',{exact:true})).toBeVisible();await expect(page.locator('tbody').getByText(label(lang,'تبرع المتبرع بنجاح خلال 24 ساعة بعدها'),{exact:true})).toBeVisible();checks++;
-  await expect(page.locator('tbody').getByText(label(lang,'ملغي'),{exact:true})).toBeVisible();checks++;
-  await page.getByRole('button',{name:label(lang,'مرة واحدة'),exact:true}).click();await expect(page.locator('tbody tr')).toHaveCount(1);checks++;
-  await expect(page.locator('tbody').getByText(label(lang,'ملغي'),{exact:true})).toHaveCount(0);checks++;
-  await page.getByRole('button',{name:label(lang,'دوري'),exact:true}).click();await expect(page.locator('tbody tr')).toHaveCount(2);checks++;
-  await page.getByRole('button',{name:label(lang,'الناجحة')+' (1)',exact:true}).click();await expect(page.locator('tbody tr')).toHaveCount(1);checks++;
-  await page.getByRole('button',{name:label(lang,'الكل')+' (2)',exact:true}).click();await expect(page.locator('tbody tr')).toHaveCount(2);checks++;
+  await expect(page.locator(rowsSel)).toHaveCount(3);checks++;
+  await expect(page.locator(bodySel).getByText(label(lang,'رصيد غير كافٍ'),{exact:false})).toBeVisible();await expect(page.locator(bodySel).getByText('(51)',{exact:true})).toBeVisible();await expect(page.locator(bodySel).getByText('Fixture limit yetersiz',{exact:true})).toBeVisible();await expect(page.locator(bodySel).getByText(label(lang,'تبرع المتبرع بنجاح خلال 24 ساعة بعدها'),{exact:true})).toBeVisible();checks++;
+  await expect(page.locator(bodySel).getByText(label(lang,'ملغي'),{exact:true})).toBeVisible();checks++;
+  await page.getByRole('button',{name:label(lang,'مرة واحدة'),exact:true}).click();await expect(page.locator(rowsSel)).toHaveCount(1);checks++;
+  await expect(page.locator(bodySel).getByText(label(lang,'ملغي'),{exact:true})).toHaveCount(0);checks++;
+  await page.getByRole('button',{name:label(lang,'دوري'),exact:true}).click();await expect(page.locator(rowsSel)).toHaveCount(2);checks++;
+  await page.getByRole('button',{name:label(lang,'الناجحة')+' (1)',exact:true}).click();await expect(page.locator(rowsSel)).toHaveCount(1);checks++;
+  await page.getByRole('button',{name:label(lang,'الكل')+' (2)',exact:true}).click();await expect(page.locator(rowsSel)).toHaveCount(2);checks++;
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));checks++;
   await page.screenshot({path:path.join(output,`${lang}-profile-${width}.png`),fullPage:true});
   await page.goto(`${origin}/?surface=rich&lang=${lang}`);await expect(page.locator('ol')).toHaveCount(2);await expect(page.locator('li')).toHaveCount(10);await expect(page.locator('strong')).toHaveCount(2);await expect(page.locator('h3')).toHaveCount(1);checks+=4;

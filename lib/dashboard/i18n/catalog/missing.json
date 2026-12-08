@@ -492,6 +492,26 @@
   ]
  },
  {
+  "ar": "أضاف ملاحظة على ملف المتبرع",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/api/dashboard/donors/[id]/notes/route.ts (api)"
+  ]
+ },
+ {
+  "ar": "حذف ملاحظة من ملف المتبرع",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/api/dashboard/donors/[id]/notes/route.ts (api)"
+  ]
+ },
+ {
   "ar": "الحد الأدنى للتبرع: {0} USD{1}",
   "missing": [
    "en",

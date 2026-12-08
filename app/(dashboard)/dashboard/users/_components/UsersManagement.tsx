@@ -791,6 +791,11 @@ export default function UsersManagement({ scope }: { scope: Scope }) {
                               <DropdownMenuItem onClick={() => openUserProfileCard(u)}>
                                   <UserCircle className="w-4 h-4 me-2" />
                                   {dt("عرض الملف")}</DropdownMenuItem>
+                                {scope === "donors" && (
+                                  <DropdownMenuItem data-open-full-file onClick={() => router.push(`/dashboard/users/donors/${u.id}`)}>
+                                    <UserCircle className="w-4 h-4 me-2" />
+                                    {dt("الملف الكامل")}</DropdownMenuItem>
+                                )}
                                 {canOpenRevenue && (
                                   <DropdownMenuItem onClick={() => router.push(`/dashboard?userId=${u.id}`)}>
                                     <BarChart3 className="w-4 h-4 me-2" />
