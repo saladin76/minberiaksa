@@ -6,6 +6,7 @@ import { useViewUserProfile } from "@/context/ViewUserProfileContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { focusSubscriptionTarget, subscriptionManagementHref, type SubscriptionRequestRow as Row } from "@/lib/donations/subscription-navigation";
 import { OPEN_REQUEST_STATUSES, requestHistory } from "@/lib/donations/subscription-request-policy";
+import { reductionErrorMessage } from "@/lib/dashboard/subscription-reduction-feedback";
 
 const statusLabel = (status: string) => status === "COMPLETED" ? dt("منفّذ") : status === "REJECTED" ? dt("تعذّر تنفيذ الطلب") : status === "WITHDRAWN" ? dt("مسحوب من المتبرع") : status === "IN_PROGRESS" ? dt("قيد التنفيذ") : dt("جديد");
 const kindLabel = (kind: string) => kind === "AMOUNT_CHANGE" ? dt("طلب تغيير المبلغ") : kind === "PAUSE" ? dt("طلب الإيقاف مؤقتاً") : dt("طلب الإلغاء");
@@ -70,6 +71,33 @@ function RequestCard({ row, disabled, refresh, openProfile, onChanged, initially
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const locked = useRef(false);
   const stale = revision !== row.updatedAt;
+  /* One press does both halves: the change on the plan, then closing the request. They used to live on
+     two pages, and a request could be answered "done" while the plan was untouched (found 2026-12-08). */
+  const [confirming, setConfirming] = useState(false);
+  const planStatus = row.plan?.status ?? null;
+  const execution = !row.plan || row.canComplete !== false ? null
+    : row.kind === "CANCEL" && planStatus !== "CANCELLED" ? { label: dt("نفّذ الإلغاء وأغلق الطلب"), warn: dt("سيُلغى هذا الاشتراك نهائيًا ولا يمكن إعادة تفعيله. هل تؤكد؟"), body: { status: "CANCELLED" } as Record<string, unknown> }
+    : row.kind === "PAUSE" && planStatus === "ACTIVE" ? { label: dt("نفّذ الإيقاف المؤقت وأغلق الطلب"), warn: dt("ستتوقف الخصومات حتى يُعاد تفعيل الاشتراك. هل تؤكد؟"), body: { status: "PAUSED" } as Record<string, unknown> }
+    : row.kind === "AMOUNT_CHANGE" && row.requestedAmount !== null && (planStatus === "ACTIVE" || planStatus === "PAUSED") ? { label: dt("نفّذ التخفيض وأغلق الطلب"), warn: dt("سيُخفَّض المبلغ ابتداءً من الدورة القادمة، ولا يمكن رفعه من اللوحة بعد ذلك. هل تؤكد؟"), body: { amount: row.requestedAmount, consentMethod: "DONOR_REQUEST", consentEvidence: `Donor account request ${row.id}`, consentRequestId: row.id } as Record<string, unknown> }
+    : null;
+  const executeAndClose = async () => {
+    if (!execution || locked.current || disabled || stale) return;
+    locked.current = true; setBusy(true); setError("");
+    try {
+      const changed = await fetch(`/api/admin/subscriptions/${row.subscriptionId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(execution.body) });
+      const result = await changed.json().catch(() => ({}));
+      if (!changed.ok) throw new Error(row.kind === "AMOUNT_CHANGE" ? reductionErrorMessage(result.code, result.reductionEligibility?.reason) : typeof result.error === "string" ? result.error : dt("تعذّر تنفيذ التغيير على الاشتراك. لم يُغلق الطلب."));
+      const closed = await fetch("/api/admin/subscription-requests", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: row.id, status: "COMPLETED", staffNote: note, resolutionNote: reply, updatedAt: revision }) });
+      const data = await closed.json().catch(() => ({}));
+      // The plan is changed either way; a request that did not close is said so, and "confirm" closes it.
+      if (!closed.ok) { await refresh(); throw new Error(dt("نُفّذ التغيير على الاشتراك، لكن تعذّر إغلاق الطلب. اضغط «تأكيد إنجاز الطلب».")); }
+      if (data.updatedAt) setRevision(data.updatedAt);
+      window.dispatchEvent(new Event("subscription-requests-updated"));
+      await refresh(); onChanged?.();
+    } catch (err) { setError(err instanceof Error ? err.message : dt("تعذّر تحديث الطلب.")); }
+    finally { locked.current = false; setBusy(false); setConfirming(false); }
+  };
+  const ageDays = Math.floor((Date.now() - Date.parse(row.createdAt)) / 86_400_000);
   const update = async (status: string) => {
     if (locked.current || disabled || stale) return;
     locked.current = true; setBusy(true); setError("");
@@ -94,7 +122,7 @@ function RequestCard({ row, disabled, refresh, openProfile, onChanged, initially
     <b className="text-sm">{kindLabel(row.kind)} {row.requestedAmount !== null && <bdi>{row.requestedAmount} {row.currency}</bdi>}</b>
     <details className="rounded-lg bg-slate-50 px-3"><summary className="min-h-11 cursor-pointer content-center text-xs text-slate-600">{dt("تفاصيل الطلب")}</summary><dl className="grid min-w-0 gap-2 pb-3 text-xs sm:grid-cols-2"><div><dt>{dt("رقم الطلب")}</dt><dd className="break-all"><bdi>{row.id}</bdi></dd></div><div><dt>{dt("رقم الاشتراك")}</dt><dd className="break-all"><bdi>{row.subscriptionId}</bdi></dd></div>{row.plan && <><div><dt>{dt("المبلغ الحالي")}</dt><dd><bdi>{row.plan.amount} {row.plan.currency}</bdi></dd></div><div><dt>{dt("حالة الاشتراك")}</dt><dd>{row.plan.status}</dd></div></>}</dl></details>
     <p className="whitespace-pre-wrap break-words text-sm">{row.note}</p>
-    <time dateTime={row.createdAt} className="text-xs text-slate-500">{date(row.createdAt)}</time>
+    <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500"><time dateTime={row.createdAt}>{date(row.createdAt)}</time>{OPEN_REQUEST_STATUSES.includes(row.status) && ageDays >= 1 ? <span data-request-age className={`rounded-full px-2 py-0.5 font-bold ${ageDays >= 2 ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>{ageDays >= 2 ? dt("متأخر: مفتوح منذ {0} أيام", [ageDays]) : dt("مفتوح منذ يوم")}</span> : null}</p>
     <Link className="min-h-11 content-center text-xs underline" onClick={focusCurrentTarget} href={subscriptionManagementHref(row.donorId, row.subscriptionId, row.id)}>{dt("فتح اشتراكات المتبرع")}</Link>
     {timeline.length > 0 && <details><summary className="min-h-11 content-center text-xs">{dt("سجل المتابعة")}</summary><ol className="grid gap-2 border-s ps-4 text-xs">{timeline.map((event, index) => <li key={index}>{statusLabel(event.status)} · <time dateTime={event.at}>{date(event.at)}</time>{event.reply && <p className="whitespace-pre-wrap break-words">{event.reply}</p>}</li>)}</ol></details>}
     {!open && <>{row.staffNote && <p className="whitespace-pre-wrap break-words text-xs text-slate-600"><b>{dt("ملاحظة داخلية للفريق")}: </b>{row.staffNote}</p>}{row.resolutionNote && <p className="whitespace-pre-wrap break-words text-xs"><b>{dt("رد يظهر للمتبرع")}: </b>{row.resolutionNote}</p>}</>}
@@ -102,7 +130,10 @@ function RequestCard({ row, disabled, refresh, openProfile, onChanged, initially
       {stale && <div role="alert" className="text-xs text-amber-800"><p>{dt("تغير الطلب منذ فتحه. راجع النسخة الجديدة قبل الحفظ.")}</p><button type="button" className={btn} onClick={() => { setNote(row.staffNote ?? ""); setReply(row.resolutionNote ?? ""); setRevision(row.updatedAt); setError(""); }}>{dt("تحميل النسخة الجديدة")}</button></div>}
       <label className="grid gap-1 text-xs">{dt("ملاحظة داخلية للفريق")}<textarea maxLength={2000} value={note} onChange={event => setNote(event.target.value)} className="min-h-16 rounded-lg border p-2 text-base" disabled={busy || disabled} /></label>
       <label className="grid gap-1 text-xs">{dt("رد يظهر للمتبرع")}<textarea maxLength={2000} value={reply} onChange={event => setReply(event.target.value)} className="min-h-16 rounded-lg border p-2 text-base" disabled={busy || disabled} /></label>
-      {row.canComplete === false && <p className="text-xs text-amber-800">{dt("التغيير المطلوب غير مثبت على الاشتراك بعد. افتح الاشتراك ونفّذه ثم حدّث الطلب.")}</p>}
+      {row.canComplete === false && <p className="text-xs text-amber-800">{dt("التغيير المطلوب غير مثبت على الاشتراك بعد. الرد يظهر للمتبرع فور الحفظ، فلا تكتب أنه نُفّذ قبل تنفيذه.")}</p>}
+      {execution && (confirming
+        ? <div role="alertdialog" className="grid gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800"><p className="font-bold">{execution.warn}</p><div className="flex flex-wrap gap-2"><button type="button" data-execute-confirm disabled={busy} onClick={() => void executeAndClose()} className={btn + " bg-red-700 text-white"}>{busy ? dt("جارٍ التنفيذ…") : dt("نعم، نفّذ")}</button><button type="button" disabled={busy} onClick={() => setConfirming(false)} className={btn}>{dt("تراجع")}</button></div></div>
+        : <button type="button" data-execute disabled={disabled || busy || stale || !revision || note.trim().length < 3} onClick={() => setConfirming(true)} className={btn + " justify-self-start bg-brand text-white"}>{execution.label}</button>)}
       <div className="flex flex-wrap gap-2"><button type="button" disabled={disabled || busy || stale || !revision || note.trim().length < 3} onClick={() => void update("IN_PROGRESS")} className={btn}>{dt("قيد التنفيذ")}</button><button type="button" disabled={disabled || busy || stale || !revision || note.trim().length < 3 || row.canComplete === false} onClick={() => void update("COMPLETED")} className={btn + " bg-emerald-700 text-white"}>{dt("تأكيد إنجاز الطلب")}</button><button type="button" disabled={disabled || busy || stale || !revision || note.trim().length < 3 || reply.trim().length < 3} onClick={() => void update("REJECTED")} className={btn}>{dt("إغلاق مع توضيح تعذّر التنفيذ")}</button></div>
     </div></details>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

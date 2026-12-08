@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     if (before && (!cursor || !/^(?:activity|payment):[a-f0-9]{24}$/i.test(cursor))) return response({error:"Invalid cursor"},400);
     if (!Number.isFinite(cutoff.getTime())) return response({error:"Invalid cursor"},400);
     const kindParam=request.nextUrl.searchParams.get("kind"), scope=siteNotificationFilterWhere(isSiteNotificationFilter(kindParam)?kindParam:"all");
-    const paymentSelect={id:true,createdAt:true,paidAt:true,status:true,billingReason:true,subscriptionId:true,currency:true,totalAmount:true,donor:{select:{name:true}},items:{select:{campaign:{select:{title:true}}},take:4}};
+    const paymentSelect={id:true,createdAt:true,paidAt:true,status:true,billingReason:true,subscriptionId:true,currency:true,totalAmount:true,donor:{select:{name:true}},items:{select:{campaign:{select:{title:true}}},take:4},waqfItems:{select:{unit:true,count:true}}};
     const read = await prisma.auditLog.findFirst({where:{actorId:session!.user!.id,action:"SITE_NOTIFICATIONS_READ",stream:"TEAM"},orderBy:{createdAt:"desc"},select:{createdAt:true}});
     const seen=read?.createdAt || new Date(0);
     const [activities,settled,unsettled,activityUnread,paymentUnread] = await Promise.all([

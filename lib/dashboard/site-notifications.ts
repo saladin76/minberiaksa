@@ -39,10 +39,12 @@ export function siteActivityNotification(row: { id: string; createdAt: Date; act
   return { id: `activity:${row.id}`, at: row.createdAt.toISOString(), title: kind === "subscription" ? "نشاط تبرع دوري" : kind === "payment" ? "نشاط تبرع" : kind === "account" ? "نشاط حساب متبرع" : "حدث في الموقع", message: row.messageAr, kind, href };
 }
 
-export function sitePaymentNotification(row: { id: string; createdAt: Date; paidAt: Date | null; status: string; billingReason: string | null; subscriptionId: string | null; currency: string; totalAmount: number; donor?: { name: string | null } | null; items?: Array<{ campaign: { title: string | null } | null }> }): SiteNotification {
+export function sitePaymentNotification(row: { id: string; createdAt: Date; paidAt: Date | null; status: string; billingReason: string | null; subscriptionId: string | null; currency: string; totalAmount: number; donor?: { name: string | null } | null; items?: Array<{ campaign: { title: string | null } | null }>; waqfItems?: Array<{ unit: string; count: number }> }): SiteNotification {
   // Who and for what, not only how much.
   const who = row.donor?.name?.trim() || "", titles = [...new Set((row.items ?? []).map((i) => i.campaign?.title?.trim()).filter((t): t is string => Boolean(t)))];
-  const what = titles.length > 1 ? `${titles[0]} +${titles.length - 1}` : titles[0] || "";
+  const waqfCount = (row.waqfItems ?? []).reduce((n, w) => n + w.count, 0);
+  const waqf = waqfCount ? `وقف · ${waqfCount} ${(row.waqfItems ?? []).every((w) => w.unit === "METER") ? "متر" : "سهم"}` : "";
+  const what = (titles.length > 1 ? `${titles[0]} +${titles.length - 1}` : titles[0] || "") || waqf;
   const paid = row.status === "PAID" && row.paidAt;
   const renewal = row.billingReason === "subscription_cycle";
   return { id: `payment:${row.id}`, at: (paid || row.createdAt).toISOString(), title: paid ? renewal ? "تجديد تبرع مؤكد" : "تبرع مؤكد" : row.status === "FAILED" ? "تعذّر إتمام التبرع" : "تبرع بانتظار التأكيد", message: [who, `${row.totalAmount.toFixed(2)} ${row.currency}`, what, row.subscriptionId ? "تبرع دوري" : ""].filter(Boolean).join(" · "), kind: "payment", href: `/dashboard?donationId=${row.id}` };
