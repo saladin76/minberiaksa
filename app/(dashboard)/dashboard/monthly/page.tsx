@@ -13,6 +13,8 @@ import { isReductionRequestForPlan } from "@/lib/donations/subscription-request-
 import type { ReductionEligibility } from "@/lib/donations/subscription-reduction-policy";
 import { reductionBlockMessage, reductionErrorMessage } from "@/lib/dashboard/subscription-reduction-feedback";
 import { RecurringHealthPanel } from "@/components/dashboard/RecurringHealthPanel";
+import { FAILURE_LABEL } from "@/components/dashboard/UserDonationsTable";
+import { resolvePaymentError } from "@/lib/donations/payment-error-catalog";
 import { BILLING_READINESS_LABELS, type BillingReadiness } from "@/lib/donations/recurring-readiness";
 import { recurringCalendarMonth } from "@/lib/dashboard/recurring-calendar";
 
@@ -283,6 +285,7 @@ interface DashboardStats {
   feesTotal?: number;
   paidCount?: number;
   failedCount?: number;
+  failedSubscriptions?: number;
   failedTotalAmount?: number;
   recentDonations: Array<{
     id: string;
@@ -472,6 +475,7 @@ function MonthlySubscriptionsDashboard() {
   const [reduceEligibilityError, setReduceEligibilityError] = useState(false);
   const [reduceEligibilityReload, setReduceEligibilityReload] = useState(0);
   const [reduceSubmitError, setReduceSubmitError] = useState<string | null>(null);
+  const [cancelAsk, setCancelAsk] = useState<{ id: string; previous: SubscriptionRow["status"]; name: string; amount: string } | null>(null);
   const reducePlanId = reducePlan?.id;
   const reduceDonorId = reducePlan?.donor?.id;
   // A fresh server read, not the browser clock or an old table row, controls
@@ -1358,7 +1362,7 @@ function MonthlySubscriptionsDashboard() {
                   value={stats?.failedCount ?? 0}
                   icon={Receipt}
                   accent="orange"
-                  subtitle={stats?.failedTotalAmount ? formatMoney(stats.failedTotalAmount, undefined, undefined, true) : "—"}
+                  subtitle={stats?.failedTotalAmount ? `${formatMoney(stats.failedTotalAmount, undefined, undefined, true)}${stats.failedSubscriptions ? ` · ${dt("محاولات في {0} اشتراكًا", [stats.failedSubscriptions])}` : ""}` : "—"}
                 />
               </>
             )}
@@ -2538,12 +2542,27 @@ function MonthlySubscriptionsDashboard() {
           missingAmounts={dayOfMonth.missingAmounts}
         />
 
+      {cancelAsk && (
+        <Dialog open onOpenChange={open => { if (!open) setCancelAsk(null); }}>
+          <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-xl text-start rtl:[&>button]:left-4 rtl:[&>button]:right-auto" dir={dashDir()} data-cancel-confirm>
+            <DialogHeader className="text-start sm:text-start pe-6">
+              <DialogTitle>{dt("إلغاء الاشتراك نهائيًا؟")}</DialogTitle>
+              <DialogDescription>{dtx("اشتراك {0} بمبلغ {1}. الاشتراك الملغى لا يمكن إعادة تفعيله؛ يلزم المتبرع اشتراك جديد. للإيقاف المؤقت اختر «موقوفة».", [cancelAsk.name, cancelAsk.amount])}</DialogDescription>
+            </DialogHeader>
+            <div className="flex gap-2">
+              <button type="button" className="rounded-lg bg-red-700 px-4 py-2 text-sm text-white" onClick={() => { const ask = cancelAsk; setCancelAsk(null); void handleSubscriptionStatusChange(ask.id, "CANCELLED", ask.previous); }}>{dt("نعم، ألغِ الاشتراك")}</button>
+              <button type="button" className="rounded-lg bg-gray-100 px-4 py-2 text-sm" onClick={() => setCancelAsk(null)}>{dt("تراجع")}</button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
       {reducePlan && (
         <Dialog open onOpenChange={open => { if (!open && !reduceBusy) setReducePlan(null); }}>
           <DialogContent className="w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl text-start rtl:[&>button]:left-4 rtl:[&>button]:right-auto" dir={dashDir()}>
             <DialogHeader className="text-start sm:text-start pe-6">
               <DialogTitle>{dt("تخفيض مبلغ التبرع الدوري")}</DialogTitle>
-              <DialogDescription>{dtx("المبلغ الحالي: {0} {1}. يبدأ المبلغ الجديد من دورة التجديد التالية، ولا يتم خصم مبلغ الآن.", [reducePlan.amount, reducePlan.currency])}</DialogDescription>
+              <DialogDescription>{dtx("المبلغ الحالي: {0} {1}. يبدأ المبلغ الجديد من دورة التجديد التالية، ولا يتم خصم مبلغ الآن. دعم الفريق، إن وُجد، ينخفض بالنسبة نفسها.", [reducePlan.amount, reducePlan.currency])}</DialogDescription>
             </DialogHeader>
             <div aria-live="polite" className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm leading-6">
               {reduceEligibilityLoading ? <p role="status">{dt("جارٍ فحص حالة التحصيل قبل التخفيض…")}</p> : reduceEligibilityError ? <p role="alert" className="text-red-700">{dt("تعذّر فحص حالة التحصيل. حدّث الحالة قبل تأكيد التخفيض.")}</p> : reduceSubmitError ? <p role="alert" className="text-red-700">{reduceSubmitError}</p> : reduceEligibility && !reduceEligibility.allowed ? <p role="alert" className="text-amber-800">{reductionBlockMessage(reduceEligibility.reason)}</p> : null}
@@ -2579,7 +2598,7 @@ function MonthlySubscriptionsDashboard() {
             </div>}
             <label className="block text-sm font-medium">{dt("مرجع الموافقة وتاريخها")}<textarea className="w-full border border-gray-200 rounded-lg p-3 text-sm min-h-24" maxLength={2000} value={reduceEvidence} onChange={e => setReduceEvidence(e.target.value)} readOnly={reduceMethod === "DONOR_REQUEST"} placeholder={dt("التاريخ، وصف الموافقة، ورقم المحادثة أو مرجع المستند")} />
             </label>
-            <p className="text-xs text-slate-500">{dt("لا يمكن تغيير مبلغ اشتراك يقترب موعد خصمه خلال 24 ساعة أو يخضع لمحاولة تحصيل جارية. الإلغاء يظل متاحًا عبر إدارة المؤسسة.")}</p>
+            <p className="text-xs text-slate-500">{dt("لا يُغيَّر المبلغ قبل الخصم بأقل من 24 ساعة (ساعة واحدة للاشتراك اليومي) ولا أثناء محاولة تحصيل. بعد تنفيذ خصم الموعد المسجّل أعلاه يصبح التخفيض متاحًا. الزيادة غير متاحة من اللوحة: تلزم المتبرع اشتراك جديد.")}</p>
             <div className="flex gap-2">
               <button type="button" className="bg-brand text-white rounded-lg px-4 py-2 text-sm disabled:opacity-50" disabled={reduceBusy || reduceEligibilityLoading || reduceEligibilityError || !reduceEligibility?.allowed || reduceMethod === "DONOR_REQUEST" && (reduceRequestsLoading || reduceRequestsError || !reduceRequest)} onClick={() => void submitSubscriptionReduction()}>{reduceBusy ? dt("جارٍ الحفظ…") : dt("تأكيد التخفيض")}</button>
               <button type="button" className="bg-gray-100 rounded-lg px-4 py-2 text-sm" disabled={reduceBusy} onClick={() => setReducePlan(null)}>{dt("إغلاق")}</button>
@@ -2799,13 +2818,11 @@ function MonthlySubscriptionsDashboard() {
                               <Select
                                 value={s.status}
                                 disabled={subsStatusUpdatingId === s.id}
-                                onValueChange={(v) =>
-                                  handleSubscriptionStatusChange(
-                                    s.id,
-                                    v as SubscriptionRow["status"],
-                                    s.status
-                                  )
-                                }
+                                onValueChange={(v) => {
+                                  // Cancelling cannot be undone, so it is asked first; the other moves can be reversed.
+                                  if (v === "CANCELLED") { setCancelAsk({ id: s.id, previous: s.status, name: s.donor?.name || s.donor?.email || "", amount: `${s.amount} ${s.currency}` }); return; }
+                                  void handleSubscriptionStatusChange(s.id, v as SubscriptionRow["status"], s.status);
+                                }}
                               >
                                 <SelectTrigger
                                   className={cn(
@@ -2835,7 +2852,7 @@ function MonthlySubscriptionsDashboard() {
                                 <Loader2 className="w-4 h-4 shrink-0 animate-spin text-brand" />
                               )}
                             </div>
-                            {s.billingReadiness ? <div className="mt-2 space-y-1 text-[10px] leading-5"><span className={`inline-block rounded-md px-2 py-0.5 ${["authorization_missing", "schedule_missing", "reconciliation_required"].includes(s.billingReadiness) ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{dt(BILLING_READINESS_LABELS[s.billingReadiness])}</span><span className="ms-1 text-slate-400">{s.provider}</span>{s.lastChargeError ? <details className="max-w-64 text-red-700"><summary className="cursor-pointer">{dt("آخر سبب لتعذر الخصم")} ({s.chargeAttempts || 0})</summary><p dir="auto" className="break-words rounded border border-red-100 bg-red-50 p-2">{s.lastChargeError}</p></details> : null}</div> : null}
+                            {s.billingReadiness ? <div className="mt-2 space-y-1 text-[10px] leading-5"><span className={`inline-block rounded-md px-2 py-0.5 ${["authorization_missing", "schedule_missing", "reconciliation_required"].includes(s.billingReadiness) ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{dt(BILLING_READINESS_LABELS[s.billingReadiness])}</span><span className="ms-1 text-slate-400">{s.provider}</span>{s.lastChargeError ? <details className="max-w-64 text-red-700"><summary className="cursor-pointer">{dt("آخر سبب لتعذر الخصم")} ({s.chargeAttempts || 0})</summary><p className="break-words rounded border border-red-100 bg-red-50 p-2"><b data-decline-reason>{FAILURE_LABEL[resolvePaymentError({ providerErrorMessage: s.lastChargeError }).key] ?? FAILURE_LABEL.generic}</b><span dir="auto" className="block text-[10px] text-red-500">{s.lastChargeError}</span></p></details> : null}</div> : null}
                             {/* Local status vs the payment provider's  a mismatch is shown, never hidden. */}
                             <div className="mt-1 text-[10px] leading-4">
                               {providerChecks[s.id]?.loading ? (

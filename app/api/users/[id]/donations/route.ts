@@ -84,6 +84,14 @@ export async function GET(
       };
     });
 
+    // The certificates issued for each donation (thank-you, waqf metres or shares), so the file answers
+    // "what did this donor receive" without a database query (owner, 2026-12-08).
+    const issued = await prisma.certificate
+      .findMany({ where: { donationId: { in: donations.map((d) => d.id) } }, select: { donationId: true, serial: true, type: true, count: true, dedicatedTo: true } })
+      .catch(() => [] as Array<{ donationId: string; serial: string; type: string; count: number; dedicatedTo: string | null }>);
+    const certificatesOf = new Map<string, Array<{ serial: string; type: string; count: number; dedicatedTo: string | null }>>();
+    for (const c of issued) certificatesOf.set(c.donationId, [...(certificatesOf.get(c.donationId) ?? []), { serial: c.serial, type: String(c.type), count: c.count, dedicatedTo: c.dedicatedTo }]);
+
     const rows = donations.map((d) => {
       const outcome =
         d.status === 'FAILED' ? 'FAILED' : d.paidAt != null ? 'SUCCESS' : 'PENDING';
@@ -100,6 +108,7 @@ export async function GET(
         } : null,
         // The donor completed another donation within 24 hours of this failed attempt.
         recoveredLater: outcome === 'FAILED' && Boolean(d.overviewRecoveredByDonationId),
+        certificates: certificatesOf.get(d.id) ?? [],
         subscriptionId: d.subscriptionId,
         frequency: d.subscriptionId ? frequencyOf(d.subscriptionId) : null,
         amount: d.totalAmount ?? d.amount,

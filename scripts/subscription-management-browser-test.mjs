@@ -137,8 +137,8 @@ try {
     // The table may be stale: opening the dialog must read server eligibility.
     const currentPlan=plans.find(plan=>plan.id===planA), baseline={...currentPlan};
     for(const [patch,message] of [
-      [{chargeAttempts:2,lastChargeError:'Onaylanmadi'},'توجد محاولات تحصيل غير ناجحة لهذه الدورة. راجع آخر سبب لتعذّر الخصم، ثم حدّث الحالة بعد تسوية الدورة. يبقى طلب المتبرع محفوظًا دون تنفيذ.'],
-      [{nextBillingDate:new Date(Date.now()+3600_000).toISOString()},'موعد التحصيل قريب أو مستحق خلال 24 ساعة. حدّث الحالة بعد تسوية هذه الدورة؛ يبقى طلب المتبرع محفوظًا دون تنفيذ.'],
+      [{chargeAttempts:2,lastChargeError:'Onaylanmadi'},'الخاصية تعمل، لكن على هذا الاشتراك محاولة خصم لم تنجح بعد. يصبح التخفيض متاحًا بعد نجاح الخصم أو انتهاء المحاولات؛ طلب المتبرع محفوظ إلى ذلك الحين.'],
+      [{nextBillingDate:new Date(Date.now()+3600_000).toISOString()},'الخاصية تعمل، لكن موعد الخصم قريب جدًا الآن (أقل من 24 ساعة، أو ساعة للاشتراك اليومي). نفّذ التخفيض بعد مرور الخصم القادم؛ طلب المتبرع محفوظ إلى ذلك الحين.'],
       [{nextBillingDate:null},'موعد التحصيل غير محدد أو غير صالح. راجع جدولة الاشتراك قبل التخفيض؛ لم يُنفّذ التخفيض.'],
       [{billingLeaseUntil:new Date(Date.now()+60_000)},'تجري معالجة تحصيل لهذا الاشتراك. انتظر ظهور نتيجته ثم حدّث الحالة؛ لم يُنفّذ التخفيض.'],
       [{amountChangeLock:'fixture-private-lock'},'يوجد تغيير يحتاج مطابقة مع مزوّد الدفع. راجع نتيجته قبل أي محاولة جديدة؛ لا تُكرر التخفيض قبل التحقق.'],
@@ -172,7 +172,7 @@ try {
     await selected.getByRole('button', { name: label(lang, 'تخفيض مبلغ الاشتراك'), exact: true }).click();
     rejectReduction=true;
     await dialog.getByRole('button',{name:label(lang,'تأكيد التخفيض'),exact:true}).click();
-    await expect(dialog.getByRole('alert')).toContainText(label(lang,'توجد محاولات تحصيل غير ناجحة لهذه الدورة. راجع آخر سبب لتعذّر الخصم، ثم حدّث الحالة بعد تسوية الدورة. يبقى طلب المتبرع محفوظًا دون تنفيذ.'));
+    await expect(dialog.getByRole('alert')).toContainText(label(lang,'الخاصية تعمل، لكن على هذا الاشتراك محاولة خصم لم تنجح بعد. يصبح التخفيض متاحًا بعد نجاح الخصم أو انتهاء المحاولات؛ طلب المتبرع محفوظ إلى ذلك الحين.'));
     await expect(dialog).not.toContainText('Billing is due soon');await expect(dialog.getByRole('button',{name:label(lang,'تأكيد التخفيض'),exact:true})).toBeDisabled();
     await expect(dialog.getByRole('spinbutton')).toHaveValue('10');await expect(dialog.locator('textarea')).toHaveValue(new RegExp(requestA));assert.equal(currentPlan.amount,107.87);checks++;
     rejectReduction=false;await dialog.getByRole('button',{name:label(lang,'تحديث حالة الاشتراك'),exact:true}).click();

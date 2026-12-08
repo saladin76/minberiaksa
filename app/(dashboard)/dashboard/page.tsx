@@ -174,6 +174,8 @@ interface DonationRow {
   donorCountryCode?: string | null;
   campaigns: { id: string; title: string }[];
   categories: { id: string; name: string }[];
+  /** Waqf lines (metres or shares): a waqf purchase carries no project or category. */
+  waqf?: { unit: string; count: number; amount: number }[];
   referral: { id: string; code: string; name?: string | null } | null;
 }
 
@@ -2125,6 +2127,10 @@ export default function DashboardPage() {
                                   </div>
                                 );
                               })()
+                            ) : d.waqf?.length ? (
+                              <span data-waqf-line className="inline-flex max-w-[110px] items-center truncate rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800" title={d.waqf.map((w) => `${w.count} × ${w.unit === "METER" ? dt("متر وقف") : dt("سهم وقف")}`).join(", ")}>
+                                {dt("وقف")} · {d.waqf.reduce((n, w) => n + w.count, 0)} {d.waqf.every((w) => w.unit === "METER") ? dt("متر") : d.waqf.every((w) => w.unit === "SHARE") ? dt("سهم") : dt("وحدة")}
+                              </span>
                             ) : (
                               "—"
                             )}

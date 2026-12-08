@@ -520,6 +520,11 @@ export async function GET(request: NextRequest) {
     }));
 
     const failedTotalAmount = failedTotalResult._sum?.amountUSD ?? 0;
+    /* Every retry of one declined renewal is its own failed row, so the count alone read as 72 failures
+       when 30-odd plans were behind them. The number of plans is the figure to act on (review, 2026-12-08). */
+    const failedSubscriptions = (await prisma.donation
+      .findMany({ where: donationFailedWhere, distinct: ["subscriptionId"], select: { subscriptionId: true }, take: 5000 })
+      .catch(() => [])).filter((row) => row.subscriptionId).length;
 
     /** All successful subscription charges ever  ignores category/campaign/referral filters */
     const globalSubPaidWhere = { subscriptionId: { not: null }, ...PAID_CONTRIBUTING_FILTER };
@@ -538,6 +543,7 @@ export async function GET(request: NextRequest) {
       totalDonations,
       paidCount: paidDonationCount,
       failedCount: failedDonationCount,
+      failedSubscriptions,
       failedTotalAmount,
       totalAmount,
       allTimeRevenue,

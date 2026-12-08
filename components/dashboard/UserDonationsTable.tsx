@@ -20,6 +20,7 @@ interface DonationRow {
   financialSummary?: DonationFinancialSummary | null;
   failure?: { key: string; code: string | null; message: string | null } | null;
   recoveredLater?: boolean;
+  certificates?: { serial: string; type: string; count: number; dedicatedTo: string | null }[];
   subscriptionId: string | null;
   frequency: Frequency | null;
   amount: number;
@@ -46,7 +47,7 @@ const METHOD_LABEL: Record<"CARD" | "PAYPAL" | "BANK_TRANSFER", string> = {
 };
 
 /** The catalogue's reading of a bank refusal, in the dashboard's words. Keys: lib/donations/payment-error-catalog. */
-const FAILURE_LABEL: Record<string, string> = {
+export const FAILURE_LABEL: Record<string, string> = {
   get insufficientFunds() { return dt("رصيد غير كافٍ"); },
   get cardDeclined() { return dt("البنك رفض البطاقة"); },
   get expiredCard() { return dt("البطاقة منتهية الصلاحية"); },
@@ -258,6 +259,17 @@ export function UserDonationsTable({
                           )}
                           {r.recoveredLater ? <p className="text-emerald-700">{dt("تبرع المتبرع بنجاح خلال 24 ساعة بعدها")}</p> : null}
                         </div>
+                      ) : null}
+                      {r.certificates?.length ? (
+                        <ul className="mt-1 max-w-[240px] space-y-0.5 text-[10px] leading-snug" data-certificates>
+                          {r.certificates.map((c) => (
+                            <li key={c.serial} className="text-slate-600">
+                              <b className="text-amber-800">{c.type === "THANKS" ? dt("شهادة شكر") : c.type === "METER" ? dt("شهادة وقف · {0} متر", [c.count]) : dt("شهادة وقف · {0} سهم", [c.count])}</b>
+                              <span className="ms-1 font-mono" dir="ltr">{c.serial}</span>
+                              {c.dedicatedTo ? <span className="block text-slate-500" dir="auto">{dt("عن")}: {c.dedicatedTo}</span> : null}
+                            </li>
+                          ))}
+                        </ul>
                       ) : null}
                     </td>
                     <td className="py-2 px-3 text-slate-600 max-w-[180px]">

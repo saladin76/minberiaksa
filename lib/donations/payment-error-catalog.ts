@@ -130,6 +130,10 @@ const TEXT_PATTERNS: Array<{ pattern: RegExp; key: PaymentErrorKey }> = [
   { pattern: /s[ıi]n[ıi]rl[ıi]\s*kart|politika\s*gere/i, key: "doNotHonor" },
   { pattern: /fraud|doland[ıi]r[ıi]c[ıi]l[ıi]k\s*[şs][üu]phesi/i, key: "fraudSuspected" },
   { pattern: /cvv2?\s*do[ğg]rulama/i, key: "invalidCvc" },
+  // Seen on live declines with no numeric code (dashboard review, 2026-12-08): they all read "generic" before.
+  { pattern: /not[_\s]*authenticated|hce\s*do[ğg]rulama|pin\s*deneme|g[üu]venli\s*olmayan\s*pin/i, key: "authenticationFailed" },
+  { pattern: /kay[ıi]p\s*kart|[çc]al[ıi]nt[ıi]\s*kart/i, key: "lostOrStolen" },
+  { pattern: /karta\s*[iı]zin\s*verilmeyen|onaylanmad[ıi]/i, key: "doNotHonor" },
   // Stripe decline codes (and the prose Stripe shows for each)
   { pattern: /insufficient[_\s]*funds|insufficient[_\s]*balance|رصيد\s*غير\s*كاف/i, key: "insufficientFunds" },
   { pattern: /expired[_\s]*card|card[_\s]*expired|carte\s+expirée|بطاقة\s*منتهية/i, key: "expiredCard" },

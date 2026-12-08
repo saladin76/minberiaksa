@@ -109,6 +109,9 @@ export async function PATCH(
         return NextResponse.json({ error: "Reduction is blocked by the current billing state", code: reductionEligibility.reason === "RECONCILIATION_REQUIRED" ? "RECONCILE_REQUIRED" : "BILLING_WINDOW_LOCKED", reductionEligibility }, { status: 409 });
       }
       const newAmount = Math.round(amount * 100) / 100;
+      /* Team support follows the gift down in the same proportion (owner, 2026-12-08). Left as it was,
+         a donor who lowered 100 to 10 kept paying the old support on top: 22 instead of 11.2. */
+      const newTeamSupport = sub.teamSupport > 0 ? Math.round(sub.teamSupport * (newAmount / sub.amount) * 100) / 100 : 0;
       const usd = await convertAmountInCurrencyToUsd(newAmount, sub.currency);
       // Preserve all existing projects/categories with proportional amounts.
       const entries = [...sub.items.map((x) => ({ ...x, kind: "item" as const })),
@@ -152,7 +155,7 @@ export async function PATCH(
             return NextResponse.json({ error: "Stripe price differs from plan, or unsupported cadence", code: "RECONCILE_REQUIRED" }, { status: 409 });
           }
           const product = typeof item.price.product === "string" ? item.price.product : item.price.product.id;
-          const total = newAmount + sub.teamSupport + (sub.coverFees ? (newAmount + sub.teamSupport) * 0.03 : 0);
+          const total = newAmount + newTeamSupport + (sub.coverFees ? (newAmount + newTeamSupport) * 0.03 : 0);
           await stripe.subscriptions.update(stripeId, {
             items: [{ id: item.id, price_data: { currency: item.price.currency, product, unit_amount: Math.round(total * 100), recurring: { interval: "month" } } }],
             proration_behavior: "none",
@@ -168,7 +171,7 @@ export async function PATCH(
         await prisma.$transaction(async (tx) => {
           const locked = await tx.subscription.updateMany({
             where: { id: sub.id, amount: sub.amount, status: sub.status, nextBillingDate: sub.nextBillingDate, chargeAttempts: 0, amountChangeLock: token },
-            data: { amount: newAmount, amountUSD: usd, amountChangeLock: null, amountChangeStartedAt: null },
+            data: { amount: newAmount, amountUSD: usd, teamSupport: newTeamSupport, amountChangeLock: null, amountChangeStartedAt: null },
           });
           if (locked.count !== 1) throw new Error("PLAN_CHANGED_CONCURRENTLY");
           for (const allocation of allocations) {
@@ -182,7 +185,7 @@ export async function PATCH(
               action: "SUBSCRIPTION_AMOUNT_REDUCED", entityType: "Subscription", entityId: sub.id,
               messageAr: `تخفيض التبرع الدوري من ${sub.amount} إلى ${newAmount} ${sub.currency} بموافقة المتبرع`,
               messageEn: `Recurring plan reduced ${sub.amount} -> ${newAmount} ${sub.currency} with documented donor consent`,
-              metadata: { oldAmount: sub.amount, newAmount, currency: sub.currency, rail, consentMethod: proofType, consentEvidence: evidence, consentRequestId: proofType === "DONOR_REQUEST" ? body.consentRequestId : null, nextBillingDate: sub.nextBillingDate?.toISOString() },
+              metadata: { oldAmount: sub.amount, newAmount, oldTeamSupport: sub.teamSupport, newTeamSupport, currency: sub.currency, rail, consentMethod: proofType, consentEvidence: evidence, consentRequestId: proofType === "DONOR_REQUEST" ? body.consentRequestId : null, nextBillingDate: sub.nextBillingDate?.toISOString() },
             },
           });
         });
@@ -191,7 +194,7 @@ export async function PATCH(
         console.error("[admin/subscriptions] post-provider reconciliation required", sub.id, err instanceof Error ? err.message : "unknown");
         return NextResponse.json({ error: "Update needs reconciliation with payment provider; do not retry before checking Stripe and the audit log", code: "RECONCILE_REQUIRED" }, { status: 503 });
       }
-      return NextResponse.json({ ok: true, amount: newAmount, currency: sub.currency, nextBillingDate: sub.nextBillingDate, provider: { rail, confirmed: true } });
+      return NextResponse.json({ ok: true, amount: newAmount, teamSupport: newTeamSupport, currency: sub.currency, nextBillingDate: sub.nextBillingDate, provider: { rail, confirmed: true } });
     }
 
     const nextStatus = status as SubscriptionStatus;

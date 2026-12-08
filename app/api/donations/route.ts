@@ -305,6 +305,8 @@ export async function GET(request: NextRequest) {
         donor: { select: { id: true, name: true, email: true, image: true, password: true, verifiedAt: true, registeredAt: true, emailVerified: true, _count: { select: { accounts: true } } } },
         items: { include: { campaign: { select: { id: true, title: true, images: true } } } },
         categoryItems: { include: { category: { select: { id: true, name: true } } } },
+        // A waqf purchase has no project or category line; without this the row read as a gift to nothing.
+        waqfItems: { select: { unit: true, count: true, amount: true } },
         comments: { orderBy: { createdAt: "desc" }, take: 1 },
         referral: { select: { id: true, code: true, name: true } },
       },
@@ -366,6 +368,7 @@ export async function GET(request: NextRequest) {
       donor: { id: donation.donor.id, name: donation.donor.name, email: donation.donor.email, image: donation.donor.image, accountStatus: donorAccountStatus(donation.donor) },
       campaigns: donation.items.map((item) => ({ id: item.campaign.id, title: item.campaign.title, images: item.campaign.images })),
       categories: (donation.categoryItems ?? []).map((ci) => ({ id: ci.category.id, name: ci.category.name })),
+      waqf: ((donation as { waqfItems?: Array<{ unit: string; count: number; amount: number }> }).waqfItems ?? []).map((w) => ({ unit: w.unit, count: w.count, amount: w.amount })),
       referral: donation.referral ? { id: donation.referral.id, code: donation.referral.code, name: donation.referral.name } : null,
     }));
     return NextResponse.json({
