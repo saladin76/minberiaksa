@@ -10303,5 +10303,16 @@
   "وقف · {0} {1}": "Vakıf · {0} {1}",
   "شهادة شكر": "Teşekkür belgesi",
   "شهادة وقف · {0} متر": "Vakıf belgesi · {0} m",
-  "شهادة وقف · {0} سهم": "Vakıf belgesi · {0} hisse"
+  "شهادة وقف · {0} سهم": "Vakıf belgesi · {0} hisse",
+  "اكتب المبلغ والعملة كما في الإيصال. تُحفظ القيمة القديمة في سجل النشاط، وتتوزع القيمة الجديدة على المشاريع بالنسبة نفسها.": "Tutarı ve para birimini dekonttaki gibi yazın. Eski değer etkinlik günlüğünde saklanır; yeni değer projelere aynı oranda dağıtılır.",
+  "حفظ التصحيح": "Düzeltmeyi kaydet",
+  "المبلغ أو العملة في الإيصال مختلف؟ صحّحه": "Dekonttaki tutar veya para birimi farklı mı? Düzeltin",
+  "تم تصحيح المبلغ. راجعه ثم أكّد التحويل.": "Tutar düzeltildi. Kontrol edip havaleyi onaylayın.",
+  "المبلغ غير صالح": "Geçersiz tutar",
+  "العملة غير مدعومة": "Desteklenmeyen para birimi",
+  "تعذّر جلب سعر الصرف الآن. حاول بعد قليل.": "Döviz kuru şu anda alınamıyor. Biraz sonra tekrar deneyin.",
+  "بحث (اسم أو بريد أو هاتف)": "Ara (ad, e-posta veya telefon)",
+  "لم يتبرع بعد": "Henüz bağış yok",
+  "هذا التاريخ يبعد {0} يومًا عن الموعد الفلكي المتوقع لرمضان {1} ({2}). الجداول تبدأ الخصم من التاريخ المكتوب هنا، فتأكد منه قبل الحفظ أو أوقف الخدمة.": "Bu tarih, Ramazan {1} için takvimin öngördüğü başlangıçtan ({2}) {0} gün uzak. Planlar burada yazan tarihten itibaren tahsilata başlar; kaydetmeden önce kontrol edin veya hizmeti kapatın.",
+  "{0} صحّح مبلغ تحويل بنكي من {1}: {2} ← {3}": "{0}, {1} adlı bağışçının havale tutarını düzeltti: {2} → {3}"
 }

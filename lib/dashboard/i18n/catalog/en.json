@@ -10375,5 +10375,16 @@
   "وقف · {0} {1}": "Waqf · {0} {1}",
   "شهادة شكر": "Thank-you certificate",
   "شهادة وقف · {0} متر": "Waqf certificate · {0} m",
-  "شهادة وقف · {0} سهم": "Waqf certificate · {0} shares"
+  "شهادة وقف · {0} سهم": "Waqf certificate · {0} shares",
+  "اكتب المبلغ والعملة كما في الإيصال. تُحفظ القيمة القديمة في سجل النشاط، وتتوزع القيمة الجديدة على المشاريع بالنسبة نفسها.": "Enter the amount and currency as on the receipt. The old figure is kept in the activity log, and the new one is split across the projects in the same proportion.",
+  "حفظ التصحيح": "Save correction",
+  "المبلغ أو العملة في الإيصال مختلف؟ صحّحه": "Amount or currency on the receipt is different? Correct it",
+  "تم تصحيح المبلغ. راجعه ثم أكّد التحويل.": "Amount corrected. Review it, then confirm the transfer.",
+  "المبلغ غير صالح": "Invalid amount",
+  "العملة غير مدعومة": "Unsupported currency",
+  "تعذّر جلب سعر الصرف الآن. حاول بعد قليل.": "The exchange rate is unavailable right now. Try again shortly.",
+  "بحث (اسم أو بريد أو هاتف)": "Search (name, e-mail or phone)",
+  "لم يتبرع بعد": "No donation yet",
+  "هذا التاريخ يبعد {0} يومًا عن الموعد الفلكي المتوقع لرمضان {1} ({2}). الجداول تبدأ الخصم من التاريخ المكتوب هنا، فتأكد منه قبل الحفظ أو أوقف الخدمة.": "This date is {0} days away from the calendar's expected start of Ramadan {1} ({2}). Schedules start charging from the date written here, so check it before saving, or turn the service off.",
+  "{0} صحّح مبلغ تحويل بنكي من {1}: {2} ← {3}": "{0} corrected a bank transfer amount from {1}: {2} → {3}"
 }

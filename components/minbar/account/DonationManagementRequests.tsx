@@ -22,10 +22,11 @@ export default function DonationManagementRequests({ plans, selectedId, onSelect
   const locale = useLocale();
   const copy = subscriptionRequestNavigationCopy(locale);
   const common = useTranslations("common");
+  const ramadan = useTranslations("ramadan");
   const profile = useTranslations("Profile");
   const recurring = useTranslations("Recurring");
   const selected = plans.find(plan => plan.id === selectedId) ?? plans[0];
-  const cadence = (plan: ManagedDonation) => common(plan.frequency === "DAILY" ? "freqDaily" : plan.frequency === "FRIDAY" ? "freqFriday" : "freqMonthly");
+  const cadence = (plan: ManagedDonation) => plan.frequency === "RAMADAN" ? ramadan("title") : common(plan.frequency === "DAILY" ? "freqDaily" : plan.frequency === "FRIDAY" ? "freqFriday" : "freqMonthly");
   const status = (plan: ManagedDonation) => plan.status === "ACTIVE" ? profile("subscriptions.active")
     : plan.status === "PAUSED" ? profile("subscriptions.paused")
       : plan.status === "PAYMENT_FAILED" ? recurring("subscriptionPaymentFailed") : profile("subscriptions.cancelled");
