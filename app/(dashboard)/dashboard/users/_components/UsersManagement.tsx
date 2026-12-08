@@ -342,7 +342,7 @@ export default function UsersManagement({ scope }: { scope: Scope }) {
           <Button variant="outline" size="sm" onClick={() => { setPage(1); void fetchUsers(1, false); }}>{dt("إعادة المحاولة")}</Button>
         </div> : null}
         <section className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${scope === "donors" ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
-          {scope === "donors" ? <Card className="border border-sky-100 shadow-sm"><div className="p-5 text-start"><p className="text-xs font-medium text-slate-500">{dt("المتبرعون الذين لديهم حساب مسجل")}</p><p className="mt-2 text-xl font-bold tabular-nums">{registeredTotal === null || registeredError ? dt("غير متاح") : registeredTotal.toLocaleString()}</p><p className="mt-1 text-xs text-slate-500">{dt("إجمالي الحسابات المسجلة في الموقع، مستقل عن فلاتر القائمة.")}</p>{registeredError ? <div role="alert" className="mt-2 text-xs text-red-700"><span>{dt("تعذر تحميل البيانات")}</span><button type="button" className="ms-2 underline" onClick={() => void loadRegisteredTotal()}>{dt("إعادة المحاولة")}</button></div> : null}</div></Card> : null}
+          {scope === "donors" ? <Card className="border border-sky-100 shadow-sm"><div className="p-5 text-start"><p className="text-xs font-medium text-slate-500">{dt("المتبرعون الذين لديهم حساب مسجل")}</p><p className="mt-2 text-xl font-bold tabular-nums">{registeredError ? dt("غير متاح") : registeredTotal === null ? "…" : registeredTotal.toLocaleString()}</p><p className="mt-1 text-xs text-slate-500">{dt("إجمالي الحسابات المسجلة في الموقع، مستقل عن فلاتر القائمة.")}</p>{registeredError ? <div role="alert" className="mt-2 text-xs text-red-700"><span>{dt("تعذر تحميل البيانات")}</span><button type="button" className="ms-2 underline" onClick={() => void loadRegisteredTotal()}>{dt("إعادة المحاولة")}</button></div> : null}</div></Card> : null}
 
           <Card className="border border-border shadow-sm" dir={dashDir()}>
             <div className="p-5 flex items-start gap-4">
@@ -377,7 +377,7 @@ export default function UsersManagement({ scope }: { scope: Scope }) {
           <CardContent className="pt-0 space-y-4" dir={dashDir()}>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-2 text-start">
-                <label htmlFor="directory-search" className="text-[11px] font-medium text-slate-500">{dt("بحث (اسم أو بريد)")}</label>
+                <label htmlFor="directory-search" className="text-[11px] font-medium text-slate-500">{dt("بحث (اسم أو بريد أو هاتف)")}</label>
         <Input
                   id="directory-search" placeholder={dt("بحث...")}
                   value={searchInput}
@@ -658,7 +658,7 @@ export default function UsersManagement({ scope }: { scope: Scope }) {
                                 ? dt("مدير")
                                 : u.role === "STAFF"
                                   ? dt("طاقم")
-                                  : dt("متبرع")}
+                                  : scope === "donors" && !u.totalDonationsCount ? dt("لم يتبرع بعد") : dt("متبرع")}
                             </span>
                           </td>
 

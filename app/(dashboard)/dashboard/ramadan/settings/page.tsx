@@ -9,6 +9,7 @@ import { dashDir, dt, dtMaybe } from "@/lib/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/hooks/useDashboardUnsavedChanges";
 import type { RamadanSettings } from "@/lib/minbar/ramadan-settings";
 import { RamadanResults } from "./RamadanResults";
+import { expectedRamadanStart, ramadanStartDriftDays } from "@/lib/minbar/ramadan-expected-start";
 import { SuggestedTeamSupportSection, type SuggestedTeamSupportPayload } from "../../campaigns/_components/SuggestedTeamSupportSection";
 
 type Document = { settings: RamadanSettings; revision: string | null; projects: { id: string; title: string }[] };
@@ -79,6 +80,7 @@ export default function RamadanSettingsPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block space-y-2 text-sm"><span>{dt("السنة الهجرية")}</span><input type="number" inputMode="numeric" className="w-full rounded-lg border p-3" value={draft.hijriYear} onChange={event => set("hijriYear", Number(event.target.value) || 0)} /></label>
           <label className="block space-y-2 text-sm"><span>{dt("تاريخ 1 رمضان")}</span><input type="date" dir="ltr" className="w-full rounded-lg border p-3" value={draft.startDate} onChange={event => set("startDate", event.target.value)} /></label>
+          {(() => { const drift = ramadanStartDriftDays(draft.startDate, Number(draft.hijriYear)); return drift !== null && Math.abs(drift) > 3 ? <p role="alert" data-ramadan-date-warning className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm leading-6 text-red-800 sm:col-span-2">{dt("هذا التاريخ يبعد {0} يومًا عن الموعد الفلكي المتوقع لرمضان {1} ({2}). الجداول تبدأ الخصم من التاريخ المكتوب هنا، فتأكد منه قبل الحفظ أو أوقف الخدمة.", [Math.abs(drift), draft.hijriYear, expectedRamadanStart(Number(draft.hijriYear)) ?? ""])}</p> : null; })()}
         </div>
         <label className="flex items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={draft.startConfirmed} onChange={event => set("startConfirmed", event.target.checked)} />{dt("تأكد التاريخ بإعلان رؤية الهلال")}</label>
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{dt("تغيير هذا التاريخ ينقل مواعيد جميع الجداول، لأنها محفوظة بأرقام أيام رمضان.")}</p>

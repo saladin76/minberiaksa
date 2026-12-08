@@ -179,10 +179,11 @@ export function TransferReceiptsView() {
         }
         if (input.action === "confirm") toast.success(dt("تم تأكيد التحويل واحتساب التبرع"));
         else if (input.action === "reject") toast.success(dt("تم رفض الإيصال وإبلاغ المتبرع"));
+        else if (input.action === "correct") toast.success(dt("تم تصحيح المبلغ. راجعه ثم أكّد التحويل."));
         else toast.success(dt("تم حفظ الملاحظة"));
       } catch (err) {
         const code = axios.isAxiosError(err) ? err.response?.data?.error : null;
-        toast.error(code === "ALREADY_CONFIRMED" ? dt("هذا التحويل مؤكد بالفعل") : code === "REASON_REQUIRED" ? dt("اكتب سبب الرفض") : dt("تعذّر تنفيذ الإجراء"));
+        toast.error(code === "ALREADY_CONFIRMED" ? dt("هذا التحويل مؤكد بالفعل") : code === "REASON_REQUIRED" ? dt("اكتب سبب الرفض") : code === "INVALID_AMOUNT" ? dt("المبلغ غير صالح") : code === "INVALID_CURRENCY" ? dt("العملة غير مدعومة") : code === "RATE_UNAVAILABLE" ? dt("تعذّر جلب سعر الصرف الآن. حاول بعد قليل.") : dt("تعذّر تنفيذ الإجراء"));
         throw err;
       }
     },

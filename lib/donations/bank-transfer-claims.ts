@@ -330,6 +330,64 @@ export async function confirmBankTransferClaim(claimId: string, actor: ClaimActo
  * no table shows it as pending money; the reason travels to the donor, who
  * may upload again while attempts remain.
  */
+/** What the corrected figures are, from the old ones: every part of the donation keeps its share. */
+export function scaleTransferAmounts(old: { amount: number; teamSupport: number; fees: number; totalAmount: number }, newTotal: number) {
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const factor = newTotal / old.totalAmount;
+  const teamSupport = r2((old.teamSupport || 0) * factor), fees = r2((old.fees || 0) * factor);
+  // The gift takes the rounding remainder, so the three parts always add up to what was transferred.
+  return { factor, teamSupport, fees, amount: r2(newTotal - teamSupport - fees), totalAmount: r2(newTotal) };
+}
+
+/**
+ * Finance corrects what the donor typed: the order said 500 USD, the receipt shows 500 TRY, or 50 not 500
+ * (owner, 2026-12-08). Only before the transfer is confirmed; a confirmed donation is never rewritten here.
+ * Lines keep their share, the USD figures are recomputed, and both the old and the new figures are logged.
+ */
+export async function correctBankTransferClaimAmount(claimId: string, actor: ClaimActor, input: { amount: number; currency: string }): Promise<ReviewResult | { ok: false; reason: "INVALID_AMOUNT" | "INVALID_CURRENCY" | "RATE_UNAVAILABLE" }> {
+  const claim = await findClaimById(claimId);
+  if (!claim) return { ok: false, reason: "NOT_FOUND" };
+  if (claim.status === "CONFIRMED" || claim.donation.paidAt) return { ok: false, reason: "ALREADY_CONFIRMED" };
+  const total = Math.round(Number(input.amount) * 100) / 100, currency = String(input.currency || "").toUpperCase();
+  if (!Number.isFinite(total) || total <= 0 || total > 10_000_000) return { ok: false, reason: "INVALID_AMOUNT" };
+  const { SUPPORTED_CURRENCY_OPTIONS } = await import("@/lib/supported-currencies");
+  if (!SUPPORTED_CURRENCY_OPTIONS.some((o) => o.code === currency)) return { ok: false, reason: "INVALID_CURRENCY" };
+  const before = { total: claim.donation.totalAmount, currency: claim.donation.currency };
+  if (before.total === total && before.currency === currency) return { ok: true, claim };
+  if (!(before.total > 0)) return { ok: false, reason: "INVALID_AMOUNT" };
+
+  let usdTotal: number;
+  try {
+    const { convertAmountInCurrencyToUsd } = await import("@/lib/exchange/convert-amount-in-currency-to-usd");
+    usdTotal = await convertAmountInCurrencyToUsd(total, currency);
+  } catch { return { ok: false, reason: "RATE_UNAVAILABLE" }; }
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+
+  const changed = await prisma.$transaction(async (tx) => {
+    const fresh = await tx.donation.findUnique({ where: { id: claim.donationId }, include: { items: true, categoryItems: true, waqfItems: true } });
+    if (!fresh || fresh.paidAt != null || fresh.status === "PAID") return false;
+    const next = scaleTransferAmounts({ amount: fresh.amount, teamSupport: fresh.teamSupport ?? 0, fees: fresh.fees ?? 0, totalAmount: fresh.totalAmount }, total);
+    const usdOf = (part: number) => r2(usdTotal * (part / total));
+    await tx.donation.update({ where: { id: fresh.id }, data: { amount: next.amount, teamSupport: next.teamSupport, fees: next.fees, totalAmount: next.totalAmount, currency, amountUSD: usdOf(next.amount) } });
+    for (const item of fresh.items) await tx.donationItem.update({ where: { id: item.id }, data: { amount: r2(item.amount * next.factor), amountUSD: usdOf(item.amount * next.factor) } });
+    for (const item of fresh.categoryItems) await tx.donationCategoryItem.update({ where: { id: item.id }, data: { amount: r2(item.amount * next.factor), amountUSD: usdOf(item.amount * next.factor) } });
+    for (const item of fresh.waqfItems) await tx.donationWaqfItem.update({ where: { id: item.id }, data: { unitPrice: r2(item.unitPrice * next.factor), amount: r2(item.amount * next.factor), amountUSD: usdOf(item.amount * next.factor) } });
+    return true;
+  }, { timeout: 30_000, maxWait: 10_000 });
+  if (!changed) return { ok: false, reason: "ALREADY_CONFIRMED" };
+
+  const updated = (await findClaimById(claimId))!;
+  await writeAuditLog({
+    actorId: actor.actorId, actorName: actor.actorName, actorRole: actor.actorRole,
+    action: "BANK_TRANSFER_AMOUNT_CORRECTED",
+    messageAr: `${actor.actorName ?? "مسؤول"} صحّح مبلغ تحويل بنكي من ${updated.donation.donor.name ?? "متبرع"}: ${safeMoney(before.total, before.currency, "en")} ← ${safeMoney(total, currency, "en")}`,
+    entityType: "Donation", entityId: updated.donationId,
+    metadata: { claimId: updated.id, oldTotal: before.total, oldCurrency: before.currency, newTotal: total, newCurrency: currency, amountUSD: updated.donation.amountUSD ?? null },
+    stream: "TEAM",
+  });
+  return { ok: true, claim: updated };
+}
+
 export async function rejectBankTransferClaim(claimId: string, actor: ClaimActor, input: { reason: string; adminNote?: string | null; origin: string }): Promise<ReviewResult> {
   const claim = await findClaimById(claimId);
   if (!claim) return { ok: false, reason: "NOT_FOUND" };

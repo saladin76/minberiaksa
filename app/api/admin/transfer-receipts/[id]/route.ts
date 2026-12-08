@@ -8,6 +8,7 @@ import { isObjectId } from "@/lib/slug";
 import {
   annotateBankTransferClaim,
   confirmBankTransferClaim,
+  correctBankTransferClaimAmount,
   findClaimByDonation,
   findClaimById,
   rejectBankTransferClaim,
@@ -46,7 +47,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!isObjectId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const body = (await request.json().catch(() => null)) as
-    | { action?: string; reason?: string; adminNote?: string | null }
+    | { action?: string; reason?: string; adminNote?: string | null; amount?: unknown; currency?: unknown }
     | null;
   if (!body || typeof body.action !== "string") return NextResponse.json({ error: "Invalid body" }, { status: 400 });
 
@@ -59,6 +60,17 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const claim = await findClaimById(id);
     if (!claim) return NextResponse.json({ error: "Not found" }, { status: 404 });
     return NextResponse.json({ claim: serializeClaimForAdmin(claim) });
+  }
+
+  /* The donor mistyped the amount or picked the wrong currency: finance sets what the receipt shows,
+     before confirming. Never after: a confirmed donation is not rewritten from here. */
+  if (body.action === "correct") {
+    const result = await correctBankTransferClaimAmount(id, actor, { amount: Number(body.amount), currency: String(body.currency ?? "") });
+    if (!result.ok) {
+      const status = result.reason === "NOT_FOUND" ? 404 : result.reason === "ALREADY_CONFIRMED" ? 409 : result.reason === "RATE_UNAVAILABLE" ? 503 : 400;
+      return NextResponse.json({ error: result.reason }, { status });
+    }
+    return NextResponse.json({ claim: serializeClaimForAdmin(result.claim) });
   }
 
   if (body.action === "confirm") {

@@ -181,6 +181,8 @@ const ProfilePage = () => {
   /* The plan's cadence label  the same `common.freq*` strings the cart uses. */
   const searchParams = useSearchParams();
   const tCommon = useTranslations("common");
+  // A Ramadan schedule is not a monthly plan; it used to be labelled as one (review, 2026-12-08).
+  const tRamadan = useTranslations("ramadan");
   const cardCopy = useTranslations("ProfileCardUpdate");
   const tSystem = useTranslations("system");
   /* A plan the scheduler could not charge needs its own words, not "cancelled". */
@@ -889,7 +891,7 @@ const ProfilePage = () => {
                         <p className="text-xl font-bold text-gray-900">
                           {formatDonationAmount(donation.planAmount ?? donation.totalAmount, donation.currency)}
                         </p>
-                        <span className="text-sm text-gray-500">{tCommon(donation.frequency === "DAILY" ? "freqDaily" : donation.frequency === "FRIDAY" ? "freqFriday" : "freqMonthly")}</span>
+                        <span className="text-sm text-gray-500">{donation.frequency === "RAMADAN" ? tRamadan("title") : tCommon(donation.frequency === "DAILY" ? "freqDaily" : donation.frequency === "FRIDAY" ? "freqFriday" : "freqMonthly")}</span>
                         <Badge
                           variant="outline"
                           className={
@@ -988,7 +990,7 @@ const ProfilePage = () => {
             <div className="p-4 bg-[#A5243D]/5 border border-[#A5243D]/10 rounded-xl">
               <p className="text-lg font-semibold text-gray-900">
                 {formatDonationAmount(sub.planAmount ?? sub.totalAmount, sub.currency)}{" "}
-                {tCommon(sub.frequency === "DAILY" ? "freqDaily" : sub.frequency === "FRIDAY" ? "freqFriday" : "freqMonthly")}
+                {sub.frequency === "RAMADAN" ? tRamadan("title") : tCommon(sub.frequency === "DAILY" ? "freqDaily" : sub.frequency === "FRIDAY" ? "freqFriday" : "freqMonthly")}
               </p>
               {sub.items?.map((item) => (
                 <p key={item.id} className="text-sm text-gray-600 mt-1">

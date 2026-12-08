@@ -58,11 +58,13 @@ import {
   usd,
 } from "./status";
 import { dashDir, dt, dtx } from "@/lib/dashboard/i18n";
+import { SUPPORTED_CURRENCY_OPTIONS } from "@/lib/supported-currencies";
 
 export type ReviewAction =
   | { action: "confirm"; adminNote?: string | null }
   | { action: "reject"; reason: string; adminNote?: string | null }
-  | { action: "note"; adminNote: string | null };
+  | { action: "note"; adminNote: string | null }
+  | { action: "correct"; amount: number; currency: string };
 
 /**
  * The review workspace.
@@ -84,7 +86,9 @@ export function TransferReceiptDialog({
   onReview: (id: string, input: ReviewAction) => Promise<void>;
 }) {
   const { openUserProfile } = useViewUserProfile();
-  const [busy, setBusy] = React.useState<"confirm" | "reject" | "note" | null>(null);
+  const [busy, setBusy] = React.useState<"confirm" | "reject" | "note" | "correct" | null>(null);
+  // Correcting what the donor typed (amount or currency) to what the receipt shows, before confirming.
+  const [fixOpen, setFixOpen] = React.useState(false), [fixAmount, setFixAmount] = React.useState(""), [fixCurrency, setFixCurrency] = React.useState("");
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [rejectOpen, setRejectOpen] = React.useState(false);
   const [reason, setReason] = React.useState("");
@@ -100,6 +104,7 @@ export function TransferReceiptDialog({
     setZoom(false);
     setRejectOpen(false);
     setConfirmOpen(false);
+    setFixOpen(false);
   }, [claim?.id, claim?.adminNote, claim?.receipts.length]);
 
   const copy = React.useCallback(async (value: string, label: string) => {
@@ -236,6 +241,19 @@ export function TransferReceiptDialog({
                 <p className="text-[28px] font-bold leading-tight tabular-nums text-slate-900" dir="ltr">{money(claim.donation.totalAmount, claim.donation.currency)}</p>
                 {claim.donation.currency !== "USD" && usd(claim.donation.amountUSD) && <p className="text-[13px] tabular-nums text-slate-500" dir="ltr">{usd(claim.donation.amountUSD)}</p>}
               </div>
+              {!decided && !claim.donation.paidAt && (fixOpen ? (
+                <div className="mt-3 grid gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3" data-amount-fix>
+                  <p className="text-[12px] leading-5 text-amber-900">{dt("اكتب المبلغ والعملة كما في الإيصال. تُحفظ القيمة القديمة في سجل النشاط، وتتوزع القيمة الجديدة على المشاريع بالنسبة نفسها.")}</p>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="grid gap-1 text-[11px] text-slate-600">{dt("المبلغ")}<input type="number" min="0.01" step="0.01" inputMode="decimal" dir="ltr" value={fixAmount} onChange={(e) => setFixAmount(e.target.value)} className="h-9 w-32 rounded-md border border-slate-300 bg-white px-2 text-sm tabular-nums" /></label>
+                    <label className="grid gap-1 text-[11px] text-slate-600">{dt("العملة")}<select value={fixCurrency} onChange={(e) => setFixCurrency(e.target.value)} dir="ltr" className="h-9 rounded-md border border-slate-300 bg-white px-2 text-sm">{SUPPORTED_CURRENCY_OPTIONS.map((o) => <option key={o.code} value={o.code}>{o.code}</option>)}</select></label>
+                    <button type="button" data-amount-fix-save disabled={busy !== null || !(Number(fixAmount) > 0) || (Number(fixAmount) === claim.donation.totalAmount && fixCurrency === claim.donation.currency)} onClick={() => void run({ action: "correct", amount: Number(fixAmount), currency: fixCurrency }).then(() => setFixOpen(false)).catch(() => undefined)} className="h-9 rounded-md bg-slate-900 px-3 text-[12px] font-semibold text-white disabled:opacity-40">{busy === "correct" ? dt("جارٍ الحفظ…") : dt("حفظ التصحيح")}</button>
+                    <button type="button" disabled={busy !== null} onClick={() => setFixOpen(false)} className="h-9 rounded-md px-2 text-[12px] text-slate-600 hover:bg-white">{dt("تراجع")}</button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" data-amount-fix-open onClick={() => { setFixAmount(String(claim.donation.totalAmount)); setFixCurrency(claim.donation.currency); setFixOpen(true); }} className="mt-2 text-[12px] font-medium text-slate-600 underline underline-offset-2 hover:text-slate-900">{dt("المبلغ أو العملة في الإيصال مختلف؟ صحّحه")}</button>
+              ))}
               <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[12px] text-slate-600">
                 {claim.bankName ? (
                   <span className="inline-flex items-center gap-1.5"><Landmark className="h-3.5 w-3.5 text-slate-400" />{claim.bankName}{claim.bankCurrency && <span dir="ltr" className="rounded bg-slate-100 px-1.5 font-semibold text-slate-700">{claim.bankCurrency}</span>}</span>
