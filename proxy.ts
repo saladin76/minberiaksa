@@ -10,6 +10,7 @@ import { currencyForCountry } from './lib/geo/country-to-currency';
 import { localeForCountry } from './lib/geo/country-to-locale';
 import { SUPPORTED_LOCALES, DEFAULT_LOCALE } from './lib/locales';
 import { redirectLegacyPath } from './lib/minbar/slug-routing';
+import { FBC_SHADOW_COOKIE, FBC_SHADOW_MAX_AGE_SECONDS, fbcShadowToSet, trackingRefused } from './lib/attribution/server-click-cookie';
 
 // Single source of truth (enabled/public locales)  see `lib/locales.ts`.
 const LOCALES = SUPPORTED_LOCALES;
@@ -147,6 +148,18 @@ function localizedResponse(req: NextRequest) {
       maxAge: CURRENCY_COOKIE_MAX_AGE,
       path: '/',
       sameSite: 'lax',
+    });
+  }
+
+  // The ad click id, kept where no script can expire it (lib/attribution/server-click-cookie.ts).
+  const click = fbcShadowToSet(req.nextUrl.searchParams.get('fbclid'), req.cookies.get(FBC_SHADOW_COOKIE)?.value, trackingRefused(req.headers));
+  if (click) {
+    response.cookies.set(FBC_SHADOW_COOKIE, click, {
+      maxAge: FBC_SHADOW_MAX_AGE_SECONDS,
+      path: '/',
+      sameSite: 'lax',
+      httpOnly: true,
+      secure: true,
     });
   }
 
