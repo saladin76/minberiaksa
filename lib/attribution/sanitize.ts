@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { applyServerClick, fbcShadowFromCookieHeader } from "./server-click-cookie";
 
 export const DONATION_ATTRIBUTION_KEYS = [
   "attribution_origin",
@@ -231,7 +232,16 @@ function qualityWarnings(out: Record<string, string>): string[] {
   return warnings;
 }
 
-export function sanitizeDonationAttribution(raw: unknown): Prisma.InputJsonValue | undefined {
+/**
+ * `cookieHeader` is the request's raw `Cookie` header, given by the two routes that create a
+ * donation. It lets the click id the server kept (lib/attribution/server-click-cookie.ts) complete
+ * what the browser sent, before the usual whitelist runs over the result. Every other caller
+ * omits it and gets exactly the previous behaviour.
+ */
+export function sanitizeDonationAttribution(raw: unknown, cookieHeader?: string | null): Prisma.InputJsonValue | undefined {
+  if (cookieHeader && raw && typeof raw === "object" && !Array.isArray(raw)) {
+    raw = applyServerClick(raw as Record<string, unknown>, fbcShadowFromCookieHeader(cookieHeader));
+  }
   if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const original = raw as Record<string, unknown>;
   const src = { ...original, scclid: original.scclid || original.ScCid || original.sccid || original.sc_click_id } as Record<string, unknown>;

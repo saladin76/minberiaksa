@@ -229,7 +229,7 @@ export async function POST(request: NextRequest) {
       user_agent: userAgent,
       client_ip: clientIp,
       client_ip_address: undefined,
-    }) as Record<string, unknown> | undefined;
+    }, request.headers.get("cookie")) as Record<string, unknown> | undefined;
     const donationAttribution = concierge || conciergeTouch || adAttribution
       ? ({
           ...(adAttribution ?? {}),

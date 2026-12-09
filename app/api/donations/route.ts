@@ -416,7 +416,7 @@ export async function POST(request: NextRequest) {
       user_agent: userAgent,
       client_ip: clientIp,
       client_ip_address: undefined,
-    });
+    }, request.headers.get("cookie"));
 
     const {
       items,
