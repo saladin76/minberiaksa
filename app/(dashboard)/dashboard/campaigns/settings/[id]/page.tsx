@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
+import { useDashboardUnsavedChanges } from '@/hooks/useDashboardUnsavedChanges';
 import axios from 'axios';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, type FieldErrors } from 'react-hook-form';
@@ -248,6 +250,7 @@ export default function EditCampaignPage() {
   const params = useParams<{ id: string }>();
   const locale = useLocale();
   const [categories, setCategories] = useState<Category[]>([]);
+  const [featuredIn, setFeaturedIn] = useState<{ id: string; title: string; slug: string; isActive: boolean }[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -335,6 +338,9 @@ export default function EditCampaignPage() {
     },
   });
 
+  // Nineteen languages of typing must not be lost to one press on the side menu.
+  useDashboardUnsavedChanges(form.formState.isDirty);
+
   const updateForm = useForm<UpdateFormValues>({
     resolver: zodResolver(updateSchema),
     defaultValues: {
@@ -373,6 +379,7 @@ export default function EditCampaignPage() {
 
         const campaign = campaignRes.data;
         setCategories(categoriesRes.data.items);
+        setFeaturedIn(Array.isArray(campaign.featuredIn) ? campaign.featuredIn : []);
         setSuggestedSeed(parseSuggestedDonations(campaign.suggestedDonations));
         setShareCountsSeed(parseSuggestedShareCounts(campaign.suggestedShareCounts));
         setShareLabelsSeed(parseShareLabels(campaign.shareLabels));
@@ -568,6 +575,8 @@ export default function EditCampaignPage() {
 
       await axios.put(`/api/campaigns/${params.id}`, requestData);
       toast.success(dt("تم تحديث المشروع بنجاح"));
+      // What is on screen is now what is saved: no "unsaved changes" warning for it.
+      form.reset(values);
       if (willOverrideCurrentAmount) {
         setOriginalCurrentAmount(Math.max(0, Number(values.currentAmount)));
         setCurrentAmountUnlocked(false);
@@ -1112,6 +1121,28 @@ export default function EditCampaignPage() {
                   />
 
                 </div>
+
+                {featuredIn.length > 0 ? (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm" dir={dashDir()}>
+                    <p className="font-semibold text-amber-900">{dt("هذا المشروع ظاهر داخل {0} مشروعًا كبيرًا:", [featuredIn.length])}</p>
+                    <ul className="mt-1.5 flex flex-wrap gap-2">
+                      {featuredIn.map((row) => (
+                        <li key={row.id}>
+                          <Link
+                            href={`/dashboard/content/super-categories/${row.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-900 underline decoration-dotted hover:bg-amber-100"
+                          >
+                            {row.title}
+                            {!row.isActive ? <span className="text-slate-400">({dt("غير منشور")})</span> : null}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-1.5 text-xs text-amber-800">{dt("تعطيل أو أرشفة المشروع لا يزيله من هذه المشاريع الكبرى تلقائيًا؛ راجعها بعد الحفظ.")}</p>
+                  </div>
+                ) : null}
 
                 <FormItem dir={dashDir()}>
                   <FormLabel>{dt("وصف المشروع *")}</FormLabel>

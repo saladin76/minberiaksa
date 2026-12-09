@@ -16,6 +16,8 @@ export async function GET(request: NextRequest) {
     const includeInactive = parseIncludeInactive(request.nextUrl.searchParams);
     const locale = request.nextUrl.searchParams.get("locale") || "ar";
 
+    // Filter dropdowns need names, not 60 full descriptions (525 KB, 2026-12-09): `brief=1` leaves the text out.
+    const brief = request.nextUrl.searchParams.get("brief") === "1";
     const campaigns = await prisma.campaign.findMany({
       where: {
         AND: [
@@ -29,7 +31,7 @@ export async function GET(request: NextRequest) {
           select: {
             locale: true,
             title: true,
-            description: true,
+            description: !brief,
             image: true,
             videoUrl: true,
             slug: true,
@@ -65,7 +67,7 @@ export async function GET(request: NextRequest) {
         ...campaign,
         slug: tCampaign?.slug || campaign.slug || campaign.id,
         title: tCampaign?.title || campaign.title,
-        description: tCampaign?.description || campaign.description,
+        description: brief ? "" : tCampaign?.description || campaign.description,
         images:
           tCampaign?.image && Array.isArray(campaign.images)
             ? [tCampaign.image, ...campaign.images.slice(1)]

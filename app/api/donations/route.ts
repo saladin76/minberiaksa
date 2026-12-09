@@ -35,6 +35,7 @@ import { istanbulDateKeysToUtcRange } from "@/lib/admin/istanbul-calendar";
 import { mintDonationAccessToken } from "@/lib/donations/access-token";
 import {
   donationFrequencyWhere,
+  recurringDonationWhere,
   loadSubscriptionFrequencies,
   parseFrequencyParam,
 } from "@/lib/dashboard/recurring-frequency-filter";
@@ -242,7 +243,9 @@ export async function GET(request: NextRequest) {
         ? { OR: [{ subscriptionId: null }, { subscriptionId: { isSet: false } }] }
         : null;
 
-    const frequencyWhere = donationFrequencyWhere(frequencyFilter);
+    // The recurring dashboard's payments table (`subscriptionOnly`) lists recurring plans' charges only:
+    // a Ramadan schedule's charges are Ramadan donations and stay out of it (owner, 2026-12-08).
+    const frequencyWhere = subscriptionOnly && dashboardReader ? recurringDonationWhere(frequencyFilter) : donationFrequencyWhere(frequencyFilter);
 
     // ناجح / قيد التأكيد / فاشل, as the tables show them.
     const statusWhere = donationStatusWhere(statusFilter);
@@ -332,6 +335,10 @@ export async function GET(request: NextRequest) {
     // `type` stays MONTHLY for every plan charge (older screens key off it); `frequency` is the
     // plan's real cadence.
     const frequencyOf = await loadSubscriptionFrequencies(prisma, pageSubscriptionIds);
+    // Which of this page's plans are Ramadan schedules, so a row can say so and not read as a monthly renewal.
+    const ramadanPlanIds = new Set<string>(pageSubscriptionIds.length
+      ? (await prisma.subscription.findMany({ where: { id: { in: pageSubscriptionIds }, frequency: "RAMADAN" }, select: { id: true } }).catch(() => [] as Array<{ id: string }>)).map((row) => row.id)
+      : []);
 
     // How many failed attempts each settled row on this page superseded (display only; see donation-overview-recovery).
     const settledIds = isAdmin ? donations.filter((row) => row.status === "PAID").map((row) => row.id) : [];
@@ -353,6 +360,7 @@ export async function GET(request: NextRequest) {
       securityMode: donationPaymentEvidence(donation).securityMode,
       type: donation.subscriptionId ? ("MONTHLY" as const) : ("ONE_TIME" as const),
       frequency: donation.subscriptionId ? frequencyOf(donation.subscriptionId) : null,
+      ramadan: Boolean(donation.subscriptionId && ramadanPlanIds.has(donation.subscriptionId)),
       subscriptionCycle: sequenceById.get(donation.id)?.subscriptionCycle ?? null,
       renewalNumber: sequenceById.get(donation.id)?.renewalNumber ?? null,
       testCycle: sequenceById.get(donation.id)?.testCycle ?? null,

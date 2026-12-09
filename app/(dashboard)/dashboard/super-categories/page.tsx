@@ -1,5 +1,6 @@
 'use client';
 
+import { imageUrl } from "@/lib/minbar/image-url";
 import { ProjectFilterOrderDialog } from "@/components/dashboard/ProjectFilterOrderDialog";
 import { useLocale } from "next-intl";
 import { TranslationOverview } from "@/components/dashboard/content-editor/TranslationOverview";
@@ -149,7 +150,7 @@ export default function SuperCategoriesPage() {
                 <div className="flex items-center gap-2">
                   {r.heroImage ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={r.heroImage} alt="" className="h-10 w-16 rounded border object-cover" />
+                    <img src={imageUrl(r.heroImage, 64)} loading="lazy" alt="" className="h-10 w-16 rounded border object-cover" />
                   ) : (
                     <div
                       className="grid h-10 w-16 place-items-center rounded border bg-slate-50"

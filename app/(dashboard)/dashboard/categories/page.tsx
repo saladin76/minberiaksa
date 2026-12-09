@@ -1,5 +1,6 @@
 "use client";
 
+import { imageUrl } from "@/lib/minbar/image-url";
 import { ProjectFilterOrderDialog } from "@/components/dashboard/ProjectFilterOrderDialog";
 
 import { CategoryLinkedProjects } from "@/components/dashboard/CategoryLinkedProjects";
@@ -479,7 +480,8 @@ export default function CategoriesPage() {
                 <TableCell>
                   {category.image ? (
                     <img
-                      src={category.image}
+                      src={imageUrl(category.image, 40)}
+                      loading="lazy"
                       alt={category.name}
                       className="w-10 h-10 rounded-lg object-cover"
                     />

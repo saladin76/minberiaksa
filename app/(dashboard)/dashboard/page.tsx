@@ -151,6 +151,8 @@ interface DonationRow {
   fees: number;
   type: string;
   frequency?: string | null;
+  /** A charge of a Ramadan schedule: shown as that, not as a monthly renewal. */
+  ramadan?: boolean | null;
   /** true when this row is an automatic renewal rather than the signup charge */
   isRecurringCharge?: boolean;
   /** Failed attempts by the same donor that this settled donation superseded (hidden from this list). */
@@ -2039,14 +2041,14 @@ export default function DashboardPage() {
                                   : "bg-gray-100 text-gray-600"
                               )}
                               title={
-                                d.type === "MONTHLY"
+                                d.ramadan ? dt("سحب يوم من جدولة رمضان") : d.type === "MONTHLY"
                                   ? d.isRecurringCharge
                                     ? dt("خصم تلقائي متكرر  تم دون أي إجراء من المتبرع")
                                     : dt("أول دفعة عند إنشاء الاشتراك")
                                   : undefined
                               }
                             >
-                              {d.type === "MONTHLY"
+                              {d.ramadan ? donationCadenceLabel(d) : d.type === "MONTHLY"
                                 ? `${donationCadenceLabel(d)} · ${d.isRecurringCharge
                                   ? d.testCycle ? dt("دورة اختبار #{0}", [d.testCycle]) : dt("تجديد تلقائي{0}", [d.renewalNumber ? ` #${d.renewalNumber}` : ""])
                                   : dt("أول دفعة")}`

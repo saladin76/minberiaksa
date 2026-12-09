@@ -30,7 +30,9 @@ import { orderProjectsInCategory } from "@/lib/content-editor/project-order";
  * same trap the handoff calls out for the FAQ and frequency chips).
  *
  * Regional chips filter the published pool. Giving programmes link to their
- * locale's dedicated page; they must not look like empty category filters.
+ * locale's dedicated page; they must not look like empty category filters, so
+ * they sit on their own row with an outbound arrow. Campaigns / major projects
+ * filter in place and are set apart in gold.
  */
 
 const PAGE_SIZE = 6;
@@ -90,6 +92,32 @@ export default function ProjectsPage({ projects, slides, filters }: ProjectsPage
     return () => io.disconnect();
   }, [hasMore, category]);
 
+  /* One bar, three roles: regions filter in place (segmented), campaigns and
+     major projects filter in place too but stand apart in gold, and dedicated
+     pages are links that leave the catalogue  so they never pose as filters. */
+  const regions = categories.filter(c => !c.href && c.kind !== "programme");
+  const campaigns = categories.filter(c => !c.href && c.kind === "programme");
+  const pages = categories.filter(c => c.href);
+  const filterButton = (c: ProjectFilterOption, className: string) => (
+    <button
+      key={c.key}
+      type="button"
+      data-filter-key={c.key}
+      data-cat={category === c.key ? "1" : ""}
+      aria-pressed={category === c.key}
+      aria-controls="all"
+      onClick={() => {
+        setCategory(c.key);
+        setLimit(PAGE_SIZE);
+      }}
+      className={className}
+    >
+      <span className="proj-ico"><CategoryIcon name={c.icon} /></span>
+      {c.name}
+      <span className="proj-cat-count" aria-hidden="true">{c.projectIds.length}</span>
+    </button>
+  );
+
   return (
     <div className="mia-projects-page" style={{ position: "relative" }}>
       <div
@@ -124,60 +152,28 @@ export default function ProjectsPage({ projects, slides, filters }: ProjectsPage
         />
         <div style={{ position: "relative", maxWidth: 1240, margin: "0 auto", padding: "30px 24px 34px", display: "grid", gap: 18 }}>
           <div className="proj-filters-wrap">
-            <div className="mia-rail" id="proj-filters" style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center", paddingBottom: 4 }}>
-            {categories.map((c) => {
-              const style = {
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 8,
-                height: 40,
-                padding: "0 16px",
-                cursor: "pointer",
-                fontFamily: "inherit",
-                borderRadius: 999,
-                fontSize: 14,
-                fontWeight: 800,
-                whiteSpace: "nowrap" as const,
-                transition: "all .18s ease",
-                border: "1px solid var(--border)",
-                background: "#fff",
-                color: "var(--muted)",
-                textDecoration: "none",
-              };
-
-              const content = <>
-                <span style={{ display: "inline-flex", width: 15, height: 15 }}>
-                  <CategoryIcon name={c.icon} />
-                </span>
-                {c.name}
-                {!c.href ? <span className="proj-cat-count" style={{ fontSize: 11, opacity: .7 }} aria-hidden="true">{c.projectIds.length}</span> : null}
-              </>;
-
-              if (c.href) return (
-                <Link key={c.key} href={c.href} prefetch={false} data-filter-key={c.key} className="proj-cat" style={style}>
-                  {content}
-                </Link>
-              );
-
-              return (
-                <button
-                  key={c.key}
-                  type="button"
-                  data-filter-key={c.key}
-                  data-cat={category === c.key ? "1" : ""}
-                  aria-pressed={category === c.key}
-                  aria-controls="all"
-                  onClick={() => {
-                    setCategory(c.key);
-                    setLimit(PAGE_SIZE);
-                  }}
-                  className="proj-cat"
-                  style={style}
-                >
-                  {content}
-                </button>
-              );
-            })}
+            <div className="proj-bar">
+              <div className="proj-card">
+                <div className="mia-rail proj-seg" id="proj-filters">
+                  {regions.map((c) => filterButton(c, "proj-cat"))}
+                </div>
+                {pages.length ? (
+                  <div className="proj-progs">
+                    {pages.map((c) => (
+                      <Link key={c.key} href={c.href!} prefetch={false} data-filter-key={c.key} className="proj-prog">
+                        <span className="proj-ico"><CategoryIcon name={c.icon} /></span>
+                        {c.name}
+                        <svg className="proj-out" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7" /><path d="M8 7h9v9" /></svg>
+                      </Link>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+              {campaigns.length ? (
+                <div className="proj-camps">
+                  {campaigns.map((c) => filterButton(c, "proj-camp"))}
+                </div>
+              ) : null}
             </div>
           </div>
         </div>

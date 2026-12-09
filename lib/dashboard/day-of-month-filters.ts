@@ -2,7 +2,8 @@ import { Prisma } from "@prisma/client";
 import { PAID_CONTRIBUTING_FILTER } from "@/lib/dashboard/donation-usd-revenue";
 import { formatIstanbulDateKey } from "@/lib/admin/istanbul-calendar";
 import {
-  donationFrequencyWhere,
+  recurringDonationWhere,
+  RECURRING_PLAN_WHERE,
   subscriptionFrequencyWhere,
   type FrequencyFilter,
 } from "@/lib/dashboard/recurring-frequency-filter";
@@ -44,7 +45,7 @@ export function buildDayOfMonthFilters(input: DayOfMonthFilterInput): {
     // Not null implicitly  a null paidAt cannot satisfy a range, and settlement is what
     // makes a row real money. Same rule the chart and the KPI cards use.
     paidAt: { not: null },
-    ...donationFrequencyWhere(frequency),
+    ...recurringDonationWhere(frequency),
   };
   if (isSet(referralId)) donationWhere.referralId = referralId;
   if (isSet(userId)) donationWhere.donorId = userId;
@@ -64,7 +65,9 @@ export function buildDayOfMonthFilters(input: DayOfMonthFilterInput): {
   // that card disagree by exactly those phantom subscriptions.
   const subscriptionWhere = activePlanScopeWhere(input);
 
-  if (frequency) Object.assign(subscriptionWhere, subscriptionFrequencyWhere(frequency));
+  // One cadence when asked; otherwise every recurring plan, a Ramadan schedule not being one.
+  // Under AND: both clauses carry an OR of their own, and the category scope above owns `subscriptionWhere.OR`.
+  subscriptionWhere.AND = [...(Array.isArray(subscriptionWhere.AND) ? subscriptionWhere.AND : subscriptionWhere.AND ? [subscriptionWhere.AND] : []), frequency ? subscriptionFrequencyWhere(frequency) : RECURRING_PLAN_WHERE];
 
   return { donationWhere, subscriptionWhere };
 }

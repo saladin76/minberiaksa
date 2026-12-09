@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, GripVertical, Search, X } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronDown, ChevronUp, ExternalLink, GripVertical, Search, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -30,12 +31,15 @@ export function ContentPicker({
   options,
   value,
   onChange,
+  editHref,
 }: {
   label: string;
   description?: string;
   options: ContentOption[];
   value: string[];
   onChange: (next: string[]) => void;
+  /** When given, each selected item's title opens its own editor in a new tab. */
+  editHref?: (id: string) => string;
 }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
@@ -75,7 +79,12 @@ export function ContentPicker({
               <li key={id} className="flex items-center gap-2 rounded border bg-slate-50 px-2 py-1.5">
                 <GripVertical className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                 <span className="min-w-0 flex-1 truncate text-xs font-semibold">
-                  {option?.title ?? id}
+                  {option && editHref ? (
+                    <Link href={editHref(id)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline decoration-dotted hover:text-brand" title={dt("فتح للتحرير في تبويب جديد")}>
+                      {option.title}
+                      <ExternalLink className="h-3 w-3 shrink-0" />
+                    </Link>
+                  ) : (option?.title ?? id)}
                   {option && !option.live ? (
                     <span className="ms-1 text-[10px] font-normal text-amber-600"> {dt(" (غير منشور)")}</span>
                   ) : null}
