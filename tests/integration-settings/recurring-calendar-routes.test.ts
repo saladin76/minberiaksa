@@ -21,7 +21,17 @@ async function routeFixture(path: string) {
     {id:"failed",subscriptionId:"daily",amount:500,amountUSD:500,status:"FAILED",paidAt},
   ].map(row => ({currency:"USD",createdAt:paidAt,donor:null,items:[],categoryItems:[],referral:null,subscription:plans[0],...row}));
   let reads = 0;
-  const cadenceMatches = (row: FixtureRow, where: FixtureRow) => where.OR ? row.frequency == null || row.frequency === "MONTHLY" : !where.frequency || row.frequency === where.frequency;
+  // The cadence clause now travels inside `subscriptionWhere.AND` (so it never clobbers the
+  // category/campaign scope's own `OR`), not at the top level  read it from there when present.
+  const cadenceClause = (where: FixtureRow): FixtureRow => Array.isArray(where.AND) ? where.AND[where.AND.length - 1] : where;
+  const cadenceMatches = (row: FixtureRow, whereRaw: FixtureRow) => {
+    const where = cadenceClause(whereRaw);
+    if (!where.OR) return !where.frequency || row.frequency === where.frequency;
+    // RECURRING_PLAN_WHERE's OR leads with `{frequency:{in:[...]}}` (every recurring cadence);
+    // the MONTHLY-only OR leads with `{frequency:"MONTHLY"}`. Tell them apart by that shape.
+    const recurringCadences: string[] | undefined = where.OR[0]?.frequency?.in;
+    return row.frequency == null || (recurringCadences ? recurringCadences.includes(row.frequency) : row.frequency === "MONTHLY");
+  };
   const database = {
     subscription: { findMany: async ({where}: FixtureRow) => {
       reads++;
