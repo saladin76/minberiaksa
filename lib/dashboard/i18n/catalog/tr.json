@@ -10404,5 +10404,14 @@
   "اشتراكات دورية: {0}": "Düzenli abonelikler: {0}",
   "هذا المشروع ظاهر داخل {0} مشروعًا كبيرًا:": "Bu proje {0} büyük projenin içinde görünüyor:",
   "تعطيل أو أرشفة المشروع لا يزيله من هذه المشاريع الكبرى تلقائيًا؛ راجعها بعد الحفظ.": "Projeyi devre dışı bırakmak veya arşivlemek onu bu büyük projelerden otomatik olarak kaldırmaz; kaydettikten sonra gözden geçirin.",
-  "فتح للتحرير في تبويب جديد": "Düzenlemek için yeni sekmede aç"
+  "فتح للتحرير في تبويب جديد": "Düzenlemek için yeni sekmede aç",
+  "فجوة غير مفسَّرة: ميتا سجّلت أقل مما تستطيع نسبته": "Açıklanamayan fark: Meta atfedebileceğinden azını kaydetti",
+  "مفسَّر: نقرات أقدم من 7 أيام أو سحبات دورية لا تنسبها ميتا": "Açıklandı: 7 günden eski tıklamalar veya Meta'nın atfetmediği otomatik yenilemeler",
+  "من تبرعات الموقع المنسوبة لميتا: ما كانت نقرته خلال 7 أيام، وهو أقصى ما تستطيع ميتا تسجيله في حساب الإعلانات.": "Sitenin Meta'ya atfettiği bağışlardan tıklaması son 7 gün içinde olanlar; Meta'nın reklam hesabına kaydedebileceği en yüksek sayı budur.",
+  "تستطيع ميتا نسبته": "Meta atfedebilir",
+  "لا تنسبها ميتا: نقرة أقدم من 7 أيام {0} · سحبة دورية {1} · بلا معرّف نقرة {2}": "Meta atfedemez: 7 günden eski tıklama {0} · otomatik yenileme {1} · tıklama kimliği yok {2}",
+  "ميتا تستطيع نسبة هذا التبرع للإعلان (النقرة قبل {0} يوم).": "Meta bu bağışı reklama atfedebilir (tıklama {0} gün önce).",
+  "لن يظهر في حساب الإعلانات: النقرة قبل {0} يوم، وميتا تنسب خلال 7 أيام فقط.": "Reklam hesabında görünmeyecek: tıklama {0} gün önce, Meta yalnızca 7 gün içinde atfeder.",
+  "لن يظهر في حساب الإعلانات: سحبة دورية تلقائية تحمل مصدر الاشتراك الأصلي.": "Reklam hesabında görünmeyecek: aboneliğin ilk kaynağını taşıyan otomatik bir yenileme.",
+  "لن يظهر في حساب الإعلانات: لا يحمل معرّف نقرة من ميتا.": "Reklam hesabında görünmeyecek: Meta tıklama kimliği taşımıyor."
 }

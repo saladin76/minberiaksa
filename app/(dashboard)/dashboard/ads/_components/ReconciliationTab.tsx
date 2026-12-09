@@ -61,6 +61,8 @@ interface ReconcileRow {
   platformRoas: number | null;
   roi: number | null;
   difference: number | null;
+  siteMetaCreditable: number | null;
+  siteMetaNotCreditable: { clickTooOld: number; planRenewal: number; noClickId: number } | null;
   likelyReason: string;
 }
 
@@ -200,6 +202,7 @@ export function ReconciliationTab({ period, dateFrom, dateTo }: Props) {
                     </th>
                     <th className="text-start py-2 px-3 font-semibold text-slate-700">{dt("المنصة")}</th>
                     <th className="text-start py-2 px-3 font-semibold text-slate-700">{dt("تبرعات الموقع")}</th>
+                    <th className="text-start py-2 px-3 font-semibold text-slate-700" title={dt("من تبرعات الموقع المنسوبة لميتا: ما كانت نقرته خلال 7 أيام، وهو أقصى ما تستطيع ميتا تسجيله في حساب الإعلانات.")}>{dt("تستطيع ميتا نسبته")}</th>
                     <th className="text-start py-2 px-3 font-semibold text-slate-700">{dt("إيرادات الموقع")}</th>
                     <th className="text-start py-2 px-3 font-semibold text-slate-700">{dt("الإنفاق")}</th>
                     <th className="text-start py-2 px-3 font-semibold text-slate-700">{dt("مرات الظهور")}</th>
@@ -234,6 +237,12 @@ export function ReconciliationTab({ period, dateFrom, dateTo }: Props) {
                         </td>
                         <td className="py-2 px-3 text-slate-700">{r.platform ?? "—"}</td>
                         <td className="py-2 px-3 text-slate-700">{fmt(r.sitePaidDonations)}</td>
+                        <td
+                          className="py-2 px-3 text-slate-700"
+                          title={r.siteMetaNotCreditable ? dt("لا تنسبها ميتا: نقرة أقدم من 7 أيام {0} · سحبة دورية {1} · بلا معرّف نقرة {2}", [r.siteMetaNotCreditable.clickTooOld, r.siteMetaNotCreditable.planRenewal, r.siteMetaNotCreditable.noClickId]) : undefined}
+                        >
+                          {r.siteMetaCreditable == null ? "—" : fmt(r.siteMetaCreditable)}
+                        </td>
                         <td className="py-2 px-3 font-semibold text-slate-800" dir="ltr">
                           {fmtMoney(r.siteRevenue)}
                         </td>

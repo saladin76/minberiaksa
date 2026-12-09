@@ -5,7 +5,9 @@ import { getActiveMetaWhatsappRuntimeConfig } from "@/lib/communication/runtime-
 import { sendTemplateMessage } from "@/lib/communication/providers/meta-whatsapp/messages";
 import { listApprovedTemplates } from "@/lib/communication/providers/meta-whatsapp/templates";
 import { donorAuthenticationSender } from "@/lib/auth/donor-authentication-sender";
-import { donationsStopped, gatewayOutage, gatewayRecovered, istanbulTime, type Attempt } from "@/lib/alerts/team-alert-rules";
+import { conversionsUnsent, donationsStopped, gatewayOutage, gatewayRecovered, istanbulTime, metaAttributionGap, type Attempt } from "@/lib/alerts/team-alert-rules";
+import { donationFieldEmpty } from "@/lib/donations/mongo-null";
+import { reconcile } from "@/lib/marketing/reconcile";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +74,25 @@ async function run(request: NextRequest) {
   const stopped = donationsStopped(last?.paidAt ?? null, now, usual), wasStopped = open.get("donations:stopped");
   if (stopped && !wasStopped) { const r = await sendToTeam("لا تبرعات مؤكدة منذ ساعتين", last?.paidAt ? istanbulTime(last.paidAt) : "—", `المعتاد في هذا الوقت: ${usual} تبرعاً`); await setIncident("donations:stopped", last?.paidAt ?? now); events.push(`donations:stopped opened ${JSON.stringify(r)}`); }
   else if (!stopped && wasStopped && last?.paidAt && last.paidAt > new Date(wasStopped.since)) { const r = await sendToTeam("✅ عادت التبرعات", istanbulTime(last.paidAt), "تبرع مؤكد جديد"); await setIncident("donations:stopped", null); events.push(`donations:stopped recovered ${JSON.stringify(r)}`); }
+  // Ad-platform reporting. Its own guard: a failure here must never silence the gateway alerts above.
+  try {
+    const unsent = await prisma.donation.count({ where: { AND: [{ status: "PAID", paidAt: { gte: new Date(now.getTime() - 6 * 86400_000), lte: new Date(now.getTime() - 86400_000) } }, donationFieldEmpty("conversionEventsSentAt")] } });
+    const wasUnsent = open.get("meta:unsent");
+    if (conversionsUnsent(unsent) && !wasUnsent) { const r = await sendToTeam("تبرعات مدفوعة لم تصل أحداثها لمنصات الإعلانات", istanbulTime(now), `${unsent} تبرعًا منذ أكثر من يوم لم يتأكد إرسالها رغم إعادة المحاولة · راجع لوحة الإعلانات`); await setIncident("meta:unsent", now); events.push(`meta:unsent opened ${JSON.stringify(r)}`); }
+    else if (wasUnsent && unsent === 0) { await setIncident("meta:unsent", null); events.push("meta:unsent closed"); }
+
+    // Once a day (10:00 Istanbul): the last seven full days, site against Meta.
+    const hm = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Istanbul" }).format(now);
+    if (hm >= "10:00" && hm < "10:10") {
+      const day = (offset: number) => new Date(now.getTime() - offset * 86400_000).toISOString().slice(0, 10);
+      const meta = (await reconcile({ dateFrom: day(7), dateTo: day(1), groupBy: "platform" })).rows.find((row) => row.platform === "meta");
+      if (meta && meta.platformReportedConversions != null && meta.siteMetaCreditable != null) {
+        const state = metaAttributionGap(meta.siteMetaCreditable, meta.platformReportedConversions), wasGap = open.get("meta:gap");
+        if (state === "open" && !wasGap) { const r = await sendToTeam("ميتا سجّلت تبرعات أقل بكثير مما تستطيع نسبته", `${day(7)} إلى ${day(1)}`, `تستطيع نسبته: ${meta.siteMetaCreditable} · سجّلته: ${Math.round(meta.platformReportedConversions)} · راجع تبويب التسوية في لوحة الإعلانات`); await setIncident("meta:gap", now); events.push(`meta:gap opened ${JSON.stringify(r)}`); }
+        else if (state === "ok" && wasGap) { await setIncident("meta:gap", null); events.push("meta:gap closed"); }
+      }
+    }
+  } catch (error) { console.error("[cron/team-alerts] ad reporting check failed:", error); events.push("meta checks failed"); }
   return NextResponse.json({ ok: true, events, open: [...open.keys()] });
 }
 

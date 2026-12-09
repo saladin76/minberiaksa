@@ -1,6 +1,7 @@
 import { createHmac } from "crypto";
 import type { SyncAdGroupSnapshot, SyncAdSnapshot, SyncCampaignSnapshot, SyncClient, SyncClientResult } from "./types";
 import { missingConfigResult } from "./types";
+import { donationCountFromActions, donationValueFromActions } from "./meta-donation-actions";
 
 const GRAPH_VERSION = "v21.0";
 const BASE = `https://graph.facebook.com/${GRAPH_VERSION}`;
@@ -20,50 +21,8 @@ function friendlyMetaError(message: string): { message: string; error: string; m
   return { message: "فشلت مزامنة Meta Insights API.", error: message.slice(0, 240) };
 }
 
-function isDonationActionType(type: string | null): boolean {
-  if (!type) return false;
-  const t = type.toLowerCase();
-  return (
-    t === "purchase" ||
-    t.endsWith(".purchase") ||
-    t.includes("pixel_purchase") ||
-    t.includes("onsite_conversion.purchase") ||
-    t.includes("offsite_conversion.fb_pixel_purchase") ||
-    t.includes("donate") ||
-    t.includes("donation") ||
-    t.includes("completepayment") ||
-    t.includes("complete_payment")
-  );
-}
-
-function metricFromDonationActions(row: MetaInsightRow): number {
-  const actions = row.actions;
-  if (!Array.isArray(actions)) return 0;
-  let total = 0;
-  for (const action of actions) {
-    if (!action || typeof action !== "object") continue;
-    const record = action as Record<string, unknown>;
-    if (!isDonationActionType(asString(record.action_type))) continue;
-    total += asNumber(record.value);
-  }
-  return total;
-}
-
-function valueFromDonationActions(row: MetaInsightRow): number {
-  const values = row.action_values;
-  if (!Array.isArray(values)) return 0;
-  let total = 0;
-  for (const action of values) {
-    if (!action || typeof action !== "object") continue;
-    const record = action as Record<string, unknown>;
-    if (!isDonationActionType(asString(record.action_type))) continue;
-    total += asNumber(record.value);
-  }
-  return total;
-}
-
-function reportedConversions(row: MetaInsightRow): number { return metricFromDonationActions(row); }
-function reportedConversionValue(row: MetaInsightRow): number { return valueFromDonationActions(row); }
+function reportedConversions(row: MetaInsightRow): number { return donationCountFromActions(row.actions); }
+function reportedConversionValue(row: MetaInsightRow): number { return donationValueFromActions(row.actions, row.action_values); }
 
 async function graphGetAll(path: string, token: string, proof: string | null, params: Record<string, string>): Promise<MetaInsightRow[]> {
   const rows: MetaInsightRow[] = [];

@@ -36,3 +36,21 @@ export function donationsStopped(lastPaidAt: Date | null, now: Date, usualPerTwo
 export function istanbulTime(d: Date): string {
   return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Istanbul" }).format(d);
 }
+
+/**
+ * Meta recorded far fewer donations than it could have credited (owner, 2026-12-09: donations the
+ * dashboard shows as "from the ad" were missing from the ad accounts). `creditable` is the site's
+ * count of donations with a Meta click inside the 7-day window; `reported` is what the ad accounts
+ * recorded for the same days. Opens under half, closes again at 70%, and stays put in between so a
+ * borderline week does not flap. Too few donations to judge (under 20) never opens it.
+ */
+export function metaAttributionGap(creditable: number, reported: number): "open" | "ok" | "hold" {
+  if (creditable < 20) return "ok";
+  if (reported < creditable * 0.5) return "open";
+  return reported >= creditable * 0.7 ? "ok" : "hold";
+}
+
+/** Paid donations, a day or more old, whose conversions were never confirmed although the sweep retried them. */
+export function conversionsUnsent(count: number): boolean {
+  return count >= 3;
+}

@@ -10476,5 +10476,14 @@
   "اشتراكات دورية: {0}": "Recurring plans: {0}",
   "هذا المشروع ظاهر داخل {0} مشروعًا كبيرًا:": "This project appears inside {0} major projects:",
   "تعطيل أو أرشفة المشروع لا يزيله من هذه المشاريع الكبرى تلقائيًا؛ راجعها بعد الحفظ.": "Disabling or archiving the project does not remove it from these major projects automatically; review them after saving.",
-  "فتح للتحرير في تبويب جديد": "Open for editing in a new tab"
+  "فتح للتحرير في تبويب جديد": "Open for editing in a new tab",
+  "فجوة غير مفسَّرة: ميتا سجّلت أقل مما تستطيع نسبته": "Unexplained gap: Meta recorded fewer than it could credit",
+  "مفسَّر: نقرات أقدم من 7 أيام أو سحبات دورية لا تنسبها ميتا": "Explained: clicks older than 7 days or automatic renewals that Meta does not credit",
+  "من تبرعات الموقع المنسوبة لميتا: ما كانت نقرته خلال 7 أيام، وهو أقصى ما تستطيع ميتا تسجيله في حساب الإعلانات.": "Of the site's donations attributed to Meta: those whose click was within 7 days, which is the most Meta can record in the ad account.",
+  "تستطيع ميتا نسبته": "Meta can credit",
+  "لا تنسبها ميتا: نقرة أقدم من 7 أيام {0} · سحبة دورية {1} · بلا معرّف نقرة {2}": "Meta cannot credit: click older than 7 days {0} · automatic renewal {1} · no click id {2}",
+  "ميتا تستطيع نسبة هذا التبرع للإعلان (النقرة قبل {0} يوم).": "Meta can credit this donation to the ad (the click was {0} days earlier).",
+  "لن يظهر في حساب الإعلانات: النقرة قبل {0} يوم، وميتا تنسب خلال 7 أيام فقط.": "It will not appear in the ad account: the click was {0} days earlier, and Meta credits within 7 days only.",
+  "لن يظهر في حساب الإعلانات: سحبة دورية تلقائية تحمل مصدر الاشتراك الأصلي.": "It will not appear in the ad account: an automatic renewal that carries the plan's original source.",
+  "لن يظهر في حساب الإعلانات: لا يحمل معرّف نقرة من ميتا.": "It will not appear in the ad account: it carries no Meta click id."
 }
