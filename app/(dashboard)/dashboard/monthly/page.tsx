@@ -430,6 +430,9 @@ function MonthlySubscriptionsDashboard() {
         conversionEventsSentAt: d.conversionEventsSentAt ?? null,
         conversionFailedEventsSentAt: d.conversionFailedEventsSentAt ?? null,
         status: d.status ?? null,
+        // For the "will it appear in the ad account" note: Meta credits a click only within 7 days of payment.
+        paidAt: d.paidAt ?? null,
+        createdAt: d.createdAt ?? null,
       },
     });
   };
