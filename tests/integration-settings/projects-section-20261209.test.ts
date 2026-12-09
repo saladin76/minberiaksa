@@ -94,12 +94,14 @@ test("the public catalogue bar groups regions, dedicated pages and campaigns ins
   const page = read("components/minbar/projects/ProjectsPage.tsx");
   const css = read("styles/minbar/minbar.css");
   // Regions filter in place inside the segmented control; pages are links on their own row; campaigns are gold chips.
-  assert.match(page, /const regions = categories\.filter\(c => !c\.href && c\.kind !== "programme"\)/);
-  assert.match(page, /const campaigns = categories\.filter\(c => !c\.href && c\.kind === "programme"\)/);
-  assert.match(page, /const pages = categories\.filter\(c => c\.href\)/);
+  assert.match(page, /const regions = categories\.filter\(c => !c\.href\)/);
+  // In production every major project carries a link to its own page (lib/minbar/project-filters.ts), so the gold chip is a link.
+  assert.match(page, /const campaigns = categories\.filter\(c => c\.href && c\.kind === "programme"\)/);
+  assert.match(page, /const pages = categories\.filter\(c => c\.href && c\.kind !== "programme"\)/);
+  assert.match(read("lib/minbar/project-filters.ts"), /kind: "programme" as const,[^}]*href: miaPath\("projectDetail"/);
   assert.match(page, /id="proj-filters">\s*\{regions\.map\(\(c\) => filterButton\(c, "proj-cat"\)\)\}/);
   assert.match(page, /className="proj-progs">[\s\S]*<Link key=\{c\.key\} href=\{c\.href!\}[\s\S]*className="proj-prog"/);
-  assert.match(page, /className="proj-camps">\s*\{campaigns\.map\(\(c\) => filterButton\(c, "proj-camp"\)\)\}/);
+  assert.match(page, /className="proj-camps">[\s\S]*<Link key=\{c\.key\} href=\{c\.href!\} prefetch=\{false\} data-filter-key=\{c\.key\} className="proj-camp"/);
   // The hero above the bar is untouched by this change.
   assert.match(page, /<ProjectsHero slides=\{slides\} \/>/);
   // Phone: both rows scroll sideways, 44px targets, campaigns full width under the card.
@@ -107,5 +109,4 @@ test("the public catalogue bar groups regions, dedicated pages and campaigns ins
   assert.match(bar, /@media \(max-width: 760px\)[\s\S]*\.proj-bar #proj-filters > \.proj-cat \{ height: 44px !important/);
   assert.match(bar, /\.proj-prog \{ flex: 0 0 auto; min-height: 44px/);
   assert.match(bar, /\.proj-camp \{ width: 100%; justify-content: center; height: 44px/);
-  assert.match(bar, /\.proj-camp\[data-cat="1"\] \{ background: var\(--gold\)/);
 });

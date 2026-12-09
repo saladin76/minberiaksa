@@ -5931,11 +5931,10 @@ html[data-mia-drawer="open"] body .mia-scope .cg-launch-wrap[data-draggable] { d
 .mia-scope .mia-projects-page .proj-camp {
   display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; max-width: 100%;
   border: 1.5px solid var(--gold); border-radius: 999px; background: #FDF9F0; color: #79551A;
-  font-family: inherit; font-size: 13.5px; font-weight: 800; white-space: nowrap; cursor: pointer;
+  font-family: inherit; font-size: 13.5px; font-weight: 800; white-space: nowrap; cursor: pointer; text-decoration: none;
   transition: background .18s ease, color .18s ease;
 }
 .mia-scope .mia-projects-page .proj-camp:hover { background: #FAF0D8; }
-.mia-scope .mia-projects-page .proj-camp[data-cat="1"] { background: var(--gold); color: var(--deep); }
 .mia-scope .mia-projects-page .proj-progs {
   grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px;
   padding-top: 16px; border-top: 1px solid var(--border); min-width: 0;

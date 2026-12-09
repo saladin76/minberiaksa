@@ -31,8 +31,8 @@ import { orderProjectsInCategory } from "@/lib/content-editor/project-order";
  *
  * Regional chips filter the published pool. Giving programmes link to their
  * locale's dedicated page; they must not look like empty category filters, so
- * they sit on their own row with an outbound arrow. Campaigns / major projects
- * filter in place and are set apart in gold.
+ * they sit on their own row with an outbound arrow. Major projects / campaigns
+ * link to their own page and are set apart in gold.
  */
 
 const PAGE_SIZE = 6;
@@ -92,12 +92,12 @@ export default function ProjectsPage({ projects, slides, filters }: ProjectsPage
     return () => io.disconnect();
   }, [hasMore, category]);
 
-  /* One bar, three roles: regions filter in place (segmented), campaigns and
-     major projects filter in place too but stand apart in gold, and dedicated
-     pages are links that leave the catalogue  so they never pose as filters. */
-  const regions = categories.filter(c => !c.href && c.kind !== "programme");
-  const campaigns = categories.filter(c => !c.href && c.kind === "programme");
-  const pages = categories.filter(c => c.href);
+  /* One bar, three roles: regions and categories filter in place
+     (segmented); major projects and campaigns are links to their own page and
+     stand apart in gold; the dedicated giving pages are a row of plain links. */
+  const regions = categories.filter(c => !c.href);
+  const campaigns = categories.filter(c => c.href && c.kind === "programme");
+  const pages = categories.filter(c => c.href && c.kind !== "programme");
   const filterButton = (c: ProjectFilterOption, className: string) => (
     <button
       key={c.key}
@@ -171,7 +171,12 @@ export default function ProjectsPage({ projects, slides, filters }: ProjectsPage
               </div>
               {campaigns.length ? (
                 <div className="proj-camps">
-                  {campaigns.map((c) => filterButton(c, "proj-camp"))}
+                  {campaigns.map((c) => (
+                    <Link key={c.key} href={c.href!} prefetch={false} data-filter-key={c.key} className="proj-camp">
+                      <span className="proj-ico"><CategoryIcon name={c.icon} /></span>
+                      {c.name}
+                    </Link>
+                  ))}
                 </div>
               ) : null}
             </div>
