@@ -10470,5 +10470,6 @@
   "لم تُرسل الرسالة": "The message was not sent",
   "تعذّر الاتصال. لم يُعد إرسال الرسالة.": "Connection failed. The message was not sent again.",
   "مغلقة": "Closed",
-  "تعذّر فتح المحادثة. تحقق من الاتصال ثم أعد المحاولة.": "The conversation could not be opened. Check the connection and try again."
+  "تعذّر فتح المحادثة. تحقق من الاتصال ثم أعد المحاولة.": "The conversation could not be opened. Check the connection and try again.",
+  "سحب يوم من جدولة رمضان": "A day's charge from a Ramadan schedule"
 }

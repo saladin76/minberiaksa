@@ -17,6 +17,7 @@ import { donationWhereAll } from "@/lib/donations/mongo-null";
 import {
   RECURRING_FREQUENCIES,
   donationFrequencyWhere,
+  recurringDonationWhere,
   emptyFrequencyRecord,
   loadSubscriptionFrequencies,
   parseFrequencyParam,
@@ -57,7 +58,7 @@ function buildDonationChargeBase(
   const base: Prisma.DonationWhereInput = {
     subscriptionId: { not: null },
     createdAt: { gte: startDate, lte: endDate },
-    ...donationFrequencyWhere(frequency),
+    ...recurringDonationWhere(frequency),
   };
   if (referralId) base.referralId = referralId;
   if (campaignId && campaignId !== "all") {
@@ -95,7 +96,7 @@ function buildDonationSettledBase(
   const base: Prisma.DonationWhereInput = {
     subscriptionId: { not: null },
     paidAt: { gte: startDate, lte: endDate },
-    ...donationFrequencyWhere(frequency),
+    ...recurringDonationWhere(frequency),
   };
   if (referralId) base.referralId = referralId;
   if (campaignId && campaignId !== "all") {
@@ -115,7 +116,7 @@ function buildDonationChargeAllTimeBase(
   referralId: string | null,
   frequency: FrequencyFilter
 ): Prisma.DonationWhereInput {
-  const base: Prisma.DonationWhereInput = { subscriptionId: { not: null }, ...donationFrequencyWhere(frequency) };
+  const base: Prisma.DonationWhereInput = { subscriptionId: { not: null }, ...recurringDonationWhere(frequency) };
   if (referralId) base.referralId = referralId;
   if (campaignId && campaignId !== "all") {
     base.items = { some: { campaignId } };
@@ -179,7 +180,7 @@ function buildDonationItemWhereSub(
   const scoped: Prisma.DonationWhereInput = {
     subscriptionId: { not: null },
     paidAt: { gte: startDate, lte: endDate },
-    ...donationFrequencyWhere(frequency),
+    ...recurringDonationWhere(frequency),
   };
   if (referralId) scoped.referralId = referralId;
 
@@ -218,7 +219,7 @@ function buildDonationCategoryItemWhereSub(
   const scoped: Prisma.DonationWhereInput = {
     subscriptionId: { not: null },
     paidAt: { gte: startDate, lte: endDate },
-    ...donationFrequencyWhere(frequency),
+    ...recurringDonationWhere(frequency),
   };
   if (referralId) scoped.referralId = referralId;
 
@@ -529,7 +530,7 @@ export async function GET(request: NextRequest) {
       .catch(() => [])).filter((row) => row.subscriptionId).length;
 
     /** All successful subscription charges ever  ignores category/campaign/referral filters */
-    const globalSubPaidWhere = { subscriptionId: { not: null }, ...PAID_CONTRIBUTING_FILTER };
+    const globalSubPaidWhere = { subscriptionId: { not: null }, ...recurringDonationWhere(null), ...PAID_CONTRIBUTING_FILTER };
     let paidRevenueAllTimeUnfiltered =
       (await prisma.donation.aggregate({ _sum: { amountUSD: true }, where: globalSubPaidWhere }))._sum
         ?.amountUSD ?? 0;

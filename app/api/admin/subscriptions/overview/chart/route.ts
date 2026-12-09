@@ -11,7 +11,7 @@ import {
   resolveChartStartKey,
 } from '@/lib/admin/istanbul-calendar';
 import {
-  donationFrequencyWhere,
+  recurringDonationWhere,
   loadSubscriptionFrequencies,
   parseFrequencyParam,
 } from "@/lib/dashboard/recurring-frequency-filter";
@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
       subscriptionId: { not: null },
       paidAt: { gte: startDate, lte: endDate },
       status: "PAID",
-      ...donationFrequencyWhere(frequency),
+      ...recurringDonationWhere(frequency),
     };
 
     if (referralIdParam) {
