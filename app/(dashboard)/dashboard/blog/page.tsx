@@ -24,7 +24,7 @@ export default function BooksManagement() {
   const fetchPosts = async (lang: string) => {
     try {
       const response = await axios.get("/api/posts", {
-        params: { locale: lang, limit: 500 },
+        params: { locale: lang, limit: 500, list: 1 },
       })
       const items = response.data?.items ?? response.data ?? []
       setBlogs(Array.isArray(items) ? items : [])

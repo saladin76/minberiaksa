@@ -32,7 +32,8 @@ import {
 } from "@/lib/dashboard/donation-export";
 import { istanbulDateKeysToUtcRange } from "@/lib/admin/istanbul-calendar";
 import {
-  donationFrequencyWhere,
+  recurringDonationWhere,
+  RECURRING_PLAN_WHERE,
   loadSubscriptionFrequencies,
   parseFrequencyParam,
   subscriptionFrequencyWhere,
@@ -81,7 +82,7 @@ async function localizedGET(request: NextRequest) {
     // ── Donation filter (recurring only) ──────────────────────────────────────
     const donationWhere: Prisma.DonationWhereInput = {
       subscriptionId: { not: null },
-      ...donationFrequencyWhere(frequency),
+      ...recurringDonationWhere(frequency),
       ...(campaignId && campaignId !== "all" && { items: { some: { campaignId } } }),
       ...(userId && userId !== "all" && { donorId: userId }),
       ...(Object.keys(dateFilter).length > 0 && { createdAt: dateFilter }),
@@ -145,9 +146,9 @@ async function localizedGET(request: NextRequest) {
       subWhere.AND = [...(Array.isArray(subWhere.AND) ? subWhere.AND : subWhere.AND ? [subWhere.AND] : []),
         provider === "__unset" ? { OR: [{ provider: null }, { provider: "" }, { provider: { isSet: false } }] } : { provider: provider.toUpperCase() }];
     }
-    if (frequency) {
-      // AND  the category branch below owns `subWhere.OR`.
-      subWhere.AND = [...(Array.isArray(subWhere.AND) ? subWhere.AND : subWhere.AND ? [subWhere.AND] : []), subscriptionFrequencyWhere(frequency)];
+    {
+      // AND  the category branch below owns `subWhere.OR`. Without a cadence: every recurring plan, never a Ramadan schedule.
+      subWhere.AND = [...(Array.isArray(subWhere.AND) ? subWhere.AND : subWhere.AND ? [subWhere.AND] : []), frequency ? subscriptionFrequencyWhere(frequency) : RECURRING_PLAN_WHERE];
     }
     if (categoryId && categoryId !== "all") {
       subWhere.OR = [

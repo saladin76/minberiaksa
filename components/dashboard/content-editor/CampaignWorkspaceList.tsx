@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import Image from "next/image";
+import { imageUrl } from "@/lib/minbar/image-url";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Plus,
@@ -36,6 +37,8 @@ type Row = {
   goalType: string;
   categories: { id: string; name: string }[];
   revision: string;
+  /** Recurring plans still charging for this project. */
+  activePlans?: number;
   statuses: Record<string, State>;
 };
 type View = {
@@ -45,8 +48,9 @@ type View = {
   progress: string;
   tab: string;
 };
+// min-h-10 (40px): the smallest a tap target can be and still clear the ~32px floor the mobile audit flagged.
 const btn =
-  "inline-flex items-center justify-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm disabled:opacity-40 hover:bg-slate-50";
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm disabled:opacity-40 hover:bg-slate-50";
 const input = "rounded-lg border bg-white px-3 py-2 text-sm";
 const storageKey = "campaign-workspace-views-v1";
 const endpoint = "/api/admin/content-editor/campaigns/workspace-list";
@@ -214,13 +218,17 @@ export function CampaignWorkspaceList() {
       setMessage(dt("اختر 50 مشروعًا على الأكثر للعملية الواحدة."));
       return;
     }
+    // Hiding a project does not stop the recurring plans that fund it: say how many before it is hidden.
+    const picked = new Set(items.map((item) => item.id));
+    const funded = action === "disable" || action === "archive" ? rows.filter((row) => picked.has(row.id) && (row.activePlans ?? 0) > 0) : [];
+    const plans = funded.reduce((sum, row) => sum + (row.activePlans ?? 0), 0);
     if (
       action !== "order" &&
       !window.confirm(
         dt("تأكيد {0} {1} مشروعًا؟ لن تتغير التبرعات أو إيصالاتها.", [
           action === "archive" ? dt("أرشفة") : action === "disable" ? dt("تعطيل") : action === "restore" ? dt("استعادة ونشر") : dt("تفعيل"),
           items.length,
-        ]),
+        ]) + (plans ? "\n\n" + dt("تنبيه: {0} اشتراكًا دوريًا ما زال يسحب لهذه المشاريع ({1}). إخفاء المشروع لا يوقف السحب؛ راجعها من صفحة التبرعات الدورية.", [plans, funded.map((row) => row.title).slice(0, 3).join("، ")]) : ""),
       )
     )
       return;
@@ -346,7 +354,7 @@ export function CampaignWorkspaceList() {
               <div key={v.name} className="flex rounded-lg border bg-white">
                 <button
                   type="button"
-                  className="px-3 py-2 text-xs"
+                  className="inline-flex min-h-10 items-center px-3 py-2 text-xs"
                   onClick={() => {
                     if (busy || orderCount) { setMessage(dt("احفظ تغييرات الترتيب أو تراجع عنها أولًا.")); return; }
                     setQuery(v.query);
@@ -360,7 +368,7 @@ export function CampaignWorkspaceList() {
                 <button
                   type="button"
                   aria-label={dt("حذف العرض {0}", [v.name])}
-                  className="px-2 text-slate-400"
+                  className="inline-flex min-h-10 min-w-10 items-center justify-center px-2 text-slate-400"
                   onClick={() => {
                     const next = views.filter((x) => x.name !== v.name);
                     try {
@@ -476,14 +484,14 @@ export function CampaignWorkspaceList() {
           {loading ? <p role="status" className="py-8 text-center text-sm text-slate-500">{dt("تحميل المشاريع…")}</p> : visible.map(row => {
             const translated = SUPPORTED_LOCALES.filter(code => code !== "ar" && row.statuses[code]?.complete).length;
             return <article key={row.id} className="min-w-0 space-y-3 rounded-xl border bg-white p-3">
-              <div className="flex items-start gap-3"><input type="checkbox" className="mt-1 h-4 w-4" aria-label={dt("تحديد {0}", [row.title])} checked={selected.includes(row.id)} disabled={busy} onChange={event => setSelected(previous => event.target.checked ? [...previous, row.id] : previous.filter(id => id !== row.id))} />
-                {row.image ? <Image src={row.image} alt="" width={64} height={64} unoptimized className="h-16 w-16 shrink-0 rounded-lg object-cover" /> : null}
+              <div className="flex items-start gap-3"><span className="-ms-2 -mt-2 inline-flex shrink-0 items-center justify-center p-2.5"><input type="checkbox" className="h-5 w-5" aria-label={dt("تحديد {0}", [row.title])} checked={selected.includes(row.id)} disabled={busy} onChange={event => setSelected(previous => event.target.checked ? [...previous, row.id] : previous.filter(id => id !== row.id))} /></span>
+                {row.image ? <Image src={imageUrl(row.image, 64)} alt="" width={64} height={64} unoptimized className="h-16 w-16 shrink-0 rounded-lg object-cover" /> : null}
                 <div className="min-w-0 flex-1"><Link className="text-sm font-bold leading-6 text-brand" href={`/dashboard/campaigns/edit/${row.id}`}>{row.title}</Link><p className={`mt-1 text-xs ${row.archived ? "text-slate-500" : row.isActive ? "text-emerald-700" : "text-amber-700"}`}>{row.archived ? dt("مؤرشف") : row.isActive ? dt("نشط") : dt("غير نشط")}</p></div>
               </div>
-              <div className="flex flex-wrap gap-1">{row.categories.map(category => <span key={category.id} className="rounded bg-slate-50 px-2 py-1 text-[11px] text-slate-600">{category.name}</span>)}</div>
+              <div className="flex flex-wrap gap-1">{row.categories.map(category => <span key={category.id} className="rounded bg-slate-50 px-2 py-1 text-[11px] text-slate-600">{category.name}</span>)}{row.activePlans ? <span data-active-plans className="rounded bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800">{dt("اشتراكات دورية: {0}", [row.activePlans])}</span> : null}</div>
               <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-[11px] text-slate-500">{dt("المحصّل")}</p><p dir="ltr" className="text-lg font-bold">${row.currentAmount.toLocaleString("en-US", { maximumFractionDigits: 2 })}</p><p className="mt-1 text-xs text-slate-500">{dt("{0} / {1} ترجمة", [translated, SUPPORTED_LOCALES.length - 1])}</p></div>
                 <label className="space-y-1 text-xs text-slate-500"><span className="block">{dt("الترتيب")}</span><input type="number" min="0" max="1000000" aria-label={dt("ترتيب {0}", [row.title])} className="min-h-10 w-20 rounded-lg border p-2 text-center text-base" value={orderDraft[row.id] ?? savedOrder(row)} disabled={busy} onChange={event => { const value = event.target.value; setOrderDraft(previous => { const next = { ...previous }; if (value === savedOrder(row)) delete next[row.id]; else next[row.id] = value; return next; }); }} /></label>
-                <Link className={btn + " min-h-10"} href={`/dashboard/campaigns/edit/${row.id}`}>{dt("تحرير")}</Link>
+                <Link className={btn} href={`/dashboard/campaigns/edit/${row.id}`}>{dt("تحرير")}</Link>
               </div>
             </article>;
           })}

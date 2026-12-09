@@ -1,4 +1,3 @@
-import { dashIntl } from "@/lib/dashboard/i18n";
 import type { LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -31,7 +30,7 @@ export function ContentMetricStrip({ items }: { items: ContentMetric[] }) {
               </span>
               <div className="min-w-0">
                 <p className="text-[11px] font-medium sm:text-xs text-slate-500">{item.label}</p>
-                <p className="mt-0.5 text-lg font-semibold sm:text-xl leading-6 tabular-nums text-slate-900">{typeof item.value === "number" ? item.value.toLocaleString(dashIntl("ar-EG")) : item.value}</p>
+                <p className="mt-0.5 text-lg font-semibold sm:text-xl leading-6 tabular-nums text-slate-900">{typeof item.value === "number" ? item.value.toLocaleString("en-US") : item.value}</p>
                 {item.detail && <p className="mt-1 line-clamp-2 text-[10px] text-slate-400 sm:text-[11px]">{item.detail}</p>}
               </div>
             </CardContent>

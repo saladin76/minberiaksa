@@ -582,7 +582,7 @@ function MonthlySubscriptionsDashboard() {
         const lc = locale || "ar";
         const [categoriesRes, campaignsRes] = await Promise.all([
           fetch(`/api/categories?locale=${lc}&counts=true&limit=200`),
-          fetch(`/api/campaigns/all?locale=${lc}&isActiveFalse=true`),
+          fetch(`/api/campaigns/all?locale=${lc}&isActiveFalse=true&brief=1`),
         ]);
         const categoriesJson = await categoriesRes.json();
         const campaignsJson = await campaignsRes.json();

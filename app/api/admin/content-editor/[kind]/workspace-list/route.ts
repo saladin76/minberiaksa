@@ -47,6 +47,14 @@ export async function GET(req: NextRequest, ctx: Context) {
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
     const page = rows.slice(0, 100);
+    // Recurring plans that still charge for each project: hiding a project does not stop them, so the
+    // list says how many there are before anyone disables or archives it.
+    const planLines = await prisma.subscriptionItem.findMany({
+      where: { campaignId: { in: page.map((row) => row.id) }, subscription: { is: { status: { in: ["ACTIVE", "PAUSED", "PAYMENT_FAILED"] } } } },
+      select: { campaignId: true, subscriptionId: true },
+    }).catch(() => [] as Array<{ campaignId: string; subscriptionId: string }>);
+    const plansOf = new Map<string, Set<string>>();
+    for (const line of planLines) plansOf.set(line.campaignId, (plansOf.get(line.campaignId) ?? new Set<string>()).add(line.subscriptionId));
     return NextResponse.json(
       {
         items: page.map((row) => ({
@@ -64,6 +72,7 @@ export async function GET(req: NextRequest, ctx: Context) {
           goalType: row.goalType,
           categories: row.categories,
           revision: version(row),
+          activePlans: plansOf.get(row.id)?.size ?? 0,
           statuses: documentFor("campaigns", row).statuses,
         })),
         nextCursor: rows.length > 100 ? page.at(-1)?.id : null,

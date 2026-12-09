@@ -336,6 +336,7 @@ export function SuperCategoryForm({
               options={options[kind] ?? []}
               value={values.items[kind] ?? []}
               onChange={(next) => set('items', { ...values.items, [kind]: next })}
+              editHref={kind === 'CAMPAIGN' ? (id) => `/dashboard/campaigns/edit/${id}` : undefined}
             />
           ))}
         </div>

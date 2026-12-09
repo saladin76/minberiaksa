@@ -224,7 +224,7 @@ export async function GET(
       return { amount: item.amount, donor: donation?.donor?.name ?? null };
     };
 
-    const [donationCount, firstDonation, lastDonation, largestDonation] =
+    const [donationCount, firstDonation, lastDonation, largestDonation, featuredIn] =
       await Promise.all([
         // See app/api/campaigns/main/route.ts  must join `donation` so unsettled and
         // orphaned items don't inflate the campaign's donation count.
@@ -232,6 +232,14 @@ export async function GET(
         pickStat({ createdAt: "asc" }),
         pickStat({ createdAt: "desc" }),
         pickStat({ amount: "desc" }),
+        // Dashboard-only: which super-categories currently curate this campaign, so an
+        // editor archiving/unpublishing it can see the public pages that would be affected.
+        wantsFresh
+          ? prisma.superCategoryItem.findMany({
+              where: { kind: "CAMPAIGN", refId: realId },
+              select: { superCategory: { select: { id: true, title: true, slug: true, isActive: true } } },
+            })
+          : Promise.resolve([]),
       ]);
 
     const goalType = normalizeGoalType(campaign.goalType);
@@ -334,6 +342,10 @@ export async function GET(
 
       createdAt: campaign.createdAt.toISOString(),
       updatedAt: campaign.updatedAt.toISOString(),
+
+      // Dashboard-only (empty on the public, cached response): super-categories that
+      // currently feature this campaign, so an editor can see what hiding it affects.
+      featuredIn: featuredIn.map((row) => row.superCategory),
     };
 
     // Return with cache headers.
@@ -852,6 +864,8 @@ export async function PUT(
       where: { id },
       select: {
         id: true,
+        // The editor sends this back with its next save (SettingsWriteGuard).
+        editorVersion: true,
         slug: true,
         title: true,
         description: true,

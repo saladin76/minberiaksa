@@ -10470,5 +10470,11 @@
   "لم تُرسل الرسالة": "The message was not sent",
   "تعذّر الاتصال. لم يُعد إرسال الرسالة.": "Connection failed. The message was not sent again.",
   "مغلقة": "Closed",
-  "تعذّر فتح المحادثة. تحقق من الاتصال ثم أعد المحاولة.": "The conversation could not be opened. Check the connection and try again."
+  "تعذّر فتح المحادثة. تحقق من الاتصال ثم أعد المحاولة.": "The conversation could not be opened. Check the connection and try again.",
+  "سحب يوم من جدولة رمضان": "A day's charge from a Ramadan schedule",
+  "تنبيه: {0} اشتراكًا دوريًا ما زال يسحب لهذه المشاريع ({1}). إخفاء المشروع لا يوقف السحب؛ راجعها من صفحة التبرعات الدورية.": "Note: {0} recurring plans still charge for these projects ({1}). Hiding a project does not stop the charges; review them on the recurring donations page.",
+  "اشتراكات دورية: {0}": "Recurring plans: {0}",
+  "هذا المشروع ظاهر داخل {0} مشروعًا كبيرًا:": "This project appears inside {0} major projects:",
+  "تعطيل أو أرشفة المشروع لا يزيله من هذه المشاريع الكبرى تلقائيًا؛ راجعها بعد الحفظ.": "Disabling or archiving the project does not remove it from these major projects automatically; review them after saving.",
+  "فتح للتحرير في تبويب جديد": "Open for editing in a new tab"
 }

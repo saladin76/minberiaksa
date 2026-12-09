@@ -268,7 +268,7 @@ export default function ReferralAnalyticsPage() {
       try {
         const [categoriesRes, campaignsRes] = await Promise.all([
           fetch("/api/categories?locale=ar&counts=true&limit=200"),
-          fetch("/api/campaigns/all?locale=ar&isActiveFalse=true"),
+          fetch("/api/campaigns/all?locale=ar&isActiveFalse=true&brief=1"),
         ]);
         const categoriesJson = await categoriesRes.json();
         const campaignsJson = await campaignsRes.json();

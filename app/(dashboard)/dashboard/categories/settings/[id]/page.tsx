@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
+import { useDashboardUnsavedChanges } from '@/hooks/useDashboardUnsavedChanges';
 import axios from 'axios';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -101,6 +102,7 @@ export default function EditCategoryPage() {
       ...localeDefaults(LOCALE_FIELD_NAMES),
     },
   });
+  useDashboardUnsavedChanges(form.formState.isDirty);
 
   useEffect(() => {
     const fetchCategory = async () => {
@@ -230,6 +232,7 @@ export default function EditCategoryPage() {
       }
       setSaveStatus({ type: 'success', message: dt("تم تحديث الحملة بنجاح"), detail: dt("أنت ما زلت داخل صفحة التعديل") });
       toast.success(dt("تم تحديث الحملة بنجاح"));
+      form.reset(form.getValues());
       router.refresh();
     } catch (error: any) {
       console.error('Error updating category:', error);

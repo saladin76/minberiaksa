@@ -45,6 +45,25 @@ export function donationFrequencyWhere(frequency: FrequencyFilter): Prisma.Donat
 }
 
 /**
+ * Every recurring plan and nothing else. A Ramadan schedule is a Ramadan donation spread over the month,
+ * not a recurring plan (owner, 2026-12-08), so the recurring dashboard leaves it out everywhere.
+ * Written as the cadences that ARE recurring (legacy plans without the field are monthly), the same
+ * shape the MONTHLY filter has always used.
+ */
+export const RECURRING_PLAN_WHERE: Prisma.SubscriptionWhereInput = {
+  OR: [{ frequency: { in: [...RECURRING_FREQUENCIES] } }, { frequency: { isSet: false } }, { frequency: null }],
+};
+
+/**
+ * Charges against recurring plans, for the recurring dashboard: one cadence when asked, otherwise all
+ * of them, and never a Ramadan schedule's charges. Use this, not `donationFrequencyWhere`, wherever
+ * the question is "recurring donations".
+ */
+export function recurringDonationWhere(frequency: FrequencyFilter): Prisma.DonationWhereInput {
+  return { subscription: { is: frequency ? subscriptionFrequencyWhere(frequency) : RECURRING_PLAN_WHERE } };
+}
+
+/**
  * Cadence of each given plan. Only DAILY/FRIDAY rows are fetched (by an
  * equality match, so `frequency` is always present on what is read); every
  * other id  monthly or legacy  resolves to MONTHLY.

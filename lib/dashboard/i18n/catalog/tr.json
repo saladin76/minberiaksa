@@ -10398,5 +10398,11 @@
   "لم تُرسل الرسالة": "Mesaj gönderilmedi",
   "تعذّر الاتصال. لم يُعد إرسال الرسالة.": "Bağlantı kurulamadı. Mesaj yeniden gönderilmedi.",
   "مغلقة": "Kapalı",
-  "تعذّر فتح المحادثة. تحقق من الاتصال ثم أعد المحاولة.": "Görüşme açılamadı. Bağlantıyı kontrol edip tekrar deneyin."
+  "تعذّر فتح المحادثة. تحقق من الاتصال ثم أعد المحاولة.": "Görüşme açılamadı. Bağlantıyı kontrol edip tekrar deneyin.",
+  "سحب يوم من جدولة رمضان": "Ramazan planından bir günlük çekim",
+  "تنبيه: {0} اشتراكًا دوريًا ما زال يسحب لهذه المشاريع ({1}). إخفاء المشروع لا يوقف السحب؛ راجعها من صفحة التبرعات الدورية.": "Uyarı: {0} düzenli abonelik bu projeler için hâlâ çekim yapıyor ({1}). Projeyi gizlemek çekimleri durdurmaz; düzenli bağışlar sayfasından inceleyin.",
+  "اشتراكات دورية: {0}": "Düzenli abonelikler: {0}",
+  "هذا المشروع ظاهر داخل {0} مشروعًا كبيرًا:": "Bu proje {0} büyük projenin içinde görünüyor:",
+  "تعطيل أو أرشفة المشروع لا يزيله من هذه المشاريع الكبرى تلقائيًا؛ راجعها بعد الحفظ.": "Projeyi devre dışı bırakmak veya arşivlemek onu bu büyük projelerden otomatik olarak kaldırmaz; kaydettikten sonra gözden geçirin.",
+  "فتح للتحرير في تبويب جديد": "Düzenlemek için yeni sekmede aç"
 }

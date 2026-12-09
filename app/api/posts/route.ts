@@ -62,6 +62,8 @@ export async function GET(request: NextRequest) {
         }
       : undefined;
 
+    // A list (the dashboard table) draws titles and pictures, never the article bodies: 259 bodies were 681 KB and 3.4 s (2026-12-09).
+    const listOnly = params.get('list') === '1';
     const posts = await prisma.post.findMany({
       where,
       take: limit + 1,
@@ -72,7 +74,7 @@ export async function GET(request: NextRequest) {
         slug: true,
         title: true,
         description: true,
-        content: true,
+        content: !listOnly,
         image: true,
         metaTitle: true,
         metaDescription: true,
@@ -89,7 +91,7 @@ export async function GET(request: NextRequest) {
             translations: { where: translationLocaleWhere(locale), take: 2, select: { locale: true, name: true, slug: true } }
           }
         },
-        translations: { where: translationLocaleWhere(locale), take: 2, select: { locale: true, title: true, description: true, content: true, image: true, slug: true, metaTitle: true, metaDescription: true, seoKeywords: true, imageAlt: true } },
+        translations: { where: translationLocaleWhere(locale), take: 2, select: { locale: true, title: true, description: true, content: !listOnly, image: true, slug: true, metaTitle: true, metaDescription: true, seoKeywords: true, imageAlt: true } },
         campaignIds: true,
       }
     });
