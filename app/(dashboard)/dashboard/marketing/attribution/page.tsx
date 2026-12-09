@@ -28,7 +28,10 @@ export default async function MarketingAttributionPage() {
         icon={Link2}
 
       />
-      <AttributionWorkspace canExport={userHasDashboardPermission(access.session.user, "reportsExport")} />
+      <AttributionWorkspace
+        canExport={userHasDashboardPermission(access.session.user, "reportsExport")}
+        canReconcile={userHasDashboardPermission(access.session.user, "ads") || userHasDashboardPermission(access.session.user, "platformConnections")}
+      />
     </main>
   );
 }

@@ -10413,5 +10413,6 @@
   "ميتا تستطيع نسبة هذا التبرع للإعلان (النقرة قبل {0} يوم).": "Meta bu bağışı reklama atfedebilir (tıklama {0} gün önce).",
   "لن يظهر في حساب الإعلانات: النقرة قبل {0} يوم، وميتا تنسب خلال 7 أيام فقط.": "Reklam hesabında görünmeyecek: tıklama {0} gün önce, Meta yalnızca 7 gün içinde atfeder.",
   "لن يظهر في حساب الإعلانات: سحبة دورية تلقائية تحمل مصدر الاشتراك الأصلي.": "Reklam hesabında görünmeyecek: aboneliğin ilk kaynağını taşıyan otomatik bir yenileme.",
-  "لن يظهر في حساب الإعلانات: لا يحمل معرّف نقرة من ميتا.": "Reklam hesabında görünmeyecek: Meta tıklama kimliği taşımıyor."
+  "لن يظهر في حساب الإعلانات: لا يحمل معرّف نقرة من ميتا.": "Reklam hesabında görünmeyecek: Meta tıklama kimliği taşımıyor.",
+  "مطابقة منصات الإعلان": "Reklam platformu mutabakatı"
 }

@@ -10485,5 +10485,6 @@
   "ميتا تستطيع نسبة هذا التبرع للإعلان (النقرة قبل {0} يوم).": "Meta can credit this donation to the ad (the click was {0} days earlier).",
   "لن يظهر في حساب الإعلانات: النقرة قبل {0} يوم، وميتا تنسب خلال 7 أيام فقط.": "It will not appear in the ad account: the click was {0} days earlier, and Meta credits within 7 days only.",
   "لن يظهر في حساب الإعلانات: سحبة دورية تلقائية تحمل مصدر الاشتراك الأصلي.": "It will not appear in the ad account: an automatic renewal that carries the plan's original source.",
-  "لن يظهر في حساب الإعلانات: لا يحمل معرّف نقرة من ميتا.": "It will not appear in the ad account: it carries no Meta click id."
+  "لن يظهر في حساب الإعلانات: لا يحمل معرّف نقرة من ميتا.": "It will not appear in the ad account: it carries no Meta click id.",
+  "مطابقة منصات الإعلان": "Ad platform reconciliation"
 }

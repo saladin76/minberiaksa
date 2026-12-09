@@ -102,3 +102,21 @@ test("the team is told when Meta is far short, or when conversions were never se
   assert.match(cron, /\} catch \(error\) \{ console\.error\("\[cron\/team-alerts\] ad reporting check failed:", error\); events\.push\("meta checks failed"\); \}/);
   assert.match(cron, /donationFieldEmpty\("conversionEventsSentAt"\)/);
 });
+
+test("the comparison is reachable from the current marketing menu, and the dialog gets the dates it needs", () => {
+  // It lived only on the legacy /dashboard/ads page, which is not in the sidebar.
+  const workspace = read("app/(dashboard)/dashboard/marketing/attribution/_components/AttributionWorkspace.tsx");
+  assert.match(workspace, /import \{ ReconciliationTab \} from "\.\.\/\.\.\/\.\.\/ads\/_components\/ReconciliationTab";/);
+  assert.match(workspace, /\.\.\.\(canReconcile \? \[\{ id: "meta", label: dt\("مطابقة منصات الإعلان"\), Icon: Scale \}\] : \[\]\)/);
+  assert.match(workspace, /\{metaVisited \? <ReconciliationTab period="week" dateFrom="" dateTo="" \/> : null\}/);
+  // Offered only to those the reconcile API answers (ads or platformConnections).
+  assert.match(read("app/(dashboard)/dashboard/marketing/attribution/page.tsx"), /canReconcile=\{userHasDashboardPermission\(access\.session\.user, "ads"\) \|\| userHasDashboardPermission\(access\.session\.user, "platformConnections"\)\}/);
+  assert.match(read("app/api/admin/marketing-platform-sync/reconcile/route.ts"), /requireAdminOrDashboardPermission\(session, "platformConnections"\) &&\s*requireAdminOrDashboardPermission\(session, "ads"\)/);
+  // Without a payment date the note cannot place the click in Meta's window and stays hidden; these three
+  // screens build the dialog's donation by hand and used to leave the dates out.
+  for (const page of ["app/(dashboard)/dashboard/page.tsx", "app/(dashboard)/dashboard/monthly/page.tsx", "app/(dashboard)/dashboard/referrals/[id]/page.tsx"]) {
+    const source = read(page);
+    const open = source.slice(source.indexOf("const openDonationDetails = "), source.indexOf("const openDonationDetails = ") + 1600);
+    assert.match(open, /paidAt: d\.paidAt \?\? null,\s*createdAt: d\.createdAt \?\? null,/, page);
+  }
+});
