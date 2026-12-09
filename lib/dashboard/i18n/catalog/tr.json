@@ -10414,5 +10414,21 @@
   "لن يظهر في حساب الإعلانات: النقرة قبل {0} يوم، وميتا تنسب خلال 7 أيام فقط.": "Reklam hesabında görünmeyecek: tıklama {0} gün önce, Meta yalnızca 7 gün içinde atfeder.",
   "لن يظهر في حساب الإعلانات: سحبة دورية تلقائية تحمل مصدر الاشتراك الأصلي.": "Reklam hesabında görünmeyecek: aboneliğin ilk kaynağını taşıyan otomatik bir yenileme.",
   "لن يظهر في حساب الإعلانات: لا يحمل معرّف نقرة من ميتا.": "Reklam hesabında görünmeyecek: Meta tıklama kimliği taşımıyor.",
-  "مطابقة منصات الإعلان": "Reklam platformu mutabakatı"
+  "مطابقة منصات الإعلان": "Reklam platformu mutabakatı",
+  "App Secret (فقط إذا طلبته ميتا)": "App Secret (yalnızca Meta isterse)",
+  "آخر مزامنة: {0}": "Son eşitleme: {0}",
+  "اسم للتمييز (اختياري)": "Ayırt etmek için bir ad (isteğe bağlı)",
+  "المقارنة مع ميتا تحتاج حسابًا إعلانيًا مربوطًا واحدًا على الأقل. تتم المزامنة تلقائيًا كل 3 ساعات.": "Meta ile karşılaştırma için en az bir bağlı reklam hesabı gerekir. Eşitleme her 3 saatte bir otomatik yapılır.",
+  "تعذر تحميل الحسابات الإعلانية: {0}": "Reklam hesapları yüklenemedi: {0}",
+  "تعذر تنفيذ الطلب.": "İstek tamamlanamadı.",
+  "توكن الوصول (صلاحية قراءة الإعلانات ads_read)": "Erişim belirteci (ads_read izni)",
+  "حسابات ميتا الإعلانية المربوطة": "Bağlı Meta reklam hesapları",
+  "حفظ وتجربة المزامنة": "Kaydet ve eşitlemeyi dene",
+  "ربط حساب إعلاني": "Reklam hesabı bağla",
+  "رقم البكسل / مجموعة البيانات": "Piksel / veri kümesi kimliği",
+  "رقم الحساب الإعلاني": "Reklam hesabı kimliği",
+  "لا يوجد حساب إعلاني مربوط، لذلك لا تظهر أرقام ميتا في المقارنة أدناه.": "Bağlı reklam hesabı yok; bu nedenle aşağıdaki karşılaştırmada Meta rakamları görünmüyor.",
+  "لم تتم بعد": "Henüz yapılmadı",
+  "مزامنة الآن": "Şimdi eşitle",
+  "يُحفظ على السيرفر ولا يُعرض بعد الحفظ. يُفضَّل توكن System User حتى لا تنتهي صلاحيته.": "Sunucuda saklanır ve kaydettikten sonra bir daha gösterilmez. Süresi dolmaması için System User belirteci tercih edilir."
 }

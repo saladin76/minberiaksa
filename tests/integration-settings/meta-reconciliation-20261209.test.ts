@@ -108,7 +108,7 @@ test("the comparison is reachable from the current marketing menu, and the dialo
   const workspace = read("app/(dashboard)/dashboard/marketing/attribution/_components/AttributionWorkspace.tsx");
   assert.match(workspace, /import \{ ReconciliationTab \} from "\.\.\/\.\.\/\.\.\/ads\/_components\/ReconciliationTab";/);
   assert.match(workspace, /\.\.\.\(canReconcile \? \[\{ id: "meta", label: dt\("مطابقة منصات الإعلان"\), Icon: Scale \}\] : \[\]\)/);
-  assert.match(workspace, /\{metaVisited \? <ReconciliationTab period="week" dateFrom="" dateTo="" \/> : null\}/);
+  assert.match(workspace, /<MetaAdAccountsPanel canManage=\{canManageConnections\} onSynced=\{\(\) => setSyncedAt\(Date\.now\(\)\)\} \/><ReconciliationTab key=\{syncedAt\} period="week" dateFrom="" dateTo="" \/>/);
   // Offered only to those the reconcile API answers (ads or platformConnections).
   assert.match(read("app/(dashboard)/dashboard/marketing/attribution/page.tsx"), /canReconcile=\{userHasDashboardPermission\(access\.session\.user, "ads"\) \|\| userHasDashboardPermission\(access\.session\.user, "platformConnections"\)\}/);
   assert.match(read("app/api/admin/marketing-platform-sync/reconcile/route.ts"), /requireAdminOrDashboardPermission\(session, "platformConnections"\) &&\s*requireAdminOrDashboardPermission\(session, "ads"\)/);
@@ -119,4 +119,24 @@ test("the comparison is reachable from the current marketing menu, and the dialo
     const open = source.slice(source.indexOf("const openDonationDetails = "), source.indexOf("const openDonationDetails = ") + 1600);
     assert.match(open, /paidAt: d\.paidAt \?\? null,\s*createdAt: d\.createdAt \?\? null,/, page);
   }
+});
+
+test("a Meta ad account can be connected from the dashboard, which no screen allowed before", () => {
+  const panel = read("app/(dashboard)/dashboard/marketing/attribution/_components/MetaAdAccountsPanel.tsx");
+  // The fields the sync and its readiness check require (lib/marketing/platform-connection-requirements.ts).
+  assert.match(panel, /category: "ADS", platform: "META",/);
+  assert.match(panel, /accountId: `act_\$\{accountId\}`,/);
+  assert.match(panel, /accessToken: form\.accessToken\.trim\(\),/);
+  assert.match(read("lib/marketing/platform-connection-requirements.ts"), /field: "pixelId\|datasetId"/);
+  // The token is typed into a password field, sent once, and only its masked preview ever comes back.
+  assert.match(panel, /id="meta-acct-token" dir="ltr" type="password" autoComplete="off"/);
+  assert.match(panel, /row\.accessTokenMasked/);
+  assert.doesNotMatch(panel, /row\.accessToken\b(?!Masked)/);
+  assert.match(read("lib/marketing/connection-serializer.ts"), /accessTokenMasked: masked\.accessTokenMasked,/);
+  // A first sync runs straight after saving: the only real test that the token can read the account.
+  assert.match(panel, /await sync\(json\.connection\.id\);/);
+  // Offered only to those the connections API answers.
+  assert.match(panel, /if \(!canManage\) return null;/);
+  assert.match(read("app/(dashboard)/dashboard/marketing/attribution/page.tsx"), /canManageConnections=\{userHasDashboardPermission\(access\.session\.user, "platformConnections"\)\}/);
+  assert.match(read("app/api/admin/marketing-platform-connections/route.ts"), /requireAdminOrDashboardPermission\(session, "platformConnections"\)/);
 });
