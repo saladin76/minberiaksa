@@ -5,6 +5,7 @@ import { Link2, ChartNoAxesCombined, Scale } from "lucide-react";
 import TrackingLinkBuilder from "./TrackingLinkBuilder";
 import CampaignLinksPanel from "./CampaignLinksPanel";
 import { ReconciliationTab } from "../../../ads/_components/ReconciliationTab";
+import MetaAdAccountsPanel from "./MetaAdAccountsPanel";
 import { dt } from "@/lib/dashboard/i18n";
 
 /**
@@ -12,7 +13,8 @@ import { dt } from "@/lib/dashboard/i18n";
  * page, which is not in the sidebar, so nobody who needed it could find it. It is a tab here, where
  * campaign attribution is actually read. Shown only to those the reconcile API will answer.
  */
-export default function AttributionWorkspace({ canExport, canReconcile = false }: { canExport: boolean; canReconcile?: boolean }) {
+export default function AttributionWorkspace({ canExport, canReconcile = false, canManageConnections = false }: { canExport: boolean; canReconcile?: boolean; canManageConnections?: boolean }) {
+  const [syncedAt, setSyncedAt] = useState(0);
   const tabIds = canReconcile ? ["builder", "links", "meta"] : ["builder", "links"];
   const [metaVisited, setMetaVisited] = useState(false);
   const [active, setActive] = useState("builder");
@@ -36,6 +38,6 @@ export default function AttributionWorkspace({ canExport, canReconcile = false }
     </div>
     <section id="builder" role="tabpanel" aria-labelledby="attribution-tab-builder" hidden={active !== "builder"} className="min-w-0"><TrackingLinkBuilder /></section>
     <section id="links" role="tabpanel" aria-labelledby="attribution-tab-links" hidden={active !== "links"} className="min-w-0">{linksVisited ? <CampaignLinksPanel canExport={canExport} /> : null}</section>
-    {canReconcile ? <section id="meta" role="tabpanel" aria-labelledby="attribution-tab-meta" hidden={active !== "meta"} className="min-w-0">{metaVisited ? <ReconciliationTab period="week" dateFrom="" dateTo="" /> : null}</section> : null}
+    {canReconcile ? <section id="meta" role="tabpanel" aria-labelledby="attribution-tab-meta" hidden={active !== "meta"} className="min-w-0">{metaVisited ? <div className="space-y-5"><MetaAdAccountsPanel canManage={canManageConnections} onSynced={() => setSyncedAt(Date.now())} /><ReconciliationTab key={syncedAt} period="week" dateFrom="" dateTo="" /></div> : null}</section> : null}
   </div>;
 }

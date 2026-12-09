@@ -10486,5 +10486,21 @@
   "لن يظهر في حساب الإعلانات: النقرة قبل {0} يوم، وميتا تنسب خلال 7 أيام فقط.": "It will not appear in the ad account: the click was {0} days earlier, and Meta credits within 7 days only.",
   "لن يظهر في حساب الإعلانات: سحبة دورية تلقائية تحمل مصدر الاشتراك الأصلي.": "It will not appear in the ad account: an automatic renewal that carries the plan's original source.",
   "لن يظهر في حساب الإعلانات: لا يحمل معرّف نقرة من ميتا.": "It will not appear in the ad account: it carries no Meta click id.",
-  "مطابقة منصات الإعلان": "Ad platform reconciliation"
+  "مطابقة منصات الإعلان": "Ad platform reconciliation",
+  "App Secret (فقط إذا طلبته ميتا)": "App Secret (only if Meta asks for it)",
+  "آخر مزامنة: {0}": "Last sync: {0}",
+  "اسم للتمييز (اختياري)": "A name to tell it apart (optional)",
+  "المقارنة مع ميتا تحتاج حسابًا إعلانيًا مربوطًا واحدًا على الأقل. تتم المزامنة تلقائيًا كل 3 ساعات.": "Comparing with Meta needs at least one connected ad account. It syncs automatically every 3 hours.",
+  "تعذر تحميل الحسابات الإعلانية: {0}": "Could not load the ad accounts: {0}",
+  "تعذر تنفيذ الطلب.": "The request could not be completed.",
+  "توكن الوصول (صلاحية قراءة الإعلانات ads_read)": "Access token (ads_read permission)",
+  "حسابات ميتا الإعلانية المربوطة": "Connected Meta ad accounts",
+  "حفظ وتجربة المزامنة": "Save and try a sync",
+  "ربط حساب إعلاني": "Connect an ad account",
+  "رقم البكسل / مجموعة البيانات": "Pixel / dataset ID",
+  "رقم الحساب الإعلاني": "Ad account ID",
+  "لا يوجد حساب إعلاني مربوط، لذلك لا تظهر أرقام ميتا في المقارنة أدناه.": "No ad account is connected, so Meta's figures do not appear in the comparison below.",
+  "لم تتم بعد": "Not yet",
+  "مزامنة الآن": "Sync now",
+  "يُحفظ على السيرفر ولا يُعرض بعد الحفظ. يُفضَّل توكن System User حتى لا تنتهي صلاحيته.": "Stored on the server and never shown again after saving. A System User token is preferred so it does not expire."
 }

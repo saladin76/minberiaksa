@@ -31,6 +31,7 @@ export default async function MarketingAttributionPage() {
       <AttributionWorkspace
         canExport={userHasDashboardPermission(access.session.user, "reportsExport")}
         canReconcile={userHasDashboardPermission(access.session.user, "ads") || userHasDashboardPermission(access.session.user, "platformConnections")}
+        canManageConnections={userHasDashboardPermission(access.session.user, "platformConnections")}
       />
     </main>
   );
