@@ -10,6 +10,7 @@
 import { prisma } from "@/lib/prisma";
 import { resolveAttribution } from "@/lib/tracking/attribution-resolver";
 import { PAID_ATTRIBUTION_STATUSES } from "@/lib/tracking/tracking-event-contract";
+import { countsAsCreditable, metaCreditability, metaGap, type MetaCredit } from "@/lib/attribution/meta-creditability";
 
 export type ReconcileGroupBy =
   | "platform"
@@ -27,6 +28,7 @@ export type ReconcileLikelyReason =
   | "utm_only_no_click_id"
   | "missing_capi"
   | "attribution_window_difference"
+  | "unexplained_meta_gap"
   | "no_platform_data"
   | "custom_conversion_possible"
   | "ga4_inferred_only"
@@ -86,6 +88,11 @@ export interface ReconcileRow {
   roi: number | null;
   /** platformReportedConversions - sitePaidDonations; null when platform data missing. */
   difference: number | null;
+  /** Of this row's donations the site attributes to Meta: how many Meta itself could credit (a click
+   *  within 7 days). Null when the row has no Meta-attributed donation. */
+  siteMetaCreditable: number | null;
+  /** The rest, by reason Meta cannot credit them. */
+  siteMetaNotCreditable: { clickTooOld: number; planRenewal: number; noClickId: number } | null;
   likelyReason: ReconcileLikelyReason;
 }
 
@@ -115,6 +122,7 @@ interface DonationAttrPick {
   amountUSD: number;
   paidAt: Date | null;
   channel: string | null;
+  metaCredit: MetaCredit;
 }
 
 function donationAmount(d: {
@@ -228,6 +236,7 @@ export async function reconcile(filters: ReconcileFilters): Promise<ReconcileRes
       amountUSD: donationAmount(d),
       paidAt: d.paidAt,
       channel: pickChannel(d.attribution as Record<string, unknown> | null),
+      metaCredit: metaCreditability(d.attribution as Record<string, unknown> | null, d.paidAt).status,
     };
   });
 
@@ -285,6 +294,11 @@ export async function reconcile(filters: ReconcileFilters): Promise<ReconcileRes
     confidenceCount: number;
     capiSentCount: number;
     hasClickIdCount: number;
+    metaSite: number;
+    metaCreditable: number;
+    metaClickTooOld: number;
+    metaPlanRenewal: number;
+    metaNoClickId: number;
     attribStatusDistribution: Map<string, number>;
     platformReportedConversions: number;
     platformReportedValue: number;
@@ -325,6 +339,11 @@ export async function reconcile(filters: ReconcileFilters): Promise<ReconcileRes
       confidenceCount: 0,
       capiSentCount: 0,
       hasClickIdCount: 0,
+      metaSite: 0,
+      metaCreditable: 0,
+      metaClickTooOld: 0,
+      metaPlanRenewal: 0,
+      metaNoClickId: 0,
       attribStatusDistribution: new Map(),
       platformReportedConversions: 0,
       platformReportedValue: 0,
@@ -420,6 +439,13 @@ export async function reconcile(filters: ReconcileFilters): Promise<ReconcileRes
       (g.attribStatusDistribution.get(d.status) ?? 0) + 1
     );
     if (d.adId || d.adsetId || d.campaignId) g.hasClickIdCount += 1;
+    if (d.metaCredit !== "not_meta") {
+      g.metaSite += 1;
+      if (countsAsCreditable(d.metaCredit)) g.metaCreditable += 1;
+      else if (d.metaCredit === "click_too_old") g.metaClickTooOld += 1;
+      else if (d.metaCredit === "plan_renewal") g.metaPlanRenewal += 1;
+      else g.metaNoClickId += 1;
+    }
   }
 
   // Map platform snapshots into the same buckets.
@@ -556,6 +582,10 @@ export async function reconcile(filters: ReconcileFilters): Promise<ReconcileRes
       failed: g.failed,
     });
 
+    // Meta's 7-day click window explains most of a "site is higher" gap; what it does not explain is the real alarm.
+    const gap = platformDataPresent && g.metaSite > 0 ? metaGap(g.platformReportedConversions, g.sitePaidDonations, g.metaCreditable) : "none";
+    const finalReason: ReconcileLikelyReason = reason !== "site_higher_likely_missing_platform_attribution" ? reason : gap === "unexplained" ? "unexplained_meta_gap" : gap === "explained" ? "attribution_window_difference" : reason;
+
     let confidenceScore = trackingHealth * 100;
     if (reason === "matched") confidenceScore = Math.max(confidenceScore, 90);
     if (!platformDataPresent && !messagingDataPresent) confidenceScore = Math.min(confidenceScore, 60);
@@ -595,7 +625,9 @@ export async function reconcile(filters: ReconcileFilters): Promise<ReconcileRes
       platformRoas,
       roi,
       difference: diff,
-      likelyReason: reason,
+      siteMetaCreditable: g.metaSite > 0 ? g.metaCreditable : null,
+      siteMetaNotCreditable: g.metaSite > 0 ? { clickTooOld: g.metaClickTooOld, planRenewal: g.metaPlanRenewal, noClickId: g.metaNoClickId } : null,
+      likelyReason: finalReason,
     });
   }
 
@@ -610,7 +642,8 @@ export const LIKELY_REASON_LABEL_AR: Record<ReconcileLikelyReason, string> = {
   site_higher_likely_missing_platform_attribution: "الموقع أعلى  المنصة قد لا تنسب التحويلات",
   utm_only_no_click_id: "UTM فقط بدون click id",
   missing_capi: "CAPI ناقص",
-  attribution_window_difference: "اختلاف نافذة الإسناد",
+  attribution_window_difference: "مفسَّر: نقرات أقدم من 7 أيام أو سحبات دورية لا تنسبها ميتا",
+  unexplained_meta_gap: "فجوة غير مفسَّرة: ميتا سجّلت أقل مما تستطيع نسبته",
   no_platform_data: "لا توجد بيانات منصة",
   custom_conversion_possible: "تحويل مخصص محتمل",
   ga4_inferred_only: "مأخوذ من GA4 فقط",

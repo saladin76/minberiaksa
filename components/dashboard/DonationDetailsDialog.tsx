@@ -34,6 +34,7 @@ import {
 import { toast } from "react-hot-toast";
 import { cn } from "@/lib/utils";
 import { metaAdReference } from "@/lib/attribution/meta-ad-reference";
+import { metaCreditability } from "@/lib/attribution/meta-creditability";
 import {
   detectDonationSource,
   PLATFORM_LABEL_AR,
@@ -68,6 +69,9 @@ export interface DonationDetailsTarget {
   currency?: string;
   locale?: string | null;
   donorCountryCode?: string | null;
+  /** When the caller's row carries them: used to place the ad click inside or outside Meta's 7-day window. */
+  paidAt?: string | null;
+  createdAt?: string | null;
   securityMode?: string | null;
   campaigns?: Array<{ title: string }>;
   categories?: Array<{ name: string }>;
@@ -148,6 +152,25 @@ function isHttpUrl(v: string) {
  * depend on the template each ad account used, so the numeric ids are shown with
  * a copy button: pasting one into the Ads Manager search finds the exact object.
  */
+/** Whether Meta itself can credit an ad for this donation, so nobody looks for it in Ads Manager in vain. */
+function MetaCreditNote({ attribution, paidAt }: { attribution: Record<string, unknown> | null | undefined; paidAt: string | null | undefined }) {
+  const credit = useMemo(() => metaCreditability(attribution, paidAt ?? null), [attribution, paidAt]);
+  if (credit.status === "not_meta" || credit.status === "unknown_time") return null;
+  const ok = credit.status === "creditable";
+  const label = ok
+    ? dt("ميتا تستطيع نسبة هذا التبرع للإعلان (النقرة قبل {0} يوم).", [credit.clickAgeDays ?? 0])
+    : credit.status === "click_too_old"
+      ? dt("لن يظهر في حساب الإعلانات: النقرة قبل {0} يوم، وميتا تنسب خلال 7 أيام فقط.", [credit.clickAgeDays ?? 0])
+      : credit.status === "plan_renewal"
+        ? dt("لن يظهر في حساب الإعلانات: سحبة دورية تلقائية تحمل مصدر الاشتراك الأصلي.")
+        : dt("لن يظهر في حساب الإعلانات: لا يحمل معرّف نقرة من ميتا.");
+  return (
+    <div className={`mb-3 rounded-xl border px-3 py-2 text-xs font-medium ${ok ? "border-emerald-200 bg-emerald-50/70 text-emerald-800" : "border-amber-200 bg-amber-50/70 text-amber-900"}`}>
+      {label}
+    </div>
+  );
+}
+
 function MetaAdReferenceCard({ attribution }: { attribution: Record<string, unknown> | null | undefined }) {
   const reference = useMemo(() => metaAdReference(attribution), [attribution]);
   if (!reference) return null;
@@ -437,6 +460,7 @@ function AttributionView({
   return (
     <div>
       <SourceSummary donation={donation} onMetaDonateSent={onMetaDonateSent} />
+      <MetaCreditNote attribution={donation.attribution as Record<string, unknown> | null | undefined} paidAt={donation.paidAt ?? donation.createdAt ?? null} />
       <MetaAdReferenceCard attribution={donation.attribution as Record<string, unknown> | null | undefined} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         {visibleEntries.map(({ def, value }) => (
