@@ -2,15 +2,10 @@
 
 import { useMemo } from "react";
 import { useMinbarMoney } from "@/hooks/useMinbarMoney";
-import type { MinbarProject, MinbarProjectShares } from "@/lib/minbar/projects";
+import type { MinbarProject } from "@/lib/minbar/projects";
+import { sharePriceFor, type PriceChip } from "@/lib/minbar/share-price";
 
-/** A quick-pick amount: what the basket stores (USD) and what the donor reads. */
-export interface PriceChip {
-  usd: number;
-  label: string;
-  /** The admin's figure in the visitor's currency, when that is what this is. */
-  local?: number;
-}
+export type { PriceChip };
 
 /**
  * Per-campaign prices for the visitor's currency.
@@ -44,19 +39,4 @@ export function useProjectPricing(project: MinbarProject, fallbackAmounts: reado
   return { chips, sharePrice };
 }
 
-/**
- * The price of one share for this visitor: the admin's price in their
- * currency when there is one, else the USD price converted.
- */
-export function sharePriceFor(
-  shares: MinbarProjectShares | null,
-  code: string,
-  rate: number | null,
-  format: (usd: number) => string,
-  formatLocal: (value: number) => string
-): PriceChip | null {
-  if (!shares) return null;
-  const override = shares.priceByCurrency?.[code];
-  if (override && override > 0 && rate && rate > 0) return { usd: override / rate, label: formatLocal(override), local: override };
-  return { usd: shares.priceUSD, label: format(shares.priceUSD) };
-}
+export { sharePriceFor };
