@@ -1,9 +1,49 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { getTranslations } from "next-intl/server";
+import { authOptions } from "@/app/api/auth/[...nextauth]/options";
+import { listProjects } from "@/lib/minbar/projects";
+import { publicRamadanSettings } from "@/lib/minbar/ramadan-settings-service";
+import MinbarMessages from "@/components/minbar/MinbarMessages";
+import RamadanPage from "@/components/minbar/ramadan/RamadanPage";
+
+interface Props { params: Promise<{ locale: string }> }
+const NAMESPACES = ["ramadan", "cart", "DonationDialog"] as const;
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "ramadan" });
+  const settings = await publicRamadanSettings();
+  return { title: t("metaTitle"), description: t("metaDescription"), robots: settings.enabled ? undefined : { index: false, follow: false } };
+}
+
 /**
- * Canonical home of the recurring-donation-plan wizard ("جدولة رمضان" / "Ramadan
- * Giving" in the nav  see `LOCALIZED_SLUGS.ramadanSchedule` in `lib/minbar/routes.ts`
- * for why the URL differs by locale). The bare `/ramadan` slug it used to live at
- * is being handed to the new, separate PDF-matching landing page; until that page
- * replaces it, `/ramadan` still serves this same wizard too; new links use this
- * route via `miaPath("ramadanSchedule", locale)` instead.
+ * The recurring-donation-plan wizard (phase 2c), at its own canonical route
+ * (`miaPath("ramadanSchedule", locale)`, a locale-native alternate slug per
+ * `LOCALIZED_SLUGS` in `lib/minbar/routes.ts`). Hidden until the dashboard
+ * switches the service on; before that only admins see it, to test with real
+ * cards. Plans are created by /api/ramadan/plans.
+ *
+ * 2026-12: this file used to re-export `app/[locale]/ramadan/page.tsx`, which
+ * served this same wizard at the bare `/ramadan` slug. That slug now serves the
+ * new "رمضان" landing page instead (matching the PDF handoff), so the wizard's
+ * real implementation lives here now  this is the only place it is rendered.
  */
-export { default, generateMetadata } from "../ramadan/page";
+export default async function RamadanSchedule({ params }: Props) {
+  const { locale } = await params;
+  const [settings, session] = await Promise.all([publicRamadanSettings(), getServerSession(authOptions)]);
+  const admin = (session?.user as { role?: string } | undefined)?.role === "ADMIN";
+  if (!settings.enabled && !admin) notFound();
+  const published = await listProjects(locale);
+  const byId = new Map(published.map((p) => [p.id.toLowerCase(), p]));
+  const projects = settings.projectIds.map((id) => byId.get(id.toLowerCase())).filter((p): p is NonNullable<typeof p> => Boolean(p))
+    .map((p) => ({ id: p.id, title: p.title, note: (p.text || "").slice(0, 90) }));
+  return (
+    <MinbarMessages locale={locale} namespaces={NAMESPACES}>
+      <RamadanPage locale={locale} signedIn={Boolean(session?.user?.id)} preview={!settings.enabled}
+        settings={{ amounts: settings.amounts, doubleLast10: settings.doubleLast10, startDate: settings.startDate, hijriYear: settings.hijriYear, startConfirmed: settings.startConfirmed }}
+        projects={projects} />
+    </MinbarMessages>
+  );
+}

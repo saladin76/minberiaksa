@@ -61,6 +61,9 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
     get group() { return dt("جدولة رمضان"); },
     items: [
       { key: "monthly", get title() { return dt("إعدادات جدولة رمضان"); }, href: "/dashboard/ramadan/settings", icon: "sparkles", keywords: ["ramadan", "schedule", "رمضان", "جدولة", "صدقات"] },
+      // The new public "رمضان" landing page (2026-12): hero, الأبواب الثلاثون, حاسبتا الزكاة  a
+      // different page from the wizard above, with its own settings document and dashboard screen.
+      { key: "monthly", get title() { return dt("إعدادات صفحة رمضان"); }, href: "/dashboard/ramadan-landing/settings", icon: "sparkles", keywords: ["ramadan", "landing", "رمضان", "صفحة رمضان", "الأبواب"] },
       { key: "monthly", get title() { return dt("إعدادات صفحة الإهداء"); }, href: "/dashboard/gift/settings", icon: "sparkles", keywords: ["gift", "gifts", "إهداء", "هدية", "الإهداء"] },
     ],
   },

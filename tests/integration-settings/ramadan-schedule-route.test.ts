@@ -33,7 +33,7 @@ test("the canonical route resolves back through routeForPathname", () => {
   assert.equal(routeForPathname("/ar/jadwalat-ramadan"), "ramadanSchedule");
 });
 
-test("the old bare /ramadan path is not silently redirected away (it still serves the wizard directly)", () => {
+test("the old bare /ramadan path is not silently redirected away (it now serves the new landing page directly)", () => {
   assert.equal(redirectLegacyPath("/ar/ramadan"), null);
 });
 
@@ -45,7 +45,12 @@ test("internal links no longer hardcode the bare /ramadan path", () => {
   }
 });
 
-test("the new canonical page re-exports the wizard rather than duplicating its data-fetching", () => {
+// 2026-12: once the new "رمضان" landing page shipped, it took over the bare "ramadan" page file
+// and the wizard's real implementation moved to its own canonical route instead  so the
+// re-export direction from the original rename flipped. Pinned on the schedule page now, not the
+// landing page, which is a different component entirely.
+test("the wizard's canonical page renders the real wizard component, not a re-export", () => {
   const src = fs.readFileSync("app/[locale]/ramadan-schedule/page.tsx", "utf8");
-  assert.match(src, /export \{ default, generateMetadata \} from ["']\.\.\/ramadan\/page["']/);
+  assert.match(src, /<RamadanPage /);
+  assert.doesNotMatch(src, /export \{ default, generateMetadata \} from/);
 });
