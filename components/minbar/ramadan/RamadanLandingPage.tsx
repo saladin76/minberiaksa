@@ -48,7 +48,7 @@ export interface RamadanLandingPageProps {
 // becomes full-width instead of being squeezed against the text beside it.
 const RESPONSIVE_STYLE = `
 @media (max-width: 760px) {
-  .rl-hero-grid, .rl-qadr-grid { grid-template-columns: minmax(0,1fr) !important; }
+  .rl-hero-grid, .rl-qadr-grid, .rl-calc-grid { grid-template-columns: minmax(0,1fr) !important; }
 }`;
 
 const Moon = () => (
@@ -275,7 +275,7 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
 
       {/* ── Zakat calculators ────────────────────────────────────────────── */}
       <section id="calc" style={{ padding: "64px 0" }}>
-        <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 28px", display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 24 }}>
+        <div className="rl-calc-grid" style={{ maxWidth: 1200, margin: "0 auto", padding: "0 28px", display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 24 }}>
           <div style={{ background: NAVY, color: "#FFF6EA", borderRadius: 18, padding: 26, display: "grid", gap: 14, alignContent: "start" }}>
             <b style={{ fontSize: 19 }}>{t("fitrTitle")}</b>
             <p style={{ margin: 0, color: "#E7D9C6", fontSize: 14, lineHeight: 1.8 }}>{t("fitrText")}</p>
