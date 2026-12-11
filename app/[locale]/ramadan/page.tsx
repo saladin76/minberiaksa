@@ -3,46 +3,74 @@ import { notFound } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { getTranslations } from "next-intl/server";
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
+import { ORG } from "@/lib/minbar/org";
 import { listProjects } from "@/lib/minbar/projects";
 import { publicRamadanSettings } from "@/lib/minbar/ramadan-settings-service";
+import { publicRamadanLandingSettings } from "@/lib/minbar/ramadan-landing-settings-service";
+import { defaultDoorMapping } from "@/lib/minbar/ramadan-landing-settings";
+import type { RamadanLandingProject } from "@/components/minbar/ramadan/RamadanLandingPage";
 import MinbarMessages from "@/components/minbar/MinbarMessages";
-import RamadanPage from "@/components/minbar/ramadan/RamadanPage";
+import RamadanLandingPage from "@/components/minbar/ramadan/RamadanLandingPage";
 
 interface Props { params: Promise<{ locale: string }> }
-const NAMESPACES = ["ramadan", "cart", "DonationDialog"] as const;
+const NAMESPACES = ["ramadanLanding", "common"] as const;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "ramadan" });
-  const settings = await publicRamadanSettings();
-  return { title: t("metaTitle"), description: t("metaDescription"), robots: settings.enabled ? undefined : { index: false, follow: false } };
+  const t = await getTranslations({ locale, namespace: "ramadanLanding" });
+  const landing = await publicRamadanLandingSettings();
+  return { title: t("metaTitle"), description: t("metaDescription"), robots: landing.enabled ? undefined : { index: false, follow: false } };
 }
 
 /**
- * Ramadan scheduling (phase 2c). Hidden until the dashboard switches the service on; before that
- * only admins see it, to test with real cards. Plans are created by /api/ramadan/plans.
+ * The new public "رمضان" landing page (2026-12 PDF handoff), now the real
+ * content of the bare `/ramadan` slug  the recurring-plan wizard that used to
+ * live here moved to its own route (`miaPath("ramadanSchedule", locale)`,
+ * `app/[locale]/ramadan-schedule/page.tsx`) when this page was built.
  *
- * 2026-12: this is also now served, unchanged, at its own canonical route
- * (`app/[locale]/ramadan-schedule/page.tsx`, which re-exports this file) so the
- * wizard has a name of its own once the new "رمضان" landing page takes over this
- * bare slug. New links should go through `miaPath("ramadanSchedule", locale)`
- * rather than this literal path  this file stays only so nothing that already
- * bookmarked or shared `/ramadan` breaks before that page ships.
+ * Reuses the wizard's own `publicRamadanSettings()` for the one thing both
+ * Ramadan surfaces must agree on  which civil date is 1 Ramadan this year
+ * rather than keeping a second copy of that date. Its own settings (doors,
+ * featured projects, quick-donate amounts, Zakat al-Fitr default, last year's
+ * figures) are a separate document (`ramadan-landing-settings-service.ts`),
+ * since this is otherwise a different page with a different owner story.
  */
 export default async function Ramadan({ params }: Props) {
   const { locale } = await params;
-  const [settings, session] = await Promise.all([publicRamadanSettings(), getServerSession(authOptions)]);
+  const [calendar, landing, session] = await Promise.all([publicRamadanSettings(), publicRamadanLandingSettings(), getServerSession(authOptions)]);
   const admin = (session?.user as { role?: string } | undefined)?.role === "ADMIN";
-  if (!settings.enabled && !admin) notFound();
+  if (!landing.enabled && !admin) notFound();
+
   const published = await listProjects(locale);
   const byId = new Map(published.map((p) => [p.id.toLowerCase(), p]));
-  const projects = settings.projectIds.map((id) => byId.get(id.toLowerCase())).filter((p): p is NonNullable<typeof p> => Boolean(p))
-    .map((p) => ({ id: p.id, title: p.title, note: (p.text || "").slice(0, 90) }));
+  const projects: RamadanLandingProject[] = landing.projects
+    .map((link) => { const p = byId.get(link.projectId.toLowerCase()); return p ? { id: p.id, title: p.title, note: (p.text || "").slice(0, 110), region: link.region } : null; })
+    .filter((p): p is RamadanLandingProject => Boolean(p));
+
+  // A door may point at a project that is no longer published; fall back to the
+  // team's professional default mapping for just that door rather than leaving
+  // the page with empty doors the team never meant to clear.
+  const byProjectId = new Map(projects.map((p) => [p.id, p]));
+  const fallback = defaultDoorMapping(landing.projects).reduce((map, door) => { map.set(door.day, door.projectId); return map; }, new Map<number, string | null>());
+  const doors = landing.doors.map((door) => {
+    const direct = door.projectId ? byProjectId.get(door.projectId) ?? null : null;
+    const project = direct ?? (door.projectId ? null : (() => { const id = fallback.get(door.day); return id ? byProjectId.get(id) ?? null : null; })());
+    return { day: door.day, project };
+  });
+
   return (
     <MinbarMessages locale={locale} namespaces={NAMESPACES}>
-      <RamadanPage locale={locale} signedIn={Boolean(session?.user?.id)} preview={!settings.enabled}
-        settings={{ amounts: settings.amounts, doubleLast10: settings.doubleLast10, startDate: settings.startDate, hijriYear: settings.hijriYear, startConfirmed: settings.startConfirmed }}
-        projects={projects} />
+      <RamadanLandingPage
+        locale={locale}
+        hijriYear={calendar.hijriYear}
+        startDate={calendar.startDate}
+        quickAmounts={landing.quickAmounts}
+        zakatFitrPerPerson={landing.zakatFitrPerPerson}
+        doors={doors}
+        projects={projects}
+        lastYear={landing.lastYear}
+        whatsappNumber={ORG.whatsapp}
+      />
     </MinbarMessages>
   );
 }

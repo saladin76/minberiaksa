@@ -1,0 +1,42 @@
+import { z } from "zod";
+import { DEFAULT_RAMADAN_LANDING_SETTINGS, RAMADAN_LANDING_DOOR_COUNT, type RamadanLandingSettings } from "./ramadan-landing-settings";
+
+const projectId = z.string().regex(/^[a-f0-9]{24}$/i).transform((id) => id.toLowerCase());
+const amounts = z.array(z.number().finite().positive()).min(1, "أدخل مبلغًا مقترحًا واحدًا على الأقل")
+  .refine((values) => new Set(values).size === values.length, "احذف المبالغ المكررة");
+
+const projectsSchema = z.array(z.object({ projectId, region: z.enum(["quds", "gaza", "both"]) }).strict())
+  .refine((rows) => new Set(rows.map((r) => r.projectId)).size === rows.length, "المشروع مكرر في القائمة");
+
+const doorsSchema = z.array(z.object({ day: z.number().int().min(1).max(RAMADAN_LANDING_DOOR_COUNT), projectId: projectId.nullable() }).strict())
+  .length(RAMADAN_LANDING_DOOR_COUNT, `الأبواب يجب أن تكون ${RAMADAN_LANDING_DOOR_COUNT} بابًا بالضبط`)
+  .refine((rows) => new Set(rows.map((r) => r.day)).size === rows.length, "رقم اليوم مكرر بين الأبواب")
+  .refine((rows) => rows.every((r, i) => r.day === i + 1), "ترتيب الأبواب غير صالح");
+
+export const ramadanLandingSettingsSchema = z.object({
+  enabled: z.boolean(),
+  projects: projectsSchema,
+  doors: doorsSchema,
+  quickAmounts: amounts,
+  zakatFitrPerPerson: z.number().finite().positive(),
+  lastYear: z.object({
+    meals: z.number().int().nonnegative(),
+    baskets: z.number().int().nonnegative(),
+    zakatFamilies: z.number().int().nonnegative(),
+    fitrBeneficiaries: z.number().int().nonnegative(),
+    verified: z.boolean(),
+  }).strict(),
+}).strict().superRefine((value, context) => {
+  if (value.enabled && !value.projects.length) context.addIssue({ code: z.ZodIssueCode.custom, path: ["projects"], message: "اختر مشروعًا منشورًا واحدًا على الأقل قبل تفعيل الصفحة" });
+  const known = new Set(value.projects.map((p) => p.projectId));
+  value.doors.forEach((door, i) => {
+    if (door.projectId && !known.has(door.projectId)) context.addIssue({ code: z.ZodIssueCode.custom, path: ["doors", i, "projectId"], message: "باب مربوط بمشروع غير موجود في قائمة المشاريع أعلاه" });
+  });
+});
+
+export function parseRamadanLandingSettings(value: unknown): RamadanLandingSettings {
+  if (value == null) return structuredClone(DEFAULT_RAMADAN_LANDING_SETTINGS);
+  const parsed = ramadanLandingSettingsSchema.safeParse(value);
+  if (!parsed.success) throw new Error("RAMADAN_LANDING_SETTINGS_INVALID");
+  return parsed.data;
+}

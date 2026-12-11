@@ -2,8 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 const read = (p: string) => fs.readFileSync(p, "utf8");
+// 2026-12-11: this wizard's page moved from the bare "/ramadan" slug (now the new "رمضان" landing
+// page instead) to its own canonical "ramadan-schedule" route  see ramadan-schedule-route.test.ts
+// for the route rename itself. Everything else this file pins (the wizard component, the header,
+// the layout) is unaffected, since only the page's own address changed.
 test("Ramadan page: hidden until switched on, every locale has its texts, the bank returns Ramadan plans to it", () => {
-  const page = read("app/[locale]/ramadan/page.tsx");
+  const page = read("app/[locale]/ramadan-schedule/page.tsx");
   assert.match(page, /if \(!settings\.enabled && !admin\) notFound\(\);/);
   assert.match(page, /robots: settings\.enabled \? undefined : \{ index: false, follow: false \}/);
   const ar = JSON.parse(read("i18n/messages/ar.json")).ramadan;
