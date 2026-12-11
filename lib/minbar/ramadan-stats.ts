@@ -3,7 +3,13 @@
  * donations (the API route reads them; this file is tested without a database).
  */
 export type StatsPlan = { id: string; status: string; hasCard: boolean; createdAt: Date; donorId: string | null; scheduleRule: unknown };
-export type StatsDonation = { subscriptionId: string | null; status: string; amountUSD: number | null; billingReason?: string | null };
+export type StatsDonation = {
+  subscriptionId: string | null; status: string; amountUSD: number | null; billingReason?: string | null;
+  /** When the charge actually happened  used to place it on the Ramadan calendar for collectedPerDay. */
+  createdAt?: Date;
+  /** Project split of a REAL charge (as recorded on the donation, not the plan's own target split). */
+  items?: { campaignId: string; amountUSD: number | null }[];
+};
 export type RamadanStats = {
   confirmed: number; awaitingCard: number; stopped: number; ended: number; donors: number;
   scheduledTotal: number; collected: number; failedCharges: number;
@@ -12,13 +18,28 @@ export type RamadanStats = {
   /** What schedules that are no longer running collected; kept apart so it does not read as progress of the current ones. */
   endedCollected: number;
   perDay: number[]; slot: { fajr: number; maghrib: number }; intent: { self: number; parents: number; other: number };
+  /** What was actually charged on each Ramadan day  any plan, running or not; the $1 card check excluded, same as `collected`. */
+  collectedPerDay: number[];
   projects: { id: string; total: number }[];
+  /** Real charges per project (same scope as collectedPerDay), alongside each project's expected `total` above. */
+  collectedByProject: { id: string; total: number }[];
 };
 
 type Rule = { days?: { day: number; amount: number }[]; slot?: string; intent?: string; projectIds?: string[] };
 const asRule = (value: unknown): Rule => (value && typeof value === "object" ? (value as Rule) : {});
 
-export function ramadanStats(plans: StatsPlan[], donations: StatsDonation[]): RamadanStats {
+/** Which Ramadan day (1-30) a real charge's date falls on, by whole UTC calendar days since 1 Ramadan  the
+ * same "day n = startDate + n - 1" the donor page and the scheduler use. null outside the 30 days. */
+function ramadanDayNumber(startDate: string, at: Date): number | null {
+  const [y, m, d] = startDate.split("-").map(Number);
+  const start = Date.UTC(y, m - 1, d);
+  const atUTC = Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
+  const n = Math.round((atUTC - start) / 86_400_000) + 1;
+  return n >= 1 && n <= 30 ? n : null;
+}
+
+/** `startDate` is 1 Ramadan ("YYYY-MM-DD"), to place a real charge's date on the 30-day calendar. Omit it (e.g. an old caller, or tests not exercising the new breakdowns) and both new breakdowns come back all zero  never a crash. */
+export function ramadanStats(plans: StatsPlan[], donations: StatsDonation[], startDate?: string): RamadanStats {
   const confirmedPlans = plans.filter((p) => p.hasCard && p.status === "ACTIVE");
   const perDay = Array.from({ length: 30 }, () => 0);
   const slot = { fajr: 0, maghrib: 0 }, intent = { self: 0, parents: 0, other: 0 };
@@ -40,6 +61,22 @@ export function ramadanStats(plans: StatsPlan[], donations: StatsDonation[]): Ra
   const round = (v: number) => Math.round(v * 100) / 100;
   const running = new Set(confirmedPlans.map((p) => p.id)), paid = mine.filter((d) => d.status === "PAID");
   const sum = (rows: StatsDonation[]) => round(rows.reduce((s, d) => s + (d.amountUSD ?? 0), 0));
+
+  // Real charges, any plan (running or finished)  retrospective ("what actually came in on day n"),
+  // unlike `perDay` above which is only the CURRENT schedule of still-running plans. The $1 card
+  // check is excluded, same as `collected`, so it never reads as a day's or a project's donation.
+  const realCharges = paid.filter((d) => d.billingReason !== null);
+  const collectedPerDay = Array.from({ length: 30 }, () => 0);
+  if (startDate) for (const d of realCharges) {
+    const n = d.createdAt && ramadanDayNumber(startDate, d.createdAt);
+    if (n) collectedPerDay[n - 1] += d.amountUSD ?? 0;
+  }
+  const collectedProjects = new Map<string, number>();
+  for (const d of realCharges) for (const item of d.items ?? []) {
+    if (!item.campaignId) continue;
+    collectedProjects.set(item.campaignId, (collectedProjects.get(item.campaignId) ?? 0) + (item.amountUSD ?? 0));
+  }
+
   return {
     confirmed: confirmedPlans.length,
     awaitingCard: plans.filter((p) => !p.hasCard && p.status === "ACTIVE").length,
@@ -54,6 +91,8 @@ export function ramadanStats(plans: StatsPlan[], donations: StatsDonation[]): Ra
     endedCollected: sum(paid.filter((d) => !running.has(d.subscriptionId!))),
     failedCharges: mine.filter((d) => d.status === "FAILED").length,
     perDay: perDay.map(round), slot, intent,
+    collectedPerDay: collectedPerDay.map(round),
     projects: [...projects].map(([id, total]) => ({ id, total: round(total) })).sort((a, b) => b.total - a.total),
+    collectedByProject: [...collectedProjects].map(([id, total]) => ({ id, total: round(total) })).sort((a, b) => b.total - a.total),
   };
 }
