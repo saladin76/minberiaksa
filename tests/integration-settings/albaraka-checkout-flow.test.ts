@@ -13,6 +13,7 @@ import { albarakaCheckoutMode, isMixedRecurringCheckout } from "../../lib/donati
 import { albaraka3DLinkageError } from "../../lib/donations/albaraka-3d-verification";
 import { bankRequestsAuthentication } from "../../lib/donations/authentication-recovery";
 import { paymentPublicOrigin } from "../../lib/payment-public-origin";
+import { miaPath } from "../../lib/minbar/routes";
 
 const id = "111111111111111111111111", order = "0123456789ABCDEF0123";
 const cfg: bank.AlbarakaConfig = { merchantNo: "900000001", terminalNo: "90000002", posnetId: "900000003", encKey: "test-key-never-live", tdsUrl: "https://bank.invalid/3d", serviceUrl: "https://bank.invalid/api", useOOS: false, useJokerVadaa: false };
@@ -81,6 +82,7 @@ function fixture(options: { cardVerification?: boolean; fresh?: boolean; recurri
     "@/lib/donations/albaraka-3d-verification": { albaraka3DLinkageError },
     "@/lib/donations/subscription-card-verification": { completeSubscriptionCardVerification: async () => { if (options.cardVerification === undefined) throw new Error("Donation callback must not verify a replacement card"); calls.cardVerifications++; return {ok: options.cardVerification, subscriptionId: "3".repeat(24)}; } },
     "@/lib/locales": { isValidLocale: (locale: string) => ["ar", "en", "tr"].includes(locale) },
+    "@/lib/minbar/routes": { miaPath },
     "@/lib/donations/access-token": { withDonationToken: (path: string, token: string | null) => path + (token ? "?t=" + token : "") },
     "@/lib/payment-gateway": { parseMainGateway: (value: string) => value },
     "@/lib/security/card-attempts": { checkCardAttempt: async () => ({ ok: true }) },
