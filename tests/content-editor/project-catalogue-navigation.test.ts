@@ -61,7 +61,7 @@ test("renamed CMS slugs keep their roles and old hash bookmarks while archived r
   assert.equal(result.some(row => row.key.startsWith("category:")), false);
 });
 test("the actual catalogue renders dedicated pages as navigable links, and region filters as buttons with counts", () => {
-  const loaded = { exports: {} as { default: React.ComponentType<{ projects: unknown[]; slides: unknown[]; filters: ProjectFilterOption[] }> } };
+  const loaded = { exports: {} as { default: React.ComponentType<{ locale: string; initialProjects: unknown[]; initialHasMore: boolean; totalCount: number; slides: unknown[]; filters: ProjectFilterOption[] }> } };
   const Empty = () => null;
   const dependencies: Record<string, unknown> = {
     react: React, "react/jsx-runtime": jsx, "@/lib/content-editor/project-order": projectOrder,
@@ -74,6 +74,10 @@ test("the actual catalogue renders dedicated pages as navigable links, and regio
     "@/components/minbar/banners/TravelBanner": { default: Empty },
     "@/components/minbar/banners/IbadanBanner": { default: Empty },
     "./CategoryIcons": { default: Empty }, "./ProjectsHero": { default: Empty },
+    // ProjectsPage now fetches its next page from the server instead of
+    // slicing an in-memory array; this test only renders the first,
+    // server-supplied page, so the fetch itself is never exercised.
+    axios: { default: { get: async () => ({ data: { items: [], hasMore: false } }) } },
   };
   for (const dependency of Object.values(dependencies)) {
     if (dependency && typeof dependency === "object" && "default" in dependency) Object.assign(dependency, { __esModule: true });
@@ -81,7 +85,7 @@ test("the actual catalogue renders dedicated pages as navigable links, and regio
   const source = ts.transpileModule(fs.readFileSync("components/minbar/projects/ProjectsPage.tsx", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
   vm.runInNewContext(source, { module: loaded, exports: loaded.exports, require: (name: string) => { assert.ok(name in dependencies, name); return dependencies[name]; } });
   const filters = buildCatalogueNavigation("ar", fixture("ar"), null, labels("ar"));
-  const html = renderToStaticMarkup(React.createElement(loaded.exports.default, { projects: [], slides: [], filters }));
+  const html = renderToStaticMarkup(React.createElement(loaded.exports.default, { locale: "ar", initialProjects: [], initialHasMore: false, totalCount: 0, slides: [], filters }));
   assert.equal((html.match(/<a\b[^>]*data-filter-key=/g) || []).length, 4);
   assert.equal((html.match(/<button\b[^>]*data-filter-key=/g) || []).length, 4);
   assert.equal((html.match(/class="proj-cat-count"/g) || []).length, 4);
