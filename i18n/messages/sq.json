@@ -2658,7 +2658,9 @@
     "successCta": "View my schedule",
     "failedTitle": "The schedule was not completed",
     "failedBody": "The bank did not confirm the card and nothing was charged. You can try again.",
-    "failedCta": "Try again"
+    "failedCta": "Try again",
+    "existingPlanTitle": "Tashmë keni një plan aktiv për Ramazanin",
+    "existingPlanBody": "Plani juaj është {total} i shpërndarë në {days} ditë. Mund ta shikoni dhe ndryshoni nga llogaria juaj."
   },
   "giftPage": {
     "metaTitle": "Gift a charity to someone you love",
@@ -2893,7 +2895,8 @@
       "aria": "Lidhje të shpejta",
       "bank": "Llogaritë tona bankare",
       "gift": "Dhuro një donacion",
-      "zakat": "Jepni zekatin tuaj"
+      "zakat": "Jepni zekatin tuaj",
+      "ramadan": "Plani i Ramazanit"
     },
     "donorLogin": {
       "loadFailed": "Metodat e hyrjes nuk u ngarkuan.",

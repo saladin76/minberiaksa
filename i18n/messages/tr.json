@@ -45,7 +45,8 @@
       "aria": "Hızlı bağlantılar",
       "bank": "Banka hesaplarımız",
       "gift": "Bağış hediye et",
-      "zakat": "Zekâtını ver"
+      "zakat": "Zekâtını ver",
+      "ramadan": "Ramazan Planı"
     },
     "donorLogin": {
       "loadFailed": "Giriş yöntemleri yüklenemedi.",
@@ -3732,7 +3733,9 @@
     "successCta": "Planımı göster",
     "failedTitle": "Plan tamamlanamadı",
     "failedBody": "Banka kartı doğrulamadı ve hiçbir tutar çekilmedi. Tekrar deneyebilirsiniz.",
-    "failedCta": "Tekrar dene"
+    "failedCta": "Tekrar dene",
+    "existingPlanTitle": "Zaten aktif bir Ramazan planınız var",
+    "existingPlanBody": "Planınız {days} gün süresince toplam {total}. Hesabınızdan inceleyip düzenleyebilirsiniz."
   },
   "giftPage": {
     "metaTitle": "Sevdiğinize bir sadaka hediye edin",

@@ -2658,7 +2658,9 @@
     "successCta": "View my schedule",
     "failedTitle": "The schedule was not completed",
     "failedBody": "The bank did not confirm the card and nothing was charged. You can try again.",
-    "failedCta": "Try again"
+    "failedCta": "Try again",
+    "existingPlanTitle": "Anda sudah mempunyai jadual Ramadan yang aktif",
+    "existingPlanBody": "Jadual anda bernilai {total} sepanjang {days} hari. Anda boleh menyemak dan mengubahnya dari akaun anda."
   },
   "giftPage": {
     "metaTitle": "Gift a charity to someone you love",
@@ -2893,7 +2895,8 @@
       "aria": "Pautan pantas",
       "bank": "Akaun bank kami",
       "gift": "Hadiahkan derma",
-      "zakat": "Tunaikan zakat anda"
+      "zakat": "Tunaikan zakat anda",
+      "ramadan": "Jadual Ramadan"
     },
     "donorLogin": {
       "loadFailed": "Kaedah log masuk tidak dapat dimuatkan.",

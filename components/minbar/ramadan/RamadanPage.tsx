@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { SavedCardPicker, type SavedCardOption } from "@/components/minbar/checkout/SavedCardPicker";
 import { withLatn } from "@/lib/i18n/latn";
 import { ZONE_CITIES } from "@/lib/donations/ramadan-schedule";
+import { useMinbarMoney } from "@/hooks/useMinbarMoney";
 
 type Settings = { amounts: number[]; doubleLast10: boolean; startDate: string; hijriYear: number; startConfirmed: boolean };
 type Project = { id: string; title: string; note: string };
@@ -25,7 +26,11 @@ const moonCx = (n: number) => (n <= 15 ? 8 + (n / 15) * 14 : -6 + ((n - 15) / 15
 export default function RamadanPage({ locale, signedIn, preview, settings, projects }: { locale: string; signedIn: boolean; preview: boolean; settings: Settings; projects: Project[] }) {
   const t = useTranslations("ramadan"), tc = useTranslations("cart");
   const days = useMemo(() => Array.from({ length: 30 }, (_, i) => dayInfo(settings.startDate, i + 1, locale)), [settings.startDate, locale]);
-  const [draft, setDraft] = useState<Draft>({ step: 1, plans: ["all"], picked: null, amount: settings.amounts[1] ?? settings.amounts[0] ?? 50, customAmount: "", doubleLast10: settings.doubleLast10, overrides: {}, projectIds: projects[0] ? [projects[0].id] : [], intent: "parents", onBehalf: "", slot: "maghrib", remind: true });
+  // No preset plan is picked up front (owner, 2026-12-11): a fresh visitor must choose their own
+  // days before any amount shows anywhere on the page  not start on "all 30 days" with a default
+  // total already displayed as if it were theirs.
+  const [draft, setDraft] = useState<Draft>({ step: 1, plans: [], picked: null, amount: settings.amounts[1] ?? settings.amounts[0] ?? 50, customAmount: "", doubleLast10: settings.doubleLast10, overrides: {}, projectIds: projects[0] ? [projects[0].id] : [], intent: "parents", onBehalf: "", slot: "maghrib", remind: true });
+  const [existingPlan, setExistingPlan] = useState<{ total: number; daysCount: number } | null | undefined>(undefined);
   const [sheet, setSheet] = useState<{ day: number; amount: number } | null>(null);
   const [cards, setCards] = useState<SavedCardOption[]>([]), [cardId, setCardId] = useState(""), [number, setNumber] = useState(""), [expiry, setExpiry] = useState(""), [holder, setHolder] = useState(""), [cvc, setCvc] = useState(""), [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [done, setDone] = useState<"success" | "failed" | null>(null);
@@ -53,6 +58,17 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
     fetch("/api/credit-cards", { signal: controller.signal, cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((data) => { if (!controller.signal.aborted && Array.isArray(data?.cards)) { setCards(data.cards); if (data.cards[0]) setCardId(data.cards[0].id); } }).catch(() => {});
     return () => controller.abort();
   }, [draft.step, signedIn, wide]);
+  // A signed-in donor who already has a confirmed Ramadan plan must see THEIR real total, never
+  // the calendar's default pre-filled one (owner, 2026-12-11).
+  useEffect(() => {
+    if (!signedIn) { setExistingPlan(null); return; }
+    const controller = new AbortController();
+    fetch("/api/ramadan/plans", { signal: controller.signal, cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => { if (!controller.signal.aborted) setExistingPlan(data?.plan ? { total: data.plan.total, daysCount: data.plan.daysCount } : null); })
+      .catch(() => { if (!controller.signal.aborted) setExistingPlan(null); });
+    return () => controller.abort();
+  }, [signedIn]);
 
   const planDays = (k: PlanKey) => days.filter((d) => k === "all" || (k === "fridays" && d.friday) || (k === "last10" && d.last10) || (k === "witr" && d.witr)).map((d) => d.n);
   const selected = useMemo(() => new Set(draft.picked ?? draft.plans.flatMap(planDays)), [draft.picked, draft.plans, days]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -61,8 +77,10 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
   const amountFor = (n: number) => draft.overrides[n] ?? base(n);
   const sorted = [...selected].sort((a, b) => a - b);
   const total = sorted.reduce((s, n) => s + amountFor(n), 0);
-  // "$50" as everywhere on the site (the Arabic currency format gave "US$", which bidi turned into "$US").
-  const money = (v: number) => "$" + new Intl.NumberFormat("en-US", { maximumFractionDigits: v % 1 ? 2 : 0 }).format(v);
+  // Owner, 2026-12-11: amounts must follow the visitor's chosen currency, like everywhere else on
+  // the site  the stored numbers are USD; this hook converts and formats them (and sidesteps the
+  // bidi bug a plain Intl currency formatter has in Arabic, "US$" reading as "$US").
+  const { format: money } = useMinbarMoney();
   const city = (ZONE_CITIES[tz] && locale === "ar") ? ZONE_CITIES[tz].cityAr : tz.split("/").pop()!.replace(/_/g, " ");
   const chosen = projects.filter((p) => draft.projectIds.includes(p.id));
 
@@ -162,6 +180,21 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
         <h1 style={{ margin: 0, fontSize: 24, fontWeight: 900, color: done === "success" ? RED : INK }}>{done === "success" ? t("successTitle") : t("failedTitle")}</h1>
         <p style={{ margin: 0, color: MUTED, lineHeight: 1.9 }}>{done === "success" ? t("successBody") : t("failedBody")}</p>
         <a href={done === "success" ? `/${locale}/profile?tab=subscriptions` : `/${locale}/ramadan`} style={{ marginTop: 8, display: "inline-flex", justifyContent: "center", alignItems: "center", minHeight: 52, borderRadius: 14, background: RED, color: "#fff", fontWeight: 800, textDecoration: "none" }}>{done === "success" ? t("successCta") : t("failedCta")}</a>
+      </div>
+    </main>
+  );
+
+  // A donor who already has a confirmed plan sees THEIR real total here, never the wizard's
+  // default calendar (owner, 2026-12-11). `undefined` means still checking  render nothing rather
+  // than flash the default wizard first.
+  if (existingPlan === undefined) return null;
+  if (existingPlan) return (
+    <main dir={locale === "ar" || locale === "ur" ? "rtl" : "ltr"} style={{ background: CREAM, minHeight: "70vh", padding: "48px 16px" }}>
+      <div style={{ ...card, maxWidth: 520, margin: "0 auto", textAlign: "center", padding: 28, display: "flex", flexDirection: "column", gap: 12 }}>
+        <svg width="56" height="56" viewBox="0 0 34 34" style={{ margin: "0 auto" }} aria-hidden="true"><path d="M21.5 9.5a8.5 8.5 0 1 0 3 12.6A7 7 0 1 1 21.5 9.5z" fill={GOLD} /></svg>
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 900, color: RED }}>{t("existingPlanTitle")}</h1>
+        <p style={{ margin: 0, color: MUTED, lineHeight: 1.9 }}>{t("existingPlanBody", { total: money(existingPlan.total), days: existingPlan.daysCount })}</p>
+        <a href={`/${locale}/profile?tab=subscriptions`} style={{ marginTop: 8, display: "inline-flex", justifyContent: "center", alignItems: "center", minHeight: 52, borderRadius: 14, background: RED, color: "#fff", fontWeight: 800, textDecoration: "none" }}>{t("successCta")}</a>
       </div>
     </main>
   );
@@ -336,9 +369,17 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
 
       <div style={{ maxWidth: 640, margin: "0 auto", padding: "18px 16px", display: "flex", flexDirection: "column", gap: 16 }}>
         {draft.step === 1 ? <>
-          <section style={{ borderRadius: 20, padding: 18, background: `radial-gradient(130% 120% at 90% 0%, ${BRICK} 0%, ${RED} 70%)`, color: "#FFF6EA", textAlign: "center", display: "flex", flexDirection: "column", gap: 8 }}>
-            <p style={{ margin: 0, fontFamily: "Amiri, serif", fontSize: 20, lineHeight: 2, color: "#F6D08B", textWrap: "balance" }}>﴿شَهْرُ رَمَضَانَ الَّذِي أُنزِلَ فِيهِ الْقُرْآنُ<br />هُدًى لِّلنَّاسِ وَبَيِّنَاتٍ مِّنَ الْهُدَىٰ وَالْفُرْقَانِ﴾</p>
-            <span style={{ fontSize: 12, color: "#EBCFB9" }}>{t("verseRef")}</span>
+          <section style={{ borderRadius: 20, padding: 18, background: `radial-gradient(130% 120% at 90% 0%, ${BRICK} 0%, ${RED} 70%)`, color: "#FFF6EA", textAlign: "center", display: "flex", flexDirection: "column", gap: 14 }}>
+            <div>
+              {/* No manual <br/>: it was tuned for the wide hero's width and broke the line badly
+                  on phones. textWrap: balance alone picks a clean wrap for whatever width this is. */}
+              <p style={{ margin: 0, fontFamily: "Amiri, serif", fontSize: 17, lineHeight: 1.9, color: "#F6D08B", textWrap: "balance" }}>﴿شَهْرُ رَمَضَانَ الَّذِي أُنزِلَ فِيهِ الْقُرْآنُ هُدًى لِّلنَّاسِ وَبَيِّنَاتٍ مِّنَ الْهُدَىٰ وَالْفُرْقَانِ﴾</p>
+              <span style={{ fontSize: 12, color: "#EBCFB9" }}>{t("verseRef")}</span>
+            </div>
+            <div style={{ borderTop: "1px solid rgba(255,255,255,.14)", paddingTop: 12 }}>
+              <p style={{ margin: 0, fontFamily: "Amiri, serif", fontSize: 15, lineHeight: 1.8, color: "#FFF6EA", textWrap: "balance" }}>«كان رسولُ الله ﷺ أجودَ الناس وكان أجودَ ما يكون في رمضان»</p>
+              <span style={{ fontSize: 12, color: "#EBCFB9" }}>{t("hadithRef")}</span>
+            </div>
           </section>
           <section style={{ ...card, display: "flex", flexDirection: "column", gap: 8 }}>
             <h1 style={{ margin: 0, fontSize: 19, fontWeight: 900 }}>{t("introTitle")}</h1>

@@ -2658,7 +2658,9 @@
     "successCta": "View my schedule",
     "failedTitle": "The schedule was not completed",
     "failedBody": "The bank did not confirm the card and nothing was charged. You can try again.",
-    "failedCta": "Try again"
+    "failedCta": "Try again",
+    "existingPlanTitle": "すでに有効なラマダーンの予定があります",
+    "existingPlanBody": "{days}日間で合計{total}の予定です。アカウントから確認・変更できます。"
   },
   "giftPage": {
     "metaTitle": "Gift a charity to someone you love",
@@ -2893,7 +2895,8 @@
       "aria": "クイックリンク",
       "bank": "銀行口座",
       "gift": "寄付を贈る",
-      "zakat": "ザカートを納める"
+      "zakat": "ザカートを納める",
+      "ramadan": "ラマダーンの予定"
     },
     "donorLogin": {
       "loadFailed": "ログイン方法を読み込めませんでした。",

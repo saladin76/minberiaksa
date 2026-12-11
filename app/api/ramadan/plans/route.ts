@@ -19,6 +19,32 @@ const noStore = { "Cache-Control": "no-store, private" };
 const RAMADAN_VERIFICATION_USD = 1;
 
 /**
+ * The signed-in donor's own confirmed Ramadan plan, if any  so the page can show their real
+ * total instead of the calendar's default pre-filled amounts (owner, 2026-12-11: a donor whose
+ * real plan was $800 was seeing the page's $2,000 default). `lastBillingDate` is null until the
+ * plan's 1 USD verification charge actually settles (see albaraka-settlement.ts), so a plan still
+ * waiting on that never counts as "already scheduled" here.
+ */
+export async function GET() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return NextResponse.json({ plan: null }, { headers: noStore });
+  const sub = await prisma.subscription.findFirst({
+    where: { donorId: session.user.id, frequency: "RAMADAN", status: "ACTIVE", lastBillingDate: { not: null } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, nextBillingDate: true, consentSnapshot: true },
+  });
+  const snapshot = sub?.consentSnapshot as { total?: number; days?: unknown[]; hijriYear?: number } | null | undefined;
+  if (!sub || !snapshot || !Array.isArray(snapshot.days) || !snapshot.days.length) return NextResponse.json({ plan: null }, { headers: noStore });
+  return NextResponse.json({ plan: {
+    id: sub.id,
+    total: typeof snapshot.total === "number" ? snapshot.total : 0,
+    daysCount: snapshot.days.length,
+    hijriYear: typeof snapshot.hijriYear === "number" ? snapshot.hijriYear : null,
+    nextChargeAt: sub.nextBillingDate ? sub.nextBillingDate.toISOString() : null,
+  } }, { headers: noStore });
+}
+
+/**
  * Creates a Ramadan plan and its first instalment: a 1 USD donation to the same projects, which
  * the page pays through /api/albaraka/3d/initiate (3D + Sale, the path a Friday plan's first
  * instalment uses). Settlement makes the plan live and keeps its first Ramadan day; the scheduler

@@ -48,7 +48,8 @@
       "aria": "Liens rapides",
       "bank": "Nos comptes bancaires",
       "gift": "Offrir un don",
-      "zakat": "Versez votre zakat"
+      "zakat": "Versez votre zakat",
+      "ramadan": "Plan de Ramadan"
     },
     "donorLogin": {
       "loadFailed": "Impossible de charger les méthodes de connexion.",
@@ -3732,7 +3733,9 @@
     "successCta": "Voir mon programme",
     "failedTitle": "Le programme n'a pas été finalisé",
     "failedBody": "La banque n'a pas confirmé la carte et rien n'a été débité. Vous pouvez réessayer.",
-    "failedCta": "Réessayer"
+    "failedCta": "Réessayer",
+    "existingPlanTitle": "Vous avez déjà un plan de Ramadan actif",
+    "existingPlanBody": "Votre plan est de {total} réparti sur {days} jours. Vous pouvez le consulter et le modifier depuis votre compte."
   },
   "giftPage": {
     "metaTitle": "Offrez une aumône à une personne que vous aimez",

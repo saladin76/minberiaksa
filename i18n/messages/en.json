@@ -185,7 +185,8 @@
       "aria": "Quick links",
       "bank": "Our bank accounts",
       "gift": "Gift a donation",
-      "zakat": "Pay your zakat"
+      "zakat": "Pay your zakat",
+      "ramadan": "Ramadan Giving"
     },
     "donorLogin": {
       "loadFailed": "Could not load sign-in methods.",
@@ -3732,7 +3733,9 @@
     "successCta": "View my schedule",
     "failedTitle": "The schedule was not completed",
     "failedBody": "The bank did not confirm the card and nothing was charged. You can try again.",
-    "failedCta": "Try again"
+    "failedCta": "Try again",
+    "existingPlanTitle": "You already have an active Ramadan schedule",
+    "existingPlanBody": "Your schedule is {total} over {days} days. You can review and change it from your account."
   },
   "giftPage": {
     "metaTitle": "Gift a charity to someone you love",

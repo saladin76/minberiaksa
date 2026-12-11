@@ -2658,7 +2658,9 @@
     "successCta": "View my schedule",
     "failedTitle": "The schedule was not completed",
     "failedBody": "The bank did not confirm the card and nothing was charged. You can try again.",
-    "failedCta": "Try again"
+    "failedCta": "Try again",
+    "existingPlanTitle": "U heeft al een actief Ramadan-schema",
+    "existingPlanBody": "Uw schema is {total} verspreid over {days} dagen. U kunt het bekijken en wijzigen via uw account."
   },
   "giftPage": {
     "metaTitle": "Gift a charity to someone you love",
@@ -2893,7 +2895,8 @@
       "aria": "Snelle links",
       "bank": "Onze bankrekeningen",
       "gift": "Schenk een donatie",
-      "zakat": "Betaal uw zakat"
+      "zakat": "Betaal uw zakat",
+      "ramadan": "Ramadan-schema"
     },
     "donorLogin": {
       "loadFailed": "Inlogmethoden konden niet worden geladen.",

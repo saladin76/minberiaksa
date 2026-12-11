@@ -2658,7 +2658,9 @@
     "successCta": "View my schedule",
     "failedTitle": "The schedule was not completed",
     "failedBody": "The bank did not confirm the card and nothing was charged. You can try again.",
-    "failedCta": "Try again"
+    "failedCta": "Try again",
+    "existingPlanTitle": "您已经有一个有效的斋月计划",
+    "existingPlanBody": "您的计划为{total}，分{days}天扣款。您可以在账户中查看和修改。"
   },
   "giftPage": {
     "metaTitle": "Gift a charity to someone you love",
@@ -2893,7 +2895,8 @@
       "aria": "快捷链接",
       "bank": "我们的银行账户",
       "gift": "赠送捐款",
-      "zakat": "缴纳天课"
+      "zakat": "缴纳天课",
+      "ramadan": "斋月计划"
     },
     "donorLogin": {
       "loadFailed": "无法加载登录方式。",

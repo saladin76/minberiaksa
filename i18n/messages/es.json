@@ -45,7 +45,8 @@
       "aria": "Accesos rápidos",
       "bank": "Nuestras cuentas bancarias",
       "gift": "Regala una donación",
-      "zakat": "Paga tu zakat"
+      "zakat": "Paga tu zakat",
+      "ramadan": "Plan de Ramadán"
     },
     "donorLogin": {
       "loadFailed": "No se pudieron cargar los métodos de acceso.",
@@ -3732,7 +3733,9 @@
     "successCta": "View my schedule",
     "failedTitle": "The schedule was not completed",
     "failedBody": "The bank did not confirm the card and nothing was charged. You can try again.",
-    "failedCta": "Try again"
+    "failedCta": "Try again",
+    "existingPlanTitle": "Ya tienes un plan de Ramadán activo",
+    "existingPlanBody": "Tu plan es de {total} repartido en {days} días. Puedes verlo y modificarlo desde tu cuenta."
   },
   "giftPage": {
     "metaTitle": "Gift a charity to someone you love",
