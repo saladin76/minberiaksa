@@ -2,6 +2,7 @@
  * Ramadan scheduling results for the dashboard, as a pure aggregation over plans and their
  * donations (the API route reads them; this file is tested without a database).
  */
+import { ramadanChargeAt, type RamadanSlot } from "../donations/ramadan-schedule";
 export type StatsPlan = { id: string; status: string; hasCard: boolean; createdAt: Date; donorId: string | null; scheduleRule: unknown };
 export type StatsDonation = {
   subscriptionId: string | null; status: string; amountUSD: number | null; billingReason?: string | null;
@@ -25,17 +26,41 @@ export type RamadanStats = {
   collectedByProject: { id: string; total: number }[];
 };
 
-type Rule = { days?: { day: number; amount: number }[]; slot?: string; intent?: string; projectIds?: string[] };
+type Rule = { days?: { day: number; amount: number }[]; slot?: string; intent?: string; projectIds?: string[]; lat?: unknown; lng?: unknown };
 const asRule = (value: unknown): Rule => (value && typeof value === "object" ? (value as Rule) : {});
 
-/** Which Ramadan day (1-30) a real charge's date falls on, by whole UTC calendar days since 1 Ramadan  the
- * same "day n = startDate + n - 1" the donor page and the scheduler use. null outside the 30 days. */
+/** Which Ramadan day (1-30) a real charge's date falls on, by whole UTC calendar days since 1 Ramadan.
+ * Fallback only (see matchScheduledDay): a plan with no stored lat/lng/slot to recompute its real
+ * charge times from. null outside the 30 days. */
 function ramadanDayNumber(startDate: string, at: Date): number | null {
   const [y, m, d] = startDate.split("-").map(Number);
   const start = Date.UTC(y, m - 1, d);
   const atUTC = Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
   const n = Math.round((atUTC - start) / 86_400_000) + 1;
   return n >= 1 && n <= 30 ? n : null;
+}
+
+/**
+ * Which of a plan's scheduled days a real charge actually belongs to, from the SAME prayer-time
+ * calculation that scheduled it (ramadanChargeAt)  not a naive UTC calendar-day offset from 1
+ * Ramadan. A Fajr or Maghrib charge far from UTC noon (e.g. Maghrib west of the date line) can
+ * land, as a UTC instant, on the calendar day before or after that day's own civil date; bucketing
+ * by the charge's raw UTC date then silently puts it on the wrong day, or outside the 30 days
+ * entirely (caught in review on PR #369). Matches to the closest scheduled instant, and only
+ * within 18 hours of it  far enough to absorb the charge's own offset from Fajr/Maghrib, not so
+ * far it matches an unrelated day.
+ */
+function matchScheduledDay(days: { day: number; amount: number }[], slot: unknown, lat: unknown, lng: unknown, startDate: string, at: Date): number | null {
+  if (slot !== "fajr" && slot !== "maghrib") return null;
+  if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  let best: { day: number; diff: number } | null = null;
+  for (const d of days) {
+    if (!Number.isInteger(d?.day) || d.day < 1 || d.day > 30) continue;
+    const chargedAt = ramadanChargeAt({ kind: "ramadan", hijriYear: 0, days, slot: slot as RamadanSlot, lat, lng }, startDate, d.day);
+    const diff = Math.abs(chargedAt.getTime() - at.getTime());
+    if (!best || diff < best.diff) best = { day: d.day, diff };
+  }
+  return best && best.diff <= 18 * 3_600_000 ? best.day : null;
 }
 
 /** `startDate` is 1 Ramadan ("YYYY-MM-DD"), to place a real charge's date on the 30-day calendar. Omit it (e.g. an old caller, or tests not exercising the new breakdowns) and both new breakdowns come back all zero  never a crash. */
@@ -66,9 +91,13 @@ export function ramadanStats(plans: StatsPlan[], donations: StatsDonation[], sta
   // unlike `perDay` above which is only the CURRENT schedule of still-running plans. The $1 card
   // check is excluded, same as `collected`, so it never reads as a day's or a project's donation.
   const realCharges = paid.filter((d) => d.billingReason !== null);
+  const planById = new Map(plans.map((p) => [p.id, p]));
   const collectedPerDay = Array.from({ length: 30 }, () => 0);
   if (startDate) for (const d of realCharges) {
-    const n = d.createdAt && ramadanDayNumber(startDate, d.createdAt);
+    if (!d.createdAt) continue;
+    const planRule = d.subscriptionId ? asRule(planById.get(d.subscriptionId)?.scheduleRule) : {};
+    const days = Array.isArray(planRule.days) ? planRule.days : [];
+    const n = matchScheduledDay(days, planRule.slot, planRule.lat, planRule.lng, startDate, d.createdAt) ?? ramadanDayNumber(startDate, d.createdAt);
     if (n) collectedPerDay[n - 1] += d.amountUSD ?? 0;
   }
   const collectedProjects = new Map<string, number>();

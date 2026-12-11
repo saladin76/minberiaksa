@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ramadanStats } from "../../lib/minbar/ramadan-stats";
+import { ramadanChargeAt, ramadanDate, type RamadanRule } from "../../lib/donations/ramadan-schedule";
 
 const rule = (days: [number, number][], extra: Record<string, unknown> = {}) => ({ kind: "ramadan", days: days.map(([day, amount]) => ({ day, amount })), slot: "maghrib", intent: "self", projectIds: ["a", "b"], ...extra });
 
@@ -39,6 +40,23 @@ test("Ramadan results: what actually came in, by day and by project, counts any 
   assert.ok(s.collectedPerDay.slice(2).every((v) => v === 0));
   assert.deepEqual(s.collectedByProject.find((p) => p.id === "a"), { id: "a", total: 65 });
   assert.deepEqual(s.collectedByProject.find((p) => p.id === "b"), { id: "b", total: 25 });
+});
+
+test("Ramadan results: a charge that crosses UTC midnight (Maghrib far west of the date line) is still placed on its own scheduled day, not the day before/after", () => {
+  // Reviewer finding on PR #369: bucketing a real charge by its own raw UTC calendar date put it on
+  // the wrong Ramadan day whenever the charge's actual instant fell on a different UTC date than the
+  // day label's civil date  which a Maghrib charge far west of the date line (e.g. American Samoa)
+  // reliably does. This plan's day 5 is built to trigger exactly that crossing.
+  const start = "2027-02-08";
+  const samoaRule: RamadanRule = { kind: "ramadan", hijriYear: 1448, slot: "maghrib", lat: -14.27, lng: -170.7, days: [{ day: 5, amount: 30 }] };
+  const chargedAt = ramadanChargeAt(samoaRule, start, 5);
+  // Confirm this really does cross midnight UTC relative to day 5's own civil date (otherwise the test proves nothing).
+  assert.notEqual(chargedAt.toISOString().slice(0, 10), ramadanDate(start, 5));
+  const plans = [{ id: "p1", status: "ACTIVE", hasCard: true, createdAt: new Date(), donorId: "u1", scheduleRule: { kind: "ramadan", slot: "maghrib", lat: -14.27, lng: -170.7, days: [{ day: 5, amount: 30 }], intent: "self", projectIds: ["a"] } }];
+  const donations = [{ subscriptionId: "p1", status: "PAID", amountUSD: 30, billingReason: "subscription_cycle", createdAt: chargedAt, items: [{ campaignId: "a", amountUSD: 30 }] }];
+  const s = ramadanStats(plans, donations, start);
+  assert.equal(s.collectedPerDay[4], 30, "day 5's own charge must land on day 5");
+  assert.equal(s.collectedPerDay.reduce((a, b) => a + b, 0), 30, "and nowhere else");
 });
 
 test("Ramadan results: without a startDate, collectedPerDay is simply never computed (no crash)", () => {
