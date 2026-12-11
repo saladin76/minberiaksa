@@ -4,6 +4,7 @@ import { paymentPublicOrigin } from "@/lib/payment-public-origin";
 import { donationFieldEmpty, donationWhereAll } from "@/lib/donations/mongo-null";
 import { albaraka3DLinkageError } from "@/lib/donations/albaraka-3d-verification";
 import { isValidLocale } from "@/lib/locales";
+import { miaPath } from "@/lib/minbar/routes";
 import { prisma } from "@/lib/prisma";
 import {
   ALBARAKA_PAYMENT_MAC_PARAMS,
@@ -87,7 +88,7 @@ export async function POST(req: NextRequest) {
     try {
       const v = await prisma.subscriptionCardVerification.findUnique({ where: { id: verificationId }, select: { frequency: true, subscriptionId: true } });
       if (v?.frequency === "RAMADAN") {
-        const ok = target.searchParams.get("cardUpdate") === "success", back = new URL(`/${locale}/ramadan`, origin);
+        const ok = target.searchParams.get("cardUpdate") === "success", back = new URL(miaPath("ramadanSchedule", locale), origin);
         back.searchParams.set("scheduled", ok ? "success" : "failed"); back.searchParams.set("planId", v.subscriptionId);
         if (ok) back.searchParams.set("verificationId", verificationId);
         return NextResponse.redirect(back, 303);

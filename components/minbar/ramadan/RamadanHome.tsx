@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { miaPath } from "@/lib/minbar/routes";
 
 /**
  * Ramadan scheduling on the homepage: a banner (top banner slot) and a section. Shown only when
@@ -8,7 +9,7 @@ import { useTranslations } from "next-intl";
  */
 const RED = "#7A2419", BRICK = "#AB422F", GOLD = "#CD8B2B", CREAM = "#FBF6EE";
 type Props = { locale: string; hijriYear: number; daysLeft: number; startLabel: string; startDate: string };
-const href = (locale: string) => `/${locale}/ramadan`;
+const href = (locale: string) => miaPath("ramadanSchedule", locale);
 const STYLE = `
 .mr-banner{position:relative;overflow:hidden;color:#FFF6EA;background:radial-gradient(120% 140% at 85% 0%,${BRICK} 0%,${RED} 55%,#4E150D 100%)}
 .mr-banner-in{position:relative;max-width:1240px;margin:0 auto;padding:56px 32px;display:flex;align-items:center;gap:40px}
