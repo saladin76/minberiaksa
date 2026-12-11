@@ -23,7 +23,13 @@ import { prisma } from "@/lib/prisma";
  * row that completes in the instant between the scan and the write is never clobbered.
  */
 export const STUCK_RENDERED_THRESHOLD_MS = 20 * 60 * 1000; // 20 minutes: well past the 3.5-minute run budget and 5-minute campaign lease.
-export const STUCK_RENDERED_ERROR_MESSAGE = "STUCK_RENDERED_RECOVERED";
+// Flipping a stuck row to FAILED tells us nothing about whether the provider actually
+// received it before the crash  that is exactly the uncertainty checkRetryRecipient
+// already guards against for SEND_THREW/NETWORK_ERROR/TIMEOUT/HTTP_5xx (it refuses to
+// retry and reports DELIVERY_OUTCOME_UNCERTAIN instead). Using that same prefix here,
+// rather than inventing an unrelated label, means a recovered row gets that guard too
+// instead of looking like an ordinary, safely-retryable failure.
+export const STUCK_RENDERED_ERROR_MESSAGE = "DELIVERY_OUTCOME_UNCERTAIN: stuck RENDERED row recovered after timeout";
 
 export type StuckRenderedRecoveryResult = { scanned: number; recovered: string[] };
 

@@ -66,6 +66,24 @@ function loadModule(f: ReturnType<typeof fixture>) {
   return load<StuckModule>("lib/communication/stuck-delivery-recovery.ts", { "@/lib/prisma": { prisma: f.prisma } });
 }
 
+test("the recovery error message is treated as an uncertain outcome by the retry guard, not a safely-retryable failure", () => {
+  // A process crash that stranded the row at RENDERED could have happened either before
+  // or after the provider actually accepted the message  flipping it to FAILED here says
+  // nothing about which. checkRetryRecipient (retry-recipient-guard.ts) already refuses to
+  // retry SEND_THREW/NETWORK_ERROR/TIMEOUT/HTTP_5xx for exactly that reason, reporting
+  // DELIVERY_OUTCOME_UNCERTAIN instead of resending blindly; this pins that the recovered
+  // row's own error message carries that same prefix, so it gets that guard too rather
+  // than looking like an ordinary failure that is safe to retry.
+  const guardSource = readFileSync("lib/communication/retry-recipient-guard.ts", "utf8");
+  const match = guardSource.match(/\/\^\(([^)]+)\)\(\?:\\b\|:\)\//);
+  assert.ok(match, "expected checkRetryRecipient's uncertain-outcome prefix regex");
+  const prefixPattern = new RegExp(`^(${match![1]})(?:\\b|:)`);
+  const { STUCK_RENDERED_ERROR_MESSAGE } = load<{ STUCK_RENDERED_ERROR_MESSAGE: string }>(
+    "lib/communication/stuck-delivery-recovery.ts", { "@/lib/prisma": { prisma: {} } },
+  );
+  assert.match(STUCK_RENDERED_ERROR_MESSAGE, prefixPattern);
+});
+
 test("a RENDERED row older than the threshold is flipped to FAILED with the distinguishing error message", async () => {
   const old = new Date(Date.now() - 30 * 60 * 1000);
   const f = fixture([{ id: "d1", status: "RENDERED", createdAt: old }]);

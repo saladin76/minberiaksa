@@ -436,7 +436,7 @@ export async function dispatchDonationPaid(donationId: string): Promise<void> {
   try {
     const donation = await prisma.donation.findUnique({ where: { id: donationId }, select: { donorId: true, amount: true, amountUSD: true, currency: true, subscriptionId: true, paymentMethod: true, provider: true, locale: true } });
     if (!donation) return;
-    try { await upsertProfileForUser(donation.donorId, { donationLocale: donation.locale }); } catch { console.error("dispatchDonationPaid profile sync failed", { donationId }); }
+    try { await upsertProfileForUser(donation.donorId, { donationLocale: donation.locale, confirmedPaidDonation: true }); } catch { console.error("dispatchDonationPaid profile sync failed", { donationId }); }
     const paidCount = await prisma.donation.count({ where: { donorId: donation.donorId, status: "PAID" } });
     if (paidCount === 1) await dispatchEvent("FIRST_DONATION", { donationId });
     try {

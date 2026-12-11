@@ -81,7 +81,7 @@ function fixture(existingProfile: ProfileRow | null, user: Partial<{ email: stri
     },
   };
   const service = load<{
-    upsertProfileForUser: (userId: string, opts?: { donationLocale?: string | null }) => Promise<{ ok: boolean; data?: ProfileRow }>;
+    upsertProfileForUser: (userId: string, opts?: { donationLocale?: string | null; confirmedPaidDonation?: boolean }) => Promise<{ ok: boolean; data?: ProfileRow }>;
   }>("lib/communication/donor-communication-profile-service.ts", {
     "@/lib/prisma": { prisma },
     "@/lib/audit-log": { writeAuditLog: async () => {} },
@@ -94,7 +94,7 @@ function fixture(existingProfile: ProfileRow | null, user: Partial<{ email: stri
 
 test("a complaint-suppressed donor is reactivated for marketing on their next confirmed donation", async () => {
   const f = fixture({ id: "p1", userId: "donor-1", emailOptIn: false, doNotContact: true, consentSource: "elastic-email:complaint" });
-  const result = await f.service.upsertProfileForUser("donor-1");
+  const result = await f.service.upsertProfileForUser("donor-1", { confirmedPaidDonation: true });
   assert.equal(result.ok, true);
   assert.equal(result.data?.emailOptIn, true);
   assert.equal(result.data?.doNotContact, false);
@@ -110,7 +110,7 @@ test("a complaint-suppressed donor is reactivated for marketing on their next co
 
 test("a hard-bounce-suppressed donor is reactivated the same way", async () => {
   const f = fixture({ id: "p1", userId: "donor-1", emailOptIn: false, doNotContact: false, consentSource: "elastic-email:hard-bounce" });
-  const result = await f.service.upsertProfileForUser("donor-1");
+  const result = await f.service.upsertProfileForUser("donor-1", { confirmedPaidDonation: true });
   assert.equal(result.data?.emailOptIn, true);
   assert.equal(result.data?.consentSource, "donation-reactivated");
   assert.equal(f.suppressionDeletes.length, 1);
@@ -118,7 +118,7 @@ test("a hard-bounce-suppressed donor is reactivated the same way", async () => {
 
 test("an explicit unsubscribe is never reactivated by a new donation", async () => {
   const f = fixture({ id: "p1", userId: "donor-1", emailOptIn: false, doNotContact: false, consentSource: "elastic-email:unsubscribe" });
-  const result = await f.service.upsertProfileForUser("donor-1");
+  const result = await f.service.upsertProfileForUser("donor-1", { confirmedPaidDonation: true });
   assert.equal(result.data?.emailOptIn, false);
   assert.equal(result.data?.consentSource, "elastic-email:unsubscribe");
   assert.equal(f.suppressionDeletes.length, 0);
@@ -126,7 +126,7 @@ test("an explicit unsubscribe is never reactivated by a new donation", async () 
 
 test("an admin-set doNotContact (consentSource \"dashboard\") is never lifted by a new donation", async () => {
   const f = fixture({ id: "p1", userId: "donor-1", emailOptIn: false, doNotContact: true, consentSource: "dashboard" });
-  const result = await f.service.upsertProfileForUser("donor-1");
+  const result = await f.service.upsertProfileForUser("donor-1", { confirmedPaidDonation: true });
   assert.equal(result.data?.doNotContact, true);
   assert.equal(result.data?.emailOptIn, false);
   assert.equal(result.data?.consentSource, "dashboard");
@@ -150,7 +150,20 @@ test("a brand-new profile (no prior row) is created without touching the reactiv
 
 test("a complaint-suppressed donor with no email on file is reactivated in the profile without a suppression-list call", async () => {
   const f = fixture({ id: "p1", userId: "donor-1", emailOptIn: false, doNotContact: true, consentSource: "elastic-email:complaint" }, { email: null });
-  const result = await f.service.upsertProfileForUser("donor-1");
+  const result = await f.service.upsertProfileForUser("donor-1", { confirmedPaidDonation: true });
   assert.equal(result.data?.emailOptIn, true);
+  assert.equal(f.suppressionDeletes.length, 0);
+});
+
+test("a routine, non-donation sync (admin profile edit, smart-send) never reactivates a suppressed donor", async () => {
+  // This is the call upsertProfileForUser gets from app/api/users/[id]/route.ts
+  // (an admin editing a donor's own profile fields) and from the WhatsApp
+  // smart-send route  neither represents a confirmed paid donation, so neither
+  // may pass confirmedPaidDonation, and the suppression must survive untouched.
+  const f = fixture({ id: "p1", userId: "donor-1", emailOptIn: false, doNotContact: true, consentSource: "elastic-email:complaint" });
+  const result = await f.service.upsertProfileForUser("donor-1");
+  assert.equal(result.data?.emailOptIn, false);
+  assert.equal(result.data?.doNotContact, true);
+  assert.equal(result.data?.consentSource, "elastic-email:complaint");
   assert.equal(f.suppressionDeletes.length, 0);
 });

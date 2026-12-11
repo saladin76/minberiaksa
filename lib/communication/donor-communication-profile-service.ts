@@ -97,7 +97,7 @@ export type ProfileSyncResult =
  */
 export async function upsertProfileForUser(
   userId: string,
-  opts?: { donationLocale?: string | null }
+  opts?: { donationLocale?: string | null; confirmedPaidDonation?: boolean }
 ): Promise<ProfileSyncResult> {
   if (!process.env.DATABASE_URL) return { ok: false, status: 503, error: "DATABASE_URL is not configured." };
   try {
@@ -139,8 +139,15 @@ export async function upsertProfileForUser(
     // is never touched here: setProfileConsent always stamps its own
     // consentSource ("dashboard" by default), so it never matches these two
     // automatic markers and this reset can never undo a deliberate admin action.
-    const resettableSuppression =
-      existing?.consentSource === "elastic-email:complaint" || existing?.consentSource === "elastic-email:hard-bounce";
+    //
+    // upsertProfileForUser is also called from routine, non-donation paths  an
+    // admin editing a donor's profile fields, or staff opening smart-send  to
+    // keep the profile's own name/phone/locale/count columns in sync. Those calls
+    // must never reactivate a suppressed donor on their own; only the donation-paid
+    // dispatcher passes confirmedPaidDonation: true, since only it represents the
+    // event the policy actually names.
+    const resettableSuppression = opts?.confirmedPaidDonation === true &&
+      (existing?.consentSource === "elastic-email:complaint" || existing?.consentSource === "elastic-email:hard-bounce");
     const reactivation = resettableSuppression
       ? { emailOptIn: true, doNotContact: false, consentSource: "donation-reactivated", lastConsentAt: new Date() }
       : {};
