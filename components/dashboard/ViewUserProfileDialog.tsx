@@ -49,6 +49,7 @@ import { userHasDashboardPermission } from "@/lib/dashboard/permissions";
 import type { UserProfileCardData } from "@/lib/dashboard/user-profile-card";
 import DonorAccountInvitation from "@/components/dashboard/DonorAccountInvitation";
 import DonorContactStatus from "@/components/dashboard/DonorContactStatus";
+import { DonorGatewayOverride } from "@/components/dashboard/DonorGatewayOverride";
 import { resolveUserCountry } from "@/lib/dashboard/resolve-user-country";
 import {
   GENDER_LABEL_AR,
@@ -476,10 +477,13 @@ export function ViewUserProfileDialog({
                 />
               </div>
 
-              {/* Every donation of this donor; the default view is the successful rows «الإجمالي» sums. */}
-              <UserDonationsTable userId={user.id} formatMoney={formatMoney} />
+              {/* `detailed` expands each row to a receipt/certificate preview and its message history
+                  the same view the full donor file gives, so this quick look doesn't hide the donor's
+                  documents behind a second trip to "الملف الكامل". */}
+              <UserDonationsTable userId={user.id} formatMoney={formatMoney} detailed />
               {user.role === "DONOR" && <DonorAccountInvitation userId={user.id} />}
             {user.role === "DONOR" && <DonorContactStatus userId={user.id} />}
+            {user.role === "DONOR" && viewerIsAdmin && <DonorGatewayOverride userId={user.id} />}
 
               {/* Two-column info */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
