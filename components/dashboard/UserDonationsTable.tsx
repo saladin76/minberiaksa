@@ -246,15 +246,26 @@ export function UserDonationsTable({
           <ExternalLink className="h-3.5 w-3.5" />{dt("تفاصيل التبرع")}
         </a>
         {r.outcome === "SUCCESS" && (
-          <a href={`/api/receipts/${r.id}`} target="_blank" rel="noopener noreferrer" data-open-receipt className="inline-flex min-h-9 items-center gap-1 rounded border bg-background px-3 font-semibold text-brand hover:bg-slate-50">
+          <a href={`/api/receipts/${r.id}?inline=1`} target="_blank" rel="noopener noreferrer" data-open-receipt className="inline-flex min-h-9 items-center gap-1 rounded border bg-background px-3 font-semibold text-brand hover:bg-slate-50">
             <FileText className="h-3.5 w-3.5" />{dt("الإيصال")}
           </a>
         )}
-        {(r.certificates ?? []).filter((c) => c.id).map((c) => (
-          <a key={c.serial} href={`/api/certificates/issued/${c.id}/preview`} target="_blank" rel="noopener noreferrer" data-open-certificate className="inline-flex min-h-9 items-center gap-1 rounded border bg-background px-3 font-semibold text-amber-800 hover:bg-amber-50">
-            <FileText className="h-3.5 w-3.5" />{c.type === "THANKS" ? dt("شهادة شكر") : dt("شهادة الوقف")}
-          </a>
-        ))}
+        {(r.certificates ?? []).map((c) => {
+          // These are the donation's own certificates (model `Certificate`, issued automatically on
+          // confirmation)  not the dashboard's separate manually-issued documents (`IssuedCertificate`),
+          // so they are read back through the same routes the donor's own success/account pages use
+          // (`/api/certificates/thanks/:donationId`, `/api/certificates/waqf/:certificateId`), never
+          // through `/api/certificates/issued/:id/preview`, which only knows the manual kind and 404s on
+          // these ids (caught in review on PR #375: the admin session already grants both routes access,
+          // via `authorizeDonationAccess`'s own "revenue" check, with no token needed here).
+          const href = c.type === "THANKS" ? `/api/certificates/thanks/${r.id}?inline=1` : c.id ? `/api/certificates/waqf/${c.id}?inline=1` : null;
+          if (!href) return null;
+          return (
+            <a key={c.serial} href={href} target="_blank" rel="noopener noreferrer" data-open-certificate className="inline-flex min-h-9 items-center gap-1 rounded border bg-background px-3 font-semibold text-amber-800 hover:bg-amber-50">
+              <FileText className="h-3.5 w-3.5" />{c.type === "THANKS" ? dt("شهادة شكر") : dt("شهادة الوقف")}
+            </a>
+          );
+        })}
       </div>
       {r.deliveries === undefined ? null : r.deliveries.length === 0 ? (
         <p className="text-slate-500" data-no-deliveries>{dt("لا توجد رسالة مسجّلة عن هذا التبرع.")}</p>
