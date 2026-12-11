@@ -5868,6 +5868,13 @@ div:has(> .rc-seg) { flex-wrap: wrap; }
 .mia-topstrip__in { max-width: 1240px; margin: 0 auto; padding: 0 24px; height: 34px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; overflow-x: auto; scrollbar-width: none; }
 .mia-topstrip__in::-webkit-scrollbar { display: none; }
 .mia-topstrip a { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; height: 26px; border-radius: 999px; color: #fff; font-size: 12.5px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+/* The nowrap above doesn't inherit onto the label itself in every browser, so a long
+   translation (French, mainly) can still wrap its own span to two lines; with the
+   row's own height fixed and its content vertically centered, that pushes the first
+   line up past the top of the (often sticky) header instead of just scrolling
+   sideways, which the row is already set up for (overflow-x: auto). Setting it here
+   too keeps every label on one line, so the row truly never grows past its height. */
+.mia-topstrip a span { white-space: nowrap; }
 .mia-topstrip a:hover, .mia-topstrip a:focus-visible { background: rgba(255, 255, 255, .09); }
 .mia-topstrip a svg { color: #D39A27; flex: 0 0 auto; }
 .mia-topstrip a + a::before { content: ""; position: absolute; inset-inline-start: -2px; top: 7px; bottom: 7px; width: 1px; background: rgba(255, 255, 255, .22); }
