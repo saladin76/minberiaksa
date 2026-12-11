@@ -123,8 +123,12 @@ try{
   await expect(page.locator('[data-project-id]')).toHaveCount(3);assert.deepEqual(await identities(),ids);checks++;
   // Category switching now fetches its page from the server instead of slicing an
   // in-memory array, so wait for the new card count before reading identities.
-  await page.getByRole('button',{name:'Category A',exact:false}).click();await expect(page.locator('[data-project-id]')).toHaveCount(2);assert.deepEqual(await identities(),[ids[1],ids[0]]);checks++;
-  await page.getByRole('button',{name:'Category B',exact:false}).click();await expect(page.locator('[data-project-id]')).toHaveCount(2);assert.deepEqual(await identities(),[ids[0],ids[2]]);checks++;
+  // Both categories resolve to 2 cards, so waiting only on the count can pass
+  // before this click's own fetch has actually landed (it would still be
+  // true from the previous category). Wait on the first card's identity
+  // instead - that assertion keeps retrying until the new page is in.
+  await page.getByRole('button',{name:'Category A',exact:false}).click();await expect(page.locator('[data-project-id]').first()).toHaveAttribute('data-project-id',ids[1]);assert.deepEqual(await identities(),[ids[1],ids[0]]);checks++;
+  await page.getByRole('button',{name:'Category B',exact:false}).click();await expect(page.locator('[data-project-id]').first()).toHaveAttribute('data-project-id',ids[0]);assert.deepEqual(await identities(),[ids[0],ids[2]]);checks++;
   const profileLinks=page.locator(`a[href='/${locale}/profile?tab=donations']`);assert.ok(await profileLinks.count()>=2);await profileLinks.filter({visible:true}).first().click();await expect(page.locator('aside button[aria-current="page"]')).toContainText(messages[locale].Profile.nav.donations);assert.equal(new URL(page.url()).searchParams.get('tab'),'donations');checks++;
   await page.goto(`${origin}/${locale}/profile?tab=donations&lang=${locale}&profileMode=stats`);
   const months=page.getByRole('group',{name:messages[locale].Profile.donations.recurringGivingMonths,exact:true});

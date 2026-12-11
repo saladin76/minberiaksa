@@ -13,6 +13,7 @@ import TravelBanner from "@/components/minbar/banners/TravelBanner";
 import IbadanBanner from "@/components/minbar/banners/IbadanBanner";
 import CategoryIcon from "./CategoryIcons";
 import ProjectsHero, { type ProjectSlide } from "./ProjectsHero";
+import { PAGE_SIZE } from "@/lib/minbar/project-page-size";
 
 /**
  * Projects catalogue  ported from `Minbar/المشاريع.dc.html`.
@@ -44,7 +45,6 @@ import ProjectsHero, { type ProjectSlide } from "./ProjectsHero";
  * link to their own page and are set apart in gold.
  */
 
-export const PAGE_SIZE = 6;
 const ALL_KEY = "all";
 
 export interface ProjectsPageProps {
@@ -97,10 +97,16 @@ export default function ProjectsPage({ locale, initialProjects, initialHasMore, 
 
   const selectCategory = useCallback((key: string) => {
     setCategory(key);
+    // Bump this on every switch, cache hit or not: it's what tells an
+    // in-flight request from a category left a moment ago that it's been
+    // superseded. Skipping the bump on a cache hit (switching back to a
+    // category already loaded while another one is still fetching) left
+    // that older fetch's requestId matching the current one, so it could
+    // still land after this cached page was shown and overwrite it.
+    const requestId = ++requestIdRef.current;
     const cached = pagesRef.current.get(key);
     if (cached) { setPage(cached); return; }
     setLoading(true);
-    const requestId = ++requestIdRef.current;
     fetchPage(key, 0)
       .then((result) => {
         if (requestIdRef.current !== requestId) return; // superseded by a later switch

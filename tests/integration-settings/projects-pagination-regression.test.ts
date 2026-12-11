@@ -45,6 +45,13 @@ test("GET /api/minbar/projects/page: bounded limit, optional category, cache hea
 
 test("bagislar/page.tsx: first paint is one bounded page, not the whole catalogue", () => {
   const src = read("app/[locale]/bagislar/page.tsx");
+  // PAGE_SIZE comes from a plain shared module, not a re-export of a "use
+  // client" component's named export  the latter is not a value Next.js's
+  // React Server Components build is guaranteed to pass through to a server
+  // module, and silently resolving to undefined would clamp the server's
+  // first page to one project instead of six.
+  assert.match(src, /import \{ PAGE_SIZE \} from "@\/lib\/minbar\/project-page-size";/);
+  assert.doesNotMatch(src, /import ProjectsPage, \{ PAGE_SIZE \}/);
   assert.match(src, /listProjectsPage\(locale, \{ limit: PAGE_SIZE \}\)/);
   assert.match(src, /listProjectCategoryIndex\(\)/);
   assert.match(src, /initialProjects=\{firstPage\.items\}/);
@@ -55,9 +62,16 @@ test("bagislar/page.tsx: first paint is one bounded page, not the whole catalogu
   assert.doesNotMatch(src, /listProjects\(locale\)[^,]/);
 });
 
+test("PAGE_SIZE lives in its own plain module, not re-exported from a client component", () => {
+  const src = read("lib/minbar/project-page-size.ts");
+  assert.match(src, /export const PAGE_SIZE = 6;/);
+  assert.doesNotMatch(src, /^"use client";/m);
+  assert.doesNotMatch(src, /^import "server-only";/m);
+});
+
 test("ProjectsPage: fetches further pages itself instead of slicing an in-memory array", () => {
   const src = read("components/minbar/projects/ProjectsPage.tsx");
-  assert.match(src, /export const PAGE_SIZE = 6;/);
+  assert.match(src, /import \{ PAGE_SIZE \} from "@\/lib\/minbar\/project-page-size";/);
   assert.match(src, /totalCount: number/);
   assert.match(src, /axios\.get<\{ items: MinbarProject\[\]; hasMore: boolean \}>\("\/api\/minbar\/projects\/page"/);
   // Per-category results are cached client-side so flipping back to a filter
@@ -66,4 +80,9 @@ test("ProjectsPage: fetches further pages itself instead of slicing an in-memory
   // No more client-side array slicing of a full in-memory project list.
   assert.doesNotMatch(src, /filtered\.slice\(0, limit\)/);
   assert.doesNotMatch(src, /projects: MinbarProject\[\];/);
+  // requestId is bumped on every switch, including a cache hit: otherwise
+  // switching back to an already-loaded category while another one is still
+  // fetching leaves that older fetch's requestId matching the current one,
+  // and it can still land afterward and overwrite the cached page just shown.
+  assert.match(src, /const requestId = \+\+requestIdRef\.current;\s*\n\s*const cached = pagesRef\.current\.get\(key\);/);
 });

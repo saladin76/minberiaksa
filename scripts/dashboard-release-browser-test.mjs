@@ -91,7 +91,9 @@ try {
     await page.getByRole("button", { name: ui(locale, "تحديث"), exact: true }).click(); await expect(accountSelect).toHaveValue(second); checks++;
     slowPaid = true; await accountSelect.selectOption(id); await accountSelect.selectOption(second); await page.waitForTimeout(400); await expect(accountSelect).toHaveValue(second); assert.equal(await page.getByText("Paid plan", { exact: true }).count(), 0); checks++; slowPaid = false;
     await open("catalogue"); await page.locator('[data-filter-key="programme:' + second + '"]').click(); await expect(page.locator("[data-project-id]")).toHaveCount(1); assert.equal(await page.locator("[data-project-id]").getAttribute("data-project-id"), second); checks++;
-    await page.locator('[data-filter-key="category:' + id + '"]').click(); await expect(page.locator("[data-project-id]")).toHaveCount(1); assert.equal(await page.locator("[data-project-id]").getAttribute("data-project-id"), id); checks++;
+    // The previous step also leaves exactly one card showing, so waiting only on the
+    // count can pass before this click's own fetch has landed. Wait on the identity.
+    await page.locator('[data-filter-key="category:' + id + '"]').click(); await expect(page.locator("[data-project-id]").first()).toHaveAttribute("data-project-id", id); checks++;
     await page.locator('[data-filter-key="category:empty"]').click(); await expect(page.locator("[data-project-id]")).toHaveCount(0); checks++;
     await open("donation"); await page.getByRole("button", { name: ui(locale, "متبرع جديد"), exact: true }).click();
     await page.getByPlaceholder(ui(locale, "مثال: أحمد محمد"), { exact: true }).fill("Offline fixture donor");

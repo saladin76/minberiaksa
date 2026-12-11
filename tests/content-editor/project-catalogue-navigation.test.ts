@@ -78,6 +78,7 @@ test("the actual catalogue renders dedicated pages as navigable links, and regio
     // slicing an in-memory array; this test only renders the first,
     // server-supplied page, so the fetch itself is never exercised.
     axios: { default: { get: async () => ({ data: { items: [], hasMore: false } }) } },
+    "@/lib/minbar/project-page-size": { PAGE_SIZE: 6 },
   };
   for (const dependency of Object.values(dependencies)) {
     if (dependency && typeof dependency === "object" && "default" in dependency) Object.assign(dependency, { __esModule: true });
