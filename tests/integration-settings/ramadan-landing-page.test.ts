@@ -8,7 +8,7 @@ import {
   type RamadanLandingSettings,
 } from "../../lib/minbar/ramadan-landing-settings";
 import { ramadanLandingSettingsSchema, parseRamadanLandingSettings } from "../../lib/minbar/ramadan-landing-settings-validation";
-import { ramadanDayToday } from "../../components/minbar/ramadan/RamadanLandingPage";
+import { ramadanDayToday } from "../../lib/minbar/ramadan-landing-day";
 
 // 2026-12-11: the new public "رمضان" landing page (hero/lanterns, quick-donate, the 30 doors,
 // project cards, the last-ten-nights Qadr block, the two Zakat calculators, last year's giving),

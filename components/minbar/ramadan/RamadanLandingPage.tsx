@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { miaPath } from "@/lib/minbar/routes";
 import { Button, StatMetric } from "@/components/minbar/ds";
 import { useMinbarMoney } from "@/hooks/useMinbarMoney";
+import { ramadanDayToday } from "@/lib/minbar/ramadan-landing-day";
 
 /**
  * The new public "رمضان" landing page (2026-12 PDF handoff: hero/lanterns,
@@ -39,15 +40,6 @@ export interface RamadanLandingPageProps {
   projects: RamadanLandingProject[];
   lastYear: { meals: number; baskets: number; zakatFamilies: number; fitrBeneficiaries: number; verified: boolean };
   whatsappNumber: string;
-}
-
-export function ramadanDayToday(startDate: string): number | null {
-  const [y, m, d] = startDate.split("-").map(Number);
-  const start = Date.UTC(y, m - 1, d);
-  const now = new Date();
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  const n = Math.floor((today - start) / 86_400_000) + 1;
-  return n >= 1 && n <= 30 ? n : null;
 }
 
 const Moon = () => (
