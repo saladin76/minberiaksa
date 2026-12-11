@@ -189,6 +189,21 @@ rm -rf "$BUILD_ROOT/.next-build"
   NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=6144" NEXT_DIST_DIR=.next-build npm run "$BUILD_SCRIPT"
 )
 
+# `npm run build` can exit 0 without a usable build: Next 16.4's "security"
+# upgrade nudge (experimental.agentUpgrade, on by default) has a retry path
+# that prints a normal-looking build summary and returns success while never
+# writing BUILD_ID. We now set agentUpgrade: false in next.config.ts, but
+# this check stays as a second line of defence against any build that
+# reports success without finishing — never swap one in.
+if [[ ! -f "$BUILD_ROOT/.next-build/BUILD_ID" ]]; then
+  echo "✗ build reported success but $BUILD_ROOT/.next-build/BUILD_ID is missing; not swapping"
+  rm -rf "$BUILD_ROOT/.next-build"
+  if [[ "$STAGED_DEPENDENCIES" == "1" && -d "$STAGE_APP" ]]; then
+    rm -rf "$STAGE_APP"
+  fi
+  exit 1
+fi
+
 if [[ "$STAGED_DEPENDENCIES" == "1" ]]; then
   echo "▶ activating lockfile-matched dependencies"
   rm -rf "$ROOT/.node_modules-previous"

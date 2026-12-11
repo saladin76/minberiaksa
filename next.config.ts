@@ -149,6 +149,15 @@ const nextConfig: NextConfig = {
     inlineCss: false,
     optimizePackageImports: ["lucide-react", "framer-motion", "motion", "@radix-ui/react-icons", "date-fns", "react-use"],
     optimizeCss: true,
+    // Next 16.4's "security" upgrade nudge runs during `next build` even in a
+    // non-interactive deploy. Reproduced locally: the nudge's retry path can
+    // make `next build` exit 0 and print a normal-looking build summary while
+    // never writing BUILD_ID, i.e. a "successful" build with no usable output.
+    // That incomplete build then gets swapped into the live `.next` by
+    // scripts/deploy-vps.sh, which only checks the exit code. Disabling the
+    // nudge removes the one known trigger for this; see the 2026-12 incident
+    // notes. https://nextjs.org/docs/app/api-reference/config/next-config-js/agentUpgrade
+    agentUpgrade: false,
   },
   // next-intl 3.26's plugin writes this alias to `experimental.turbo.resolveAlias`,
   // which Next 16 no longer reads  it moved to this top-level `turbopack` key, and
