@@ -265,11 +265,45 @@ export async function whatsappSentLast24Hours(): Promise<number> {
   }).catch(() => 0);
 }
 
+/**
+ * The two DB-backed checks below (used only here, on the actual send-gating
+ * path) deliberately do NOT swallow their own errors the way
+ * `campaignEmergencyStopEnabled`/`whatsappSentLast24Hours` do for dashboard
+ * display  those two exist so a transient read failure cannot silently
+ * report "not stopped" / "0 sent so far" as if it were a real, checked
+ * answer. A kill switch that fails open on a database hiccup is worse than
+ * one that is occasionally too cautious.
+ */
+async function emergencyStopOrThrow(): Promise<boolean> {
+  if (String(process.env.COMMUNICATION_CAMPAIGN_EMERGENCY_STOP ?? "").toLowerCase() === "true") return true;
+  const row = await prisma.communicationGlobalControl.findUnique({
+    where: { id: GLOBAL_CONTROL_ID },
+    select: { emergencyStop: true },
+  });
+  return row?.emergencyStop === true;
+}
+
+async function whatsappSentLast24HoursOrThrow(): Promise<number> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  return prisma.communicationDelivery.count({
+    where: { channel: "WHATSAPP", sentAt: { gte: since } },
+  });
+}
+
 export async function evaluateCampaignSendControls(
   campaign: Pick<CommunicationCampaign, "channel" | "metadata">,
 ): Promise<{ ok: true; controls: CampaignSendControls; remainingDaily: number | null } | { ok: false; controls: CampaignSendControls; reason: "EMERGENCY_STOP" | "PAUSED" | "QUIET_HOURS" | "SCHEDULED_STOP" | "DAILY_CAP_REACHED"; remainingDaily: number | null }> {
   const controls = campaignSendControls(campaign);
-  if (await campaignEmergencyStopEnabled()) return { ok: false, controls, reason: "EMERGENCY_STOP", remainingDaily: null };
+
+  let emergencyStop: boolean;
+  try {
+    emergencyStop = await emergencyStopOrThrow();
+  } catch (error) {
+    console.error("evaluateCampaignSendControls: emergency-stop check failed  failing CLOSED, not open", error);
+    return { ok: false, controls, reason: "EMERGENCY_STOP", remainingDaily: null };
+  }
+  if (emergencyStop) return { ok: false, controls, reason: "EMERGENCY_STOP", remainingDaily: null };
+
   if (controls.paused) return { ok: false, controls, reason: "PAUSED", remainingDaily: null };
   if (insideScheduledStop(controls)) return { ok: false, controls, reason: "SCHEDULED_STOP", remainingDaily: null };
   // Recipient-local quiet hours are evaluated inside the send walk for each donor.
@@ -278,7 +312,13 @@ export async function evaluateCampaignSendControls(
   }
 
   if (campaign.channel === "WHATSAPP" && controls.dailyCap > 0) {
-    const used = await whatsappSentLast24Hours();
+    let used: number;
+    try {
+      used = await whatsappSentLast24HoursOrThrow();
+    } catch (error) {
+      console.error("evaluateCampaignSendControls: WhatsApp daily-cap check failed  failing CLOSED, not uncapped", error);
+      return { ok: false, controls, reason: "DAILY_CAP_REACHED", remainingDaily: 0 };
+    }
     const remaining = Math.max(controls.dailyCap - used, 0);
     if (remaining <= 0) return { ok: false, controls, reason: "DAILY_CAP_REACHED", remainingDaily: 0 };
     return { ok: true, controls, remainingDaily: remaining };

@@ -59,7 +59,11 @@ const senderSchema = z.object({
 
 export async function GET() {
   const session = await getServerSession(authOptions);
-  const denied = requireAdminOrDashboardPermission(session, "messages");
+  // Read-only inventory of senders/routing rules: the same tier the dashboard
+  // page itself requires to even show this screen ("platformConnections"),
+  // not "messages"  support/inbox staff should not be able to enumerate
+  // which business numbers/addresses exist just by calling this directly.
+  const denied = requireAdminOrDashboardPermission(session, "platformConnections");
   if (denied) return denied;
 
   const [senders, rules, runtime] = await Promise.all([
@@ -97,7 +101,11 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
-  const denied = requireAdminOrDashboardPermission(session, "messages");
+  // Creating a sender repoints which number/address donors see  gated the
+  // same way the dashboard UI already gates this screen's "manage" actions
+  // (see SenderRoutingManager.tsx), not the much more common "messages"
+  // (inbox) permission.
+  const denied = requireAdminOrDashboardPermission(session, "platformConnectionsManage");
   if (denied) return denied;
 
   let body: unknown;

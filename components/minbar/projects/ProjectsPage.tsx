@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
+import axios from "axios";
 import { publicProjectFilters, type ProjectFilterOption } from "@/lib/minbar/project-filter-options";
 import type { MinbarProject } from "@/lib/minbar/projects";
 import ProjectDonateCard from "@/components/minbar/ProjectDonateCard";
@@ -12,7 +13,6 @@ import TravelBanner from "@/components/minbar/banners/TravelBanner";
 import IbadanBanner from "@/components/minbar/banners/IbadanBanner";
 import CategoryIcon from "./CategoryIcons";
 import ProjectsHero, { type ProjectSlide } from "./ProjectsHero";
-import { orderProjectsInCategory } from "@/lib/content-editor/project-order";
 
 /**
  * Projects catalogue  ported from `Minbar/المشاريع.dc.html`.
@@ -25,6 +25,15 @@ import { orderProjectsInCategory } from "@/lib/content-editor/project-order";
  * tabbing past the cards, a browser without IntersectionObserver  and is the
  * accessible name of what the scroll is doing.
  *
+ * Pages come from `/api/minbar/projects/page` rather than slicing an
+ * in-memory array: every published project used to load on first paint
+ * regardless of how far anyone scrolled (`app/[locale]/bagislar/page.tsx`
+ * used to call `listProjects(locale)` with no limit at all). The server
+ * still renders the first page (`initialProjects`/`initialHasMore`) so first
+ * paint and indexing are unchanged; everything past it is fetched here. A
+ * small per-category cache (`pagesRef`) means flipping between filters the
+ * reader already visited this session is instant, never a re-fetch.
+ *
  * Filters compare category **ids**, never displayed labels: comparing labels
  * detaches the filter from its state the moment the labels are translated (the
  * same trap the handoff calls out for the FAQ and frequency chips).
@@ -35,24 +44,88 @@ import { orderProjectsInCategory } from "@/lib/content-editor/project-order";
  * link to their own page and are set apart in gold.
  */
 
-const PAGE_SIZE = 6;
+export const PAGE_SIZE = 6;
+const ALL_KEY = "all";
 
 export interface ProjectsPageProps {
-  projects: MinbarProject[];
+  locale: string;
+  initialProjects: MinbarProject[];
+  initialHasMore: boolean;
   slides: ProjectSlide[];
   filters: ProjectFilterOption[];
+  /** Every published project, whatever category it's filed under (or none)
+   * the "all" chip's own count, which can't be recovered from the category
+   * filters alone (a project in zero categories is in none of their
+   * `projectIds`). */
+  totalCount: number;
 }
 
-export default function ProjectsPage({ projects, slides, filters }: ProjectsPageProps) {
+type CategoryPage = { items: MinbarProject[]; hasMore: boolean };
+
+export default function ProjectsPage({ locale, initialProjects, initialHasMore, slides, filters, totalCount }: ProjectsPageProps) {
   const tCommon = useTranslations("common");
   const tPageTitle = useTranslations("navigation");
   const tSystem = useTranslations("system");
   const tNavigation = useTranslations("projects.catalogueNavigation");
 
-  const [category, setCategory] = useState("all");
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [category, setCategory] = useState(ALL_KEY);
+  const [page, setPage] = useState<CategoryPage>({ items: initialProjects, hasMore: initialHasMore });
+  const [loading, setLoading] = useState(false);
 
-  const categories: ProjectFilterOption[] = useMemo(() => [{ key: "all", id: "all", kind: "category", slug: "all", order: -1, name: tSystem("allFilter"), icon: "layout-grid", projectIds: projects.map(project => project.id) }, ...publicProjectFilters(filters, Object.fromEntries(["gaza", "aqsa", "jerusalem", "zakat", "waqf", "restoration", "recurring"].map(key => [key, tNavigation(key)])))], [filters, projects, tSystem, tNavigation]);
+  /* Keeps every category the reader has already loaded this visit, so
+     switching back to one is instant. Seeded with the server's own first
+     page for "all"  never re-fetched just to go back to where we started. */
+  const pagesRef = useRef<Map<string, CategoryPage>>(new Map([[ALL_KEY, { items: initialProjects, hasMore: initialHasMore }]]));
+  /* Guards against a slow response for a filter the reader has since left
+     (switched again, or this component unmounted) overwriting newer state. */
+  const requestIdRef = useRef(0);
+
+  const categories: ProjectFilterOption[] = useMemo(() => [{ key: ALL_KEY, id: ALL_KEY, kind: "category", slug: ALL_KEY, order: -1, name: tSystem("allFilter"), icon: "layout-grid", projectIds: new Array(totalCount).fill("") }, ...publicProjectFilters(filters, Object.fromEntries(["gaza", "aqsa", "jerusalem", "zakat", "waqf", "restoration", "recurring"].map(key => [key, tNavigation(key)])))], [filters, totalCount, tSystem, tNavigation]);
+
+  const categoryIdFor = useCallback((key: string): string | undefined => {
+    if (key === ALL_KEY) return undefined;
+    return filters.find(option => option.key === key)?.id;
+  }, [filters]);
+
+  const fetchPage = useCallback(async (key: string, offset: number): Promise<CategoryPage> => {
+    const categoryId = categoryIdFor(key);
+    const { data } = await axios.get<{ items: MinbarProject[]; hasMore: boolean }>("/api/minbar/projects/page", {
+      params: { locale, limit: PAGE_SIZE, offset, ...(categoryId ? { category: categoryId } : {}) },
+    });
+    return { items: data.items, hasMore: data.hasMore };
+  }, [locale, categoryIdFor]);
+
+  const selectCategory = useCallback((key: string) => {
+    setCategory(key);
+    const cached = pagesRef.current.get(key);
+    if (cached) { setPage(cached); return; }
+    setLoading(true);
+    const requestId = ++requestIdRef.current;
+    fetchPage(key, 0)
+      .then((result) => {
+        if (requestIdRef.current !== requestId) return; // superseded by a later switch
+        pagesRef.current.set(key, result);
+        setPage(result);
+      })
+      .catch((err) => { console.error("Failed to load projects page", err); })
+      .finally(() => { if (requestIdRef.current === requestId) setLoading(false); });
+  }, [fetchPage]);
+
+  const loadMore = useCallback(() => {
+    if (loading || !page.hasMore) return;
+    setLoading(true);
+    const requestId = ++requestIdRef.current;
+    fetchPage(category, page.items.length)
+      .then((result) => {
+        if (requestIdRef.current !== requestId) return;
+        const merged: CategoryPage = { items: [...page.items, ...result.items], hasMore: result.hasMore };
+        pagesRef.current.set(category, merged);
+        setPage(merged);
+      })
+      .catch((err) => { console.error("Failed to load more projects", err); })
+      .finally(() => { if (requestIdRef.current === requestId) setLoading(false); });
+  }, [loading, page, category, fetchPage]);
+
   useEffect(() => {
     let hash: string; try { hash = decodeURIComponent(window.location.hash.slice(1)); } catch { return; }
     const match = filters.find(option => option.slug === hash || option.slug === `region-${hash}` || option.key === hash || option.hashes?.includes(hash));
@@ -62,35 +135,28 @@ export default function ProjectsPage({ projects, slides, filters }: ProjectsPage
       window.location.replace(target.pathname + target.search);
       return;
     }
-    if (match) { setCategory(match.key); setLimit(PAGE_SIZE); }
+    if (match) selectCategory(match.key);
+    // Only ever run once, against the page's starting hash  selectCategory
+    // intentionally excluded so a later programmatic state change does not
+    // re-trigger this redirect-or-switch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
-  const filtered = useMemo(() => {
-    if (category === "all") return projects;
-    const filter = filters.find(option => option.key === category);
-    const ids = new Set(filter?.projectIds ?? []);
-    const matching = projects.filter(project => ids.has(project.id));
-    return filter?.kind === "category" ? orderProjectsInCategory(matching, filter.id) : matching;
-  }, [projects, category, filters]);
-
-  const visible = filtered.slice(0, limit);
-  const remaining = Math.max(0, filtered.length - limit);
-  const hasMore = remaining > 0;
 
   /* The next page arrives when the sentinel is a viewport away, before the
      reader reaches the end  the gap they would have scrolled into is already
-     filled. The observer is rebuilt when the sentinel unmounts (nothing left)
-     and remounts (a filter change resets the limit). */
+     filled. The observer is rebuilt whenever the sentinel's presence changes
+     (nothing left to load, or a filter switch mounts a fresh one). */
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = sentinelRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) setLimit((n) => n + PAGE_SIZE); },
+      ([entry]) => { if (entry.isIntersecting) loadMore(); },
       { rootMargin: "0px 0px 100% 0px" }
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [hasMore, category]);
+  }, [page.hasMore, category, loadMore]);
 
   /* One bar, three roles: regions and categories filter in place
      (segmented); major projects and campaigns are links to their own page and
@@ -106,10 +172,7 @@ export default function ProjectsPage({ projects, slides, filters }: ProjectsPage
       data-cat={category === c.key ? "1" : ""}
       aria-pressed={category === c.key}
       aria-controls="all"
-      onClick={() => {
-        setCategory(c.key);
-        setLimit(PAGE_SIZE);
-      }}
+      onClick={() => selectCategory(c.key)}
       className={className}
     >
       <span className="proj-ico"><CategoryIcon name={c.icon} /></span>
@@ -186,28 +249,29 @@ export default function ProjectsPage({ projects, slides, filters }: ProjectsPage
 
       <section id="all" style={{ position: "relative", background: "transparent", padding: "46px 0 66px", overflow: "hidden" }}>
         <div style={{ position: "relative", maxWidth: 1240, margin: "0 auto", padding: "0 24px", display: "grid", gap: 24 }}>
-          {visible.length ? (
+          {page.items.length ? (
             <div className="proj-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: 22, justifyContent: "center" }}>
-              {visible.map((project) => (
+              {page.items.map((project) => (
                 <ProjectDonateCard key={project.slug} project={project} />
               ))}
             </div>
-          ) : (
+          ) : loading ? null : (
             /* The approved empty state, and the right one of the three: a
                reader who filtered their way here needs the filters cleared,
                not a link somewhere else. */
-            <NoResults onReset={() => setCategory("all")} />
+            <NoResults onReset={() => selectCategory(ALL_KEY)} />
           )}
 
-          {remaining > 0 ? (
+          {page.hasMore ? (
             <div ref={sentinelRef} style={{ display: "flex", justifyContent: "center", paddingTop: 26 }} aria-live="polite">
               <button
                 type="button"
-                onClick={() => setLimit((n) => n + PAGE_SIZE)}
+                onClick={loadMore}
+                disabled={loading}
                 className="proj-more"
-                style={{ height: 50, padding: "0 30px", borderRadius: 999, border: "1px solid var(--border)", background: "#fff", color: "var(--deep)", fontFamily: "inherit", fontSize: 15, fontWeight: 900, cursor: "pointer", transition: "all .18s ease" }}
+                style={{ height: 50, padding: "0 30px", borderRadius: 999, border: "1px solid var(--border)", background: "#fff", color: "var(--deep)", fontFamily: "inherit", fontSize: 15, fontWeight: 900, cursor: loading ? "default" : "pointer", transition: "all .18s ease", opacity: loading ? 0.6 : 1 }}
               >
-                {tCommon("loadMore", { count: remaining })}
+                {tCommon("loadMore", { count: PAGE_SIZE })}
               </button>
             </div>
           ) : null}

@@ -291,6 +291,9 @@ function engineHarness(options: EngineOptions = {}) {
       retryDefinitelyNotSent: retryHarness(donor).retryDefinitelyNotSent,
     },
     "./communication-runtime-types": { RETRYABLE_STATUSES: ["FAILED", "SKIPPED"], NON_RETRYABLE_TERMINAL: ["BOUNCED"], isCommunicationChannel: (channel: string) => ["EMAIL", "SMS", "WHATSAPP"].includes(channel) },
+    // delivery-retry-service.ts re-exports recoverStuckRenderedDeliveries from this sibling module;
+    // this harness never calls it, so a stub is enough to satisfy the module's own require.
+    "./stuck-delivery-recovery": { recoverStuckRenderedDeliveries: async () => ({ scanned: 0, recovered: [] }) },
   });
   return { engine, state: () => ({ held, sends, released, payload, lastQuery, events }) };
 }

@@ -242,7 +242,7 @@ const ProfilePage = () => {
       try {
         const res = await axios.get(`/api/users/${id}`);
         if (!cancelled) setUser(res.data.user as UserProfile);
-      } catch (err) {
+      } catch {
         if (!cancelled) setError(t("misc.failedToFetchUser"));
       } finally {
         if (!cancelled) setLoading(false);

@@ -109,7 +109,10 @@ async function channelEligibilityWhere(
 
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions);
-  const denied = requireAdminOrDashboardPermission(session, "messages");
+  // Full donor PII (name/email/phone/donation history) belongs to the
+  // dashboard's own donor-record permission, not the inbox/support-level
+  // "messages" permission that used to gate this search.
+  const denied = requireAdminOrDashboardPermission(session, "donors");
   if (denied) return denied;
   const sp = request.nextUrl.searchParams;
   const channel = sp.get("channel");
@@ -168,7 +171,8 @@ export async function GET(request: NextRequest) {
 /** GET and select-all share the same filtering and order. */
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
-  const denied = requireAdminOrDashboardPermission(session, "messages");
+  // Same PII exposure as GET above: gate behind "donors", not "messages".
+  const denied = requireAdminOrDashboardPermission(session, "donors");
   if (denied) return denied;
   let body: unknown;
   try { body = await request.json(); } catch { return reply({ ok: false, error: "Invalid JSON" }, 400); }

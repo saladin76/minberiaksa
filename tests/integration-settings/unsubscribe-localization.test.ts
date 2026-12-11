@@ -28,7 +28,7 @@ test("marketing email footers use a complete, distinct local copy in all 19 lang
   assert.equal(labels.size, 19);
 });
 test("unsubscribe GET is read-only and localized; form POST confirms in that language while API POST keeps JSON", async () => {
-  let allowed = true, writes = 0;
+  let allowed = true, writes = 0, applied = true;
   class Response {
     status: number; headers: Record<string, string>;
     constructor(public body: unknown, init: { status?: number; headers?: Record<string, string> } = {}) { this.status = init.status ?? 200; this.headers = init.headers ?? {}; }
@@ -36,7 +36,7 @@ test("unsubscribe GET is read-only and localized; form POST confirms in that lan
   }
   const route = load<{ GET: (request: unknown) => Promise<Response>; POST: (request: unknown) => Promise<Response> }>("app/api/communication/unsubscribe/route.ts", {
     "next/server": { NextResponse: Response }, "@/lib/communication/email-unsubscribe": { verifyEmailUnsubscribeToken: () => allowed },
-    "@/lib/communication/email-suppression": { suppressEmailRecipient: async () => { writes++; } },
+    "@/lib/communication/email-suppression": { suppressEmailRecipient: async () => { writes++; return { applied, userId: null, reason: "unsubscribe" }; } },
     "@/lib/communication/unsubscribe-copy": { emailUnsubscribeCopy },
   });
   const request = (locale: string, accept = "text/html") => ({ nextUrl: new URL(`https://example.test/api/communication/unsubscribe?email=fixture%40example.test&token=fixture-only&locale=${locale}`), headers: new Headers({ accept }) });
@@ -50,4 +50,15 @@ test("unsubscribe GET is read-only and localized; form POST confirms in that lan
   allowed = true;
   const form = await route.POST(request("fr")); assert.ok(String(form.body).includes(emailUnsubscribeCopy("fr").done)); assert.equal(writes, 1);
   const api = await route.POST(request("fr", "application/json")); assert.equal((api.body as { unsubscribed: boolean }).unsubscribed, true); assert.equal(writes, 2);
+
+  // The suppression write did not actually land (e.g. a transient DB error):
+  // the donor must never be told "done" in that case, in either response shape.
+  applied = false;
+  const failedForm = await route.POST(request("fr"));
+  assert.equal(failedForm.status, 503);
+  assert.ok(!String(failedForm.body).includes(emailUnsubscribeCopy("fr").done));
+  assert.ok(String(failedForm.body).includes(emailUnsubscribeCopy("fr").button));
+  const failedApi = await route.POST(request("fr", "application/json"));
+  assert.equal(failedApi.status, 503);
+  assert.equal((failedApi.body as { ok: boolean }).ok, false);
 });

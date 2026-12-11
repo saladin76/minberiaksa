@@ -43,6 +43,9 @@ for (const channel of ["WHATSAPP", "EMAIL", "SMS"] as const) {
     } else if (channel === "EMAIL") {
       assert.equal(recipientExclusionReason(contact, channel, null), null);
       assert.equal(recipientExclusionReason(contact, channel, {}), null);
+      // Business decision (2026-12-10): a donation is treated as consent to marketing
+      // email, so the account's own "Email Notifications" toggle no longer excludes a
+      // donor from marketing  only an explicit unsubscribe/complaint/hard-bounce does.
       assert.equal(recipientExclusionReason(contact, channel, { emailOptIn: false }), null);
       assert.equal(recipientExclusionReason(contact, channel, { consentSource: "elastic-email:unsubscribe" }), "DO_NOT_CONTACT");
     } else {
@@ -157,6 +160,11 @@ test("preview keeps WhatsApp opt-out separate from email/SMS preferences", () =>
   assert.equal(recipientExclusionReason(legacy, "SMS", previewConsentForLegacyDonor(legacy, "SMS", null)), null);
   assert.equal(recipientExclusionReason(legacy, "WHATSAPP", previewConsentForLegacyDonor(legacy, "WHATSAPP", null)), null);
   const legacyOptedOut = { ...legacy, emailNotifications: false };
+  // Business decision (2026-12-10): a donation is treated as consent to marketing
+  // email, so a legacy donor's own "Email Notifications" toggle does not exclude
+  // them from marketing email  only an explicit unsubscribe/complaint/hard-bounce
+  // (surfaced via consentSource) or an account-wide doNotContact does. SMS keeps
+  // its own separate opt-in requirement, untouched by this decision.
   assert.equal(recipientExclusionReason(legacyOptedOut, "EMAIL", previewConsentForLegacyDonor(legacyOptedOut, "EMAIL", null)), null);
   assert.equal(recipientExclusionReason(legacy, "EMAIL", previewConsentForLegacyDonor(legacy, "EMAIL", { doNotContact: true, emailOptIn: true })), "DO_NOT_CONTACT");
 });
@@ -166,7 +174,11 @@ test("legacy email/SMS previews account for the whole matching audience instead 
     row(2, { communicationProfile: null, emailNotifications: false }),
     row(3, { communicationProfile: allowed }),
   ]), "EMAIL");
+  // All three are accounted for and, per the business decision above, all three
+  // are eligible for marketing email  row 2's own opt-out toggle no longer
+  // excludes it (only an explicit unsubscribe/complaint/hard-bounce would).
   assert.equal(outcome.matched, 3);
   assert.equal(outcome.eligible, 3);
   assert.equal(outcome.needsReview, 0);
+  assert.equal(outcome.reasons.EMAIL_OPT_IN_REQUIRED ?? 0, 0);
 });

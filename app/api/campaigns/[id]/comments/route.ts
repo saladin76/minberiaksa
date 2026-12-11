@@ -4,11 +4,18 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "../../../auth/[...nextauth]/options";
 import { userHasDashboardPermission } from '@/lib/dashboard/permissions';
 import { isObjectId } from '@/lib/slug';
+import { hit, clientKey } from "@/lib/ai/concierge/rate-limit";
 import {
   writeAuditLog,
   auditActorFromSiteSession,
   auditStreamForRole,
 } from '@/lib/audit-log';
+
+/** A signed-in account is free and instant to create, so posting is gated by
+ * account, not just IP  without this, one account can flood any campaign's
+ * public comment section indefinitely. */
+const COMMENT_LIMIT = 8;
+const COMMENT_WINDOW_MS = 10 * 60_000;
 
 type ParamsPromise = { params: Promise<{ id: string }> };
 
@@ -81,6 +88,14 @@ export async function POST(request: NextRequest, { params }: ParamsPromise) {
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401 }
+      );
+    }
+
+    const limit = hit(clientKey(request.headers, `campaign-comment:${session.user.id}`), COMMENT_LIMIT, COMMENT_WINDOW_MS);
+    if (!limit.ok) {
+      return NextResponse.json(
+        { error: "Too many comments, try again shortly" },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } }
       );
     }
 

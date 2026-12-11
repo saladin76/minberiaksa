@@ -6,65 +6,10 @@ import { uploadMetaTemplateSample } from "@/lib/communication/providers/meta-wha
 import cloudinary from "@/lib/cloudinary";
 import type { UploadApiResponse } from "cloudinary";
 import { randomUUID } from "node:crypto";
+import { validateMedia, normalizeMime, isAllowedCloudinaryUrl, looksLikePdf } from "@/lib/communication/whatsapp-template-media-validation";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
-
-const MEDIA_LIMITS: Record<string, { maxBytes: number; label: string; allowed: Set<string> }> = {
-  IMAGE: {
-    maxBytes: 5 * 1024 * 1024,
-    label: "5MB",
-    allowed: new Set(["image/jpeg", "image/png"]),
-  },
-  VIDEO: {
-    maxBytes: 16 * 1024 * 1024,
-    label: "16MB",
-    allowed: new Set(["video/mp4"]),
-  },
-  DOCUMENT: {
-    maxBytes: 100 * 1024 * 1024,
-    label: "100MB",
-    allowed: new Set(["application/pdf"]),
-  },
-};
-
-function mediaKindForMime(type: string): keyof typeof MEDIA_LIMITS | null {
-  if (MEDIA_LIMITS.IMAGE.allowed.has(type)) return "IMAGE";
-  if (MEDIA_LIMITS.VIDEO.allowed.has(type)) return "VIDEO";
-  if (MEDIA_LIMITS.DOCUMENT.allowed.has(type)) return "DOCUMENT";
-  return null;
-}
-
-function normalizeMime(type: string, name: string): string {
-  const normalized = type.trim().toLowerCase();
-  if (normalized === "application/x-pdf") return "application/pdf";
-  if (normalized && normalized !== "application/octet-stream") return normalized;
-  const extension = name.toLowerCase().split(".").pop();
-  if (extension === "pdf") return "application/pdf";
-  if (extension === "jpg" || extension === "jpeg") return "image/jpeg";
-  if (extension === "png") return "image/png";
-  if (extension === "mp4") return "video/mp4";
-  return normalized;
-}
-
-function validateMedia(type: string, size: number): { ok: true; kind: keyof typeof MEDIA_LIMITS } | { ok: false; error: string; status: number } {
-  const kind = mediaKindForMime(type);
-  if (!kind) return { ok: false, error: "نوع الملف غير مدعوم. استخدم JPG/PNG للصورة، MP4 للفيديو، أو PDF للمستند.", status: 400 };
-  const limit = MEDIA_LIMITS[kind];
-  if (!Number.isSafeInteger(size) || size <= 0 || size > limit.maxBytes) {
-    return { ok: false, error: `حجم ${kind === "IMAGE" ? "الصورة" : kind === "VIDEO" ? "الفيديو" : "المستند"} يجب ألا يتجاوز ${limit.label}.`, status: 413 };
-  }
-  return { ok: true, kind };
-}
-
-function isAllowedCloudinaryUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && url.hostname === "res.cloudinary.com";
-  } catch {
-    return false;
-  }
-}
 
 function uploadPublicCopy(buffer: Buffer, file: File): Promise<UploadApiResponse> {
   return new Promise((resolve, reject) => {
@@ -136,7 +81,7 @@ export async function POST(request: Request) {
     const bytes = new Uint8Array(await remote.arrayBuffer());
     const actual = validateMedia(type, bytes.byteLength);
     if (!actual.ok) return NextResponse.json({ error: actual.error }, { status: actual.status });
-    if (type === "application/pdf" && !Buffer.from(bytes.subarray(0, 1024)).includes(Buffer.from("%PDF-"))) {
+    if (type === "application/pdf" && !looksLikePdf(bytes)) {
       return NextResponse.json({ error: "محتوى الملف ليس مستند PDF صالحًا." }, { status: 400 });
     }
 
@@ -161,7 +106,7 @@ export async function POST(request: Request) {
   if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: checked.status });
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  if (normalizedType === "application/pdf" && !buffer.subarray(0, 1024).includes(Buffer.from("%PDF-"))) {
+  if (normalizedType === "application/pdf" && !looksLikePdf(buffer)) {
     return NextResponse.json({ error: "محتوى الملف ليس مستند PDF صالحًا." }, { status: 400 });
   }
   const result = await uploadMetaTemplateSample({

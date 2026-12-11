@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyWebhookChallenge, verifyWebhookSignature, parseWebhookPayload } from "@/lib/communication/providers/meta-whatsapp/webhooks";
+import { verifyWebhookChallenge, verifyWebhookSignature, parseWebhookPayload, unsignedWebhooksAllowed } from "@/lib/communication/providers/meta-whatsapp/webhooks";
 import { processWhatsappEvents } from "@/lib/communication/webhook-service";
 
 export const runtime = "nodejs";
@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   const verdict = await verifyWebhookSignature(rawBody, req.headers.get("x-hub-signature-256"));
   if (verdict === "invalid") return NextResponse.json({ ok: false, error: "invalid signature" }, { status: 401 });
   if (verdict === "error") return NextResponse.json({ ok: false, error: "signature verification unavailable" }, { status: 503 });
-  if (verdict === "unconfigured" && process.env.NODE_ENV === "production") {
+  if (verdict === "unconfigured" && !unsignedWebhooksAllowed()) {
     return NextResponse.json({ ok: false, error: "signature verification not configured" }, { status: 401 });
   }
   /* 200 means "stored". Meta retries a non-2xx for up to 24 hours, which is exactly the behaviour we

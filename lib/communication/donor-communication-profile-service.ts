@@ -127,8 +127,23 @@ export async function upsertProfileForUser(
     const preferredLocale = resolvePreferredLocale(user.preferredLang, opts?.donationLocale ?? null, user.countryCode);
     const existing = await prisma.donorCommunicationProfile.findUnique({
       where: { userId },
-      select: { id: true, whatsappOptIn: true, emailOptIn: true, smsOptIn: true, doNotContact: true },
+      select: { id: true, whatsappOptIn: true, emailOptIn: true, smsOptIn: true, doNotContact: true, consentSource: true },
     });
+
+    // Business decision (2026-12-10): a provider-reported complaint or hard bounce
+    // (NOT an explicit donor unsubscribe, which stays permanent) is cleared the
+    // moment this donor is confirmed PAID again  this call runs on every paid
+    // donation, including the one whose receipt is about to go out to the same
+    // address, so "they can receive an automatic message again" and "they are
+    // marketing-eligible again" become the same event. An admin-set doNotContact
+    // is never touched here: setProfileConsent always stamps its own
+    // consentSource ("dashboard" by default), so it never matches these two
+    // automatic markers and this reset can never undo a deliberate admin action.
+    const resettableSuppression =
+      existing?.consentSource === "elastic-email:complaint" || existing?.consentSource === "elastic-email:hard-bounce";
+    const reactivation = resettableSuppression
+      ? { emailOptIn: true, doNotContact: false, consentSource: "donation-reactivated", lastConsentAt: new Date() }
+      : {};
 
     const profileData = {
       preferredLocale,
@@ -137,6 +152,7 @@ export async function upsertProfileForUser(
       email: user.email ?? null,
       lastDonationAt: lastPaid?.paidAt ?? null,
       totalDonations: paidCount,
+      ...reactivation,
     };
 
     const row = existing
@@ -153,6 +169,19 @@ export async function upsertProfileForUser(
             whatsappOptIn: false,
           },
         });
+
+    if (resettableSuppression && user.email) {
+      // The real send-time gate (emailSuppressionDecision) reads this global,
+      // email-keyed list, independent of the profile row above  both must be
+      // cleared or the next campaign would still silently drop this address.
+      // An UNSUBSCRIBE-reason row is never matched by this filter, so it is
+      // never touched here.
+      await prisma.emailSuppression
+        .deleteMany({ where: { email: user.email.trim().toLowerCase(), reason: { in: ["HARD_BOUNCE", "COMPLAINT"] } } })
+        .catch((error) => {
+          console.error("upsertProfileForUser: clearing email suppression failed", { userId, error });
+        });
+    }
     return { ok: true, data: row };
   } catch (error) {
     console.error("upsertProfileForUser failed", error);

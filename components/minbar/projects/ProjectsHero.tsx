@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { localeDirection } from "@/lib/locales";
@@ -103,35 +104,51 @@ export default function ProjectsHero({ slides }: { slides: ProjectSlide[] }) {
         }}
         style={{ position: "relative", height: 420, touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", cursor: "grab" }}
       >
-        {slides.map((slide, i) => (
-          <div
-            key={slide.title}
-            aria-hidden={i !== index}
-            style={{
-              position: "absolute",
-              inset: 0,
-              opacity: i === index ? 1 : 0,
-              pointerEvents: i === index ? "auto" : "none",
-              transition: "opacity .5s ease",
-            }}
-          >
-            {slide.image ? (
-              <span
-                role="img"
-                aria-label={slide.title}
-                style={{ position: "absolute", inset: 0, display: "block", backgroundImage: `url('${slide.image}')`, backgroundSize: "cover", backgroundPosition: "center", }}
-              />
-            ) : null}
-            <span style={{ position: "absolute", inset: 0, background: "linear-gradient(-90deg, rgba(16,33,43,.94) 8%, rgba(16,33,43,.6) 56%, rgba(16,33,43,.25))", pointerEvents: "none" }} />
-            <div style={{ position: "absolute", inset: 0, display: "grid", alignContent: "center" }}>
-              <div style={{ maxWidth: 1240, width: "100%", margin: "0 auto", padding: "0 84px" }}>
-                <div className="proj-hero-copy" style={{ display: "grid", gap: 14, justifyItems: "start", maxWidth: "60%" }}>
-                  <h2 style={{ margin: 0, fontSize: "clamp(26px,3.2vw,44px)", lineHeight: 1.32, fontWeight: 900, color: "#fff" }}>{slide.title}</h2>
+        {slides.map((slide, i) => {
+          // The dashboard editor's own "no link set" value, not a real
+          // destination  compare the literal fallback the page assigns
+          // (`app/[locale]/bagislar/page.tsx`), never make that one clickable.
+          const linkable = Boolean(slide.href) && slide.href !== "#all";
+          return (
+            <div
+              key={i}
+              aria-hidden={i !== index}
+              style={{
+                position: "absolute",
+                inset: 0,
+                opacity: i === index ? 1 : 0,
+                pointerEvents: i === index ? "auto" : "none",
+                transition: "opacity .5s ease",
+              }}
+            >
+              {slide.image ? (
+                <span
+                  role="img"
+                  aria-label={slide.title}
+                  style={{ position: "absolute", inset: 0, display: "block", backgroundImage: `url('${slide.image}')`, backgroundSize: "cover", backgroundPosition: "center", }}
+                />
+              ) : null}
+              <span style={{ position: "absolute", inset: 0, background: "linear-gradient(-90deg, rgba(16,33,43,.94) 8%, rgba(16,33,43,.6) 56%, rgba(16,33,43,.25))", pointerEvents: "none" }} />
+              <div style={{ position: "absolute", inset: 0, display: "grid", alignContent: "center" }}>
+                <div style={{ maxWidth: 1240, width: "100%", margin: "0 auto", padding: "0 84px" }}>
+                  <div className="proj-hero-copy" style={{ display: "grid", gap: 14, justifyItems: "start", maxWidth: "60%" }}>
+                    <h2 style={{ margin: 0, fontSize: "clamp(26px,3.2vw,44px)", lineHeight: 1.32, fontWeight: 900, color: "#fff" }}>{slide.title}</h2>
+                  </div>
                 </div>
               </div>
+              {/* A "stretched link" overlay, not a wrapper: keeps this slide's
+                  own DOM shape (div > span[role=img] + span + div) intact,
+                  since styles/minbar/minbar.css targets that exact chain at
+                  several breakpoints. No z-index needed  it is the last
+                  child here, so it paints over this slide's own content, but
+                  the arrows/dots are separate `.proj-hero-stage` children
+                  rendered after every slide and keep working regardless. */}
+              {linkable ? (
+                <Link href={slide.href} aria-label={slide.title} tabIndex={i === index ? 0 : -1} style={{ position: "absolute", inset: 0, display: "block" }} />
+              ) : null}
             </div>
-          </div>
-        ))}
+          );
+        })}
 
         <button type="button" onClick={() => go(1)} aria-label={t("next")} className="proj-arrow" style={{ ...arrowStyle, insetInlineEnd: 22 }}>
           {arrow("next")}
@@ -143,7 +160,7 @@ export default function ProjectsHero({ slides }: { slides: ProjectSlide[] }) {
         <div style={{ position: "absolute", insetInline: 0, bottom: 18, zIndex: 5, display: "flex", justifyContent: "center", gap: 8 }}>
           {slides.map((slide, i) => (
             <button
-              key={slide.title}
+              key={i}
               type="button"
               onClick={() => setIndex(i)}
               data-dot={i === index ? "1" : ""}

@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
       minIntervalSeconds: ticker.minIntervalSeconds,
       maxIntervalSeconds: ticker.maxIntervalSeconds,
     });
-  } catch (error) {
+  } catch {
     console.error('Error fetching ticker config');
     return NextResponse.json(
       { error: 'Failed to fetch ticker configuration' },
@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json(ticker, { status: 201 });
-  } catch (error) {
+  } catch {
     console.error('Error creating ticker config');
     return NextResponse.json(
       { error: 'Failed to create ticker configuration' },
@@ -197,7 +197,7 @@ export async function PATCH(request: NextRequest) {
     });
 
     return NextResponse.json(ticker);
-  } catch (error) {
+  } catch {
     console.error('Error updating ticker config');
     return NextResponse.json(
       { error: 'Failed to update ticker configuration' },

@@ -9,7 +9,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
-  const denied = requireAdminOrDashboardPermission(session, "messages");
+  // Read-only inventory of the connected Meta Business Portfolio/WABAs — the
+  // same read tier the dashboard page itself requires ("platformConnections"),
+  // not "messages": inbox/support staff should not be able to enumerate which
+  // WhatsApp Business Accounts and phone numbers exist just by calling this.
+  const denied = requireAdminOrDashboardPermission(session, "platformConnections");
   if (denied) return denied;
 
   const result = await listBusinessPortfolioWhatsappAssets();

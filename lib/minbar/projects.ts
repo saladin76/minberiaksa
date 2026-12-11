@@ -407,6 +407,75 @@ export async function listProjects(locale: string, limit?: number): Promise<Minb
 }
 
 /**
+ * One page of the published catalogue, optionally narrowed to one category.
+ *
+ * Two different orderings, matching the two existing (single-page) readers
+ * this generalises:
+ *  - No category (`listProjects`'s order): prioritised first, then newest.
+ *    The priority group and the newest-unprioritised group come from two
+ *    separate queries merged in application code
+ *    (`mergeProjectPriorityGroups`), so there is no single sort key to resume
+ *    from across that boundary  `offset` is a plain skip, not a keyset
+ *    cursor. A skip re-reads every row up to `offset + limit` on each call
+ *    (through `findPublishedCampaignRows`'s own cache); still strictly less
+ *    than the unbounded fetch this replaces, and cheap at this catalogue's
+ *    size. A newly published project between two page loads can shift later
+ *    pages by one row  the same way every offset-paginated list can.
+ *  - A category given (`listProjectsInCategory`'s order): the dashboard's own
+ *    per-category override (`categoryPriorities`) comes first, ties falling
+ *    back to the global order. That ordering needs every row in the category
+ *    sorted together before any page can be cut from it (a later row can
+ *    outrank an earlier one), so this branch fetches the whole category
+ *    bounded by how many projects are actually filed under it, never by the
+ *    size of the whole catalogue  and pages happen in memory.
+ */
+export async function listProjectsPage(
+  locale: string,
+  options: { limit: number; offset?: number; categoryId?: string }
+): Promise<{ items: MinbarProject[]; hasMore: boolean }> {
+  const limit = Math.max(1, Math.min(60, Math.trunc(options.limit) || 1));
+  const offset = Math.max(0, Math.trunc(options.offset ?? 0));
+
+  if (options.categoryId) {
+    const rows = await findPublishedCampaignRows(locale, { categoryId: options.categoryId });
+    const ordered = orderProjectsInCategory(rows, options.categoryId);
+    const page = ordered.slice(offset, offset + limit);
+    return { items: page.map((row) => toProject(row, locale)), hasMore: ordered.length > offset + limit };
+  }
+
+  const rows = await findPublishedCampaignRows(locale, {
+    limit: offset + limit + 1, // +1 row tells us hasMore without a second count query
+  });
+  const page = rows.slice(offset, offset + limit);
+  return { items: page.map((row) => toProject(row, locale)), hasMore: rows.length > offset + limit };
+}
+
+/** The minimum a project needs to be counted toward a filter chip: its id and
+ * which active categories it sits in. `readProjectFilterRegistry` never reads
+ * anything else off a project, so this is what `listProjectCategoryIndex`
+ * below returns instead of the full card data `listProjects` loads  the
+ * catalogue page no longer needs every project's images/description/pricing
+ * in memory just to compute filter counts. */
+export type ProjectCategoryRef = { id: string; categories: Array<{ id: string }> };
+
+/**
+ * Every published project's id and active category ids, for filter-chip
+ * counts (`lib/minbar/project-filters.ts`)  never the full card data.
+ */
+export async function listProjectCategoryIndex(): Promise<ProjectCategoryRef[]> {
+  const rows = await prisma.campaign.findMany({
+    where: { AND: [{ isActive: true }, NOT_SOFT_DELETED] },
+    select: { id: true, categories: { select: { id: true, isActive: true } } },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    // Same rule `toProject` applies to a loaded project's own `categories`:
+    // only `isActive === false` is excluded, null/undefined counts as active.
+    categories: (row.categories ?? []).filter((c) => c.isActive !== false).map((c) => ({ id: c.id })),
+  }));
+}
+
+/**
  * Every published campaign's identifiers  its id, base slug and the slug in
  * every language  mapped to its id. A cart row stores the slug of the page it
  * was added on, so a gift added on /en and paid on /ar carries a slug the

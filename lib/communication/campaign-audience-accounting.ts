@@ -52,7 +52,23 @@ export function recipientExclusionReason(
   // This definition deliberately matches the database's null/missing/empty filter.
   if (contact == null || contact === "") return "MISSING_CONTACT";
   if (channel === "WHATSAPP") return isWhatsappExplicitlyUnsubscribed(profile) ? "DO_NOT_CONTACT" : null;
-  if (channel === "EMAIL") return /^elastic-email:(?:unsubscribe|complaint|hard-bounce)$|email-unsubscribe/i.test(profile?.consentSource || "") ? "DO_NOT_CONTACT" : null;
+  if (channel === "EMAIL") {
+    // Business decision (2026-12-10): a donation is itself treated as consent
+    // to marketing email, so the donor's own "Email Notifications" toggle
+    // (profile-settings page; consentSource "donor-profile"/"admin-user-profile"
+    // /"dashboard") does NOT restrict marketing email  only an explicit
+    // unsubscribe, a provider-reported complaint, or a hard bounce does, and
+    // SMS is the only channel where opt-in is still required up front.
+    // A provider-reported unsubscribe/complaint/bounce always wins, whatever
+    // emailOptIn currently holds (it may not have been written back yet). An
+    // explicit unsubscribe stays permanent; complaint/hard-bounce are cleared
+    // automatically on the donor's next confirmed donation (see
+    // upsertProfileForUser), which is also when this consentSource marker
+    // disappears  so no separate "has the donor since re-donated" check is
+    // needed here.
+    if (/^elastic-email:(?:unsubscribe|complaint|hard-bounce)$|email-unsubscribe/i.test(profile?.consentSource || "")) return "DO_NOT_CONTACT";
+    return null;
+  }
   if (!profile) return "NEEDS_CONSENT_REVIEW";
   if (channel === "SMS" && profile.smsOptIn !== true) return "SMS_OPT_IN_REQUIRED";
   return null;
