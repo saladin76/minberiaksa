@@ -105,7 +105,16 @@ export default function ProjectsPage({ locale, initialProjects, initialHasMore, 
     // still land after this cached page was shown and overwrite it.
     const requestId = ++requestIdRef.current;
     const cached = pagesRef.current.get(key);
-    if (cached) { setPage(cached); return; }
+    if (cached) {
+      setPage(cached);
+      // Bumping requestId above means a still-in-flight fetch from whatever was
+      // selected before this (if any) no longer matches requestIdRef.current, so
+      // its own `finally` block's setLoading(false) is now a no-op: nothing else
+      // would clear `loading`, leaving it stuck true and loadMore() refusing to
+      // run for a category that isn't actually loading anything.
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     fetchPage(key, 0)
       .then((result) => {

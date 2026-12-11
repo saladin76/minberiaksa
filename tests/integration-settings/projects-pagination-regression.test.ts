@@ -85,4 +85,10 @@ test("ProjectsPage: fetches further pages itself instead of slicing an in-memory
   // fetching leaves that older fetch's requestId matching the current one,
   // and it can still land afterward and overwrite the cached page just shown.
   assert.match(src, /const requestId = \+\+requestIdRef\.current;\s*\n\s*const cached = pagesRef\.current\.get\(key\);/);
+  // Bumping requestId on a cache hit (above) means a still-in-flight fetch
+  // from whatever was selected before this no longer matches
+  // requestIdRef.current when it resolves, so its own `finally` block's
+  // setLoading(false) becomes a no-op. Without an explicit reset here,
+  // `loading` would stay stuck true and loadMore() would refuse to run.
+  assert.match(src, /if \(cached\) \{\s*\n\s*setPage\(cached\);[\s\S]{0,500}setLoading\(false\);\s*\n\s*return;\s*\n\s*\}/);
 });
