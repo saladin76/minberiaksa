@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { NOT_SOFT_DELETED } from "@/lib/campaign/soft-delete-filter";
 import type { RamadanSettings } from "./ramadan-settings";
@@ -19,6 +20,34 @@ export async function readRamadanSettings() {
 export async function publicRamadanSettings() {
   if (!process.env.DATABASE_URL) return parseRamadanSettings(null);
   return (await readRamadanSettings()).settings;
+}
+
+/**
+ * 2026-12-11 incident: the root layout started calling `publicRamadanSettings()`
+ * uncached, on every single page of the site (not just the Ramadan pages), to
+ * decide whether the header shows its "ramadan" link. That put one extra,
+ * un-cached database round trip on every page view sitewide  including every
+ * step of the donation/checkout journey  which is the kind of added latency
+ * that can tip a time-boxed 3D Secure bank redirect into failing. Fixed the
+ * same way `listCategories` already caches its own per-page-view read (see
+ * lib/minbar/categories.ts): a 5-minute `unstable_cache`, so the header's one
+ * boolean no longer costs a live query on every request.
+ */
+const REVALIDATE_SECONDS = 300;
+const cachedRamadanEnabled = unstable_cache(
+  async () => (await publicRamadanSettings()).enabled,
+  ["minbar-ramadan-enabled"],
+  { revalidate: REVALIDATE_SECONDS, tags: ["minbar-ramadan-enabled"] },
+);
+
+/** The header's own need: just whether to show the "ramadan" nav link. Cached  never a per-request DB hit. */
+export async function ramadanNavEnabled(): Promise<boolean> {
+  try {
+    return await cachedRamadanEnabled();
+  } catch (err) {
+    console.error("ramadanNavEnabled failed:", err);
+    return false;
+  }
 }
 
 /** Moves every active Ramadan plan with a card to the new 1 Ramadan (see ramadanRealign). */
