@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { SLUGS, LOCALIZED_SLUGS, slugFor, miaPath, routeForPathname } from "../../lib/minbar/routes";
+import { redirectLegacyPath } from "../../lib/minbar/slug-routing";
+
+// 2026-12-11: the recurring-donation-plan wizard moves from the bare "ramadan" slug to its own
+// canonical "ramadan-schedule" (the bare slug is being freed for the new PDF-matching landing
+// page). Pins: the canonical slug works everywhere, each locale's own nav-label spelling
+// 301s to it, and the old bare "/ramadan" URL still serves (via the re-export) rather than 404ing.
+
+test("ramadanSchedule has a canonical slug distinct from the bare 'ramadan' the old wizard used", () => {
+  assert.equal(SLUGS.ramadanSchedule, "ramadan-schedule");
+});
+
+test("every locale with its own nav spelling 301s to the canonical slug", () => {
+  for (const [locale, overrides] of Object.entries(LOCALIZED_SLUGS)) {
+    const localized = overrides?.ramadanSchedule;
+    if (!localized) continue;
+    assert.equal(slugFor("ramadanSchedule", locale), localized, `${locale} should link to its own spelling`);
+    const target = redirectLegacyPath(`/${locale}/${localized}`);
+    assert.equal(target, `/${locale}/ramadan-schedule`, `${locale}'s "${localized}" should redirect to canonical`);
+  }
+});
+
+test("a locale with no override falls back to the canonical slug", () => {
+  assert.equal(slugFor("ramadanSchedule", "en"), "ramadan-schedule");
+  assert.equal(miaPath("ramadanSchedule", "en"), "/en/ramadan-schedule");
+});
+
+test("the canonical route resolves back through routeForPathname", () => {
+  assert.equal(routeForPathname("/ar/ramadan-schedule"), "ramadanSchedule");
+  assert.equal(routeForPathname("/ar/jadwalat-ramadan"), "ramadanSchedule");
+});
+
+test("the old bare /ramadan path is not silently redirected away (it still serves the wizard directly)", () => {
+  assert.equal(redirectLegacyPath("/ar/ramadan"), null);
+});
+
+test("internal links no longer hardcode the bare /ramadan path", () => {
+  for (const file of ["components/minbar/shell/Header.tsx", "components/minbar/ramadan/RamadanHome.tsx"]) {
+    const src = fs.readFileSync(file, "utf8");
+    assert.doesNotMatch(src, /\$\{locale\}\/ramadan[`'"]/, `${file} should use miaPath("ramadanSchedule", locale) instead of a hardcoded path`);
+    assert.match(src, /ramadanSchedule/, `${file} should reference the ramadanSchedule route`);
+  }
+});
+
+test("the new canonical page re-exports the wizard rather than duplicating its data-fetching", () => {
+  const src = fs.readFileSync("app/[locale]/ramadan-schedule/page.tsx", "utf8");
+  assert.match(src, /export \{ default, generateMetadata \} from ["']\.\.\/ramadan\/page["']/);
+});

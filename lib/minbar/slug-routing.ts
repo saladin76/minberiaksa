@@ -1,4 +1,4 @@
-import { LEGACY_SLUGS, SLUGS, type MinbarRoute } from "./routes";
+import { LEGACY_SLUGS, LOCALIZED_SLUGS, SLUGS, type MinbarRoute } from "./routes";
 import { SUPPORTED_LOCALES } from "../locales";
 
 /**
@@ -45,7 +45,10 @@ const ARABIC_EXACT_REDIRECTS: Record<string, string> = {
   "bagis/ar/project": "bagislar",
 };
 
-for (const overrides of Object.values(LEGACY_SLUGS)) {
+// `LOCALIZED_SLUGS` is current, not retired, but a request for one still just
+// needs to land on the route's canonical slug, so it folds into the exact
+// same redirect tables as `LEGACY_SLUGS` below.
+for (const overrides of [...Object.values(LEGACY_SLUGS), ...Object.values(LOCALIZED_SLUGS)]) {
   if (!overrides) continue;
   for (const [route, legacy] of Object.entries(overrides)) {
     const canonical = SLUGS[route as MinbarRoute];

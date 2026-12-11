@@ -342,7 +342,7 @@ export default function Header({
             {/* Owner, 2026-12-11: only while the dashboard has the Ramadan page switched on  a
                 visitor must never land on a disabled page from here. */}
             {ramadanEnabled ? (
-              <Link href={`/${locale}/ramadan`}>
+              <Link href={miaPath("ramadanSchedule", locale)}>
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a7 7 0 1 0 7 10.5A8.5 8.5 0 0 1 12 3Z" /></svg>
                 <span>{tStrip("ramadan")}</span>
               </Link>

@@ -29,6 +29,7 @@ export type MinbarRoute =
   | "zakatCalculator"
   | "waqf"
   | "recurring"
+  | "ramadanSchedule"
   | "aqsa"
   | "jerusalem"
   | "reports"
@@ -76,6 +77,12 @@ export const SLUGS: Record<MinbarRoute, string> = {
   zakatCalculator: "zakat-calculator",
   waqf: "msharya-alqds-alwqfy",
   recurring: "recurring-donation",
+  /* 2026-12: the recurring-donation-plan wizard that used to live at the bare
+     "ramadan" slug. That slug now belongs to the new PDF-matching landing
+     page (see ARCHITECTURE note below); the wizard keeps running here under
+     its own name, matching what the nav label already calls it
+     ("جدولة رمضان" / "Ramadan Giving" / "Ramazan Planı", unchanged). */
+  ramadanSchedule: "ramadan-schedule",
   aqsa: "al-aqsa-mosque",
   jerusalem: "al-quds-and-the-old-city",
   reports: "achievements-and-reports",
@@ -168,6 +175,44 @@ export const LEGACY_SLUGS: Partial<Record<SupportedLocale, Partial<Record<Minbar
 };
 
 /**
+ * Current (not retired) per-locale spellings that 301 to a route's canonical
+ * slug, same mechanism as `LEGACY_SLUGS` just not a thing from the past.
+ *
+ * Every other route keeps the single-slug-per-locale rule this file opens
+ * with  that rule exists because an Arabic-only spelling used to be the
+ * ONLY way to reach a page, so switching language on it 404'd. Here the
+ * canonical slug (`SLUGS.ramadanSchedule`) still works in every locale; these
+ * are additional, locale-native spellings people are given (nav label, the
+ * homepage banner) that redirect to it, exactly like `buildLocalizedAlternates`
+ * already does for per-locale entity slugs elsewhere in this codebase. Pages
+ * are linked using these via `slugFor`, so a visitor normally never bounces
+ * through the redirect at all; it only catches a request for the plain,
+ * un-localized URL.
+ */
+export const LOCALIZED_SLUGS: Partial<Record<SupportedLocale, Partial<Record<MinbarRoute, string>>>> = {
+  // Slugs transliterate each locale's own nav label (`Navbar.topStrip.ramadan`), not a fresh
+  // translation, so the URL matches the word a visitor already clicked.
+  ar: { ramadanSchedule: "jadwalat-ramadan" }, // "جدولة رمضان"
+  da: { ramadanSchedule: "ramadan-plan" }, // "Ramadan-plan"
+  de: { ramadanSchedule: "ramadan-plan" }, // "Ramadan-Plan"
+  es: { ramadanSchedule: "plan-de-ramadan" }, // "Plan de Ramadán"
+  fr: { ramadanSchedule: "plan-de-ramadan" }, // "Plan de Ramadan"
+  hi: { ramadanSchedule: "ramzan-yojana" }, // "रमज़ान योजना"
+  id: { ramadanSchedule: "jadwal-ramadan" }, // "Jadwal Ramadan"
+  it: { ramadanSchedule: "piano-ramadan" }, // "Piano per il Ramadan"
+  ja: { ramadanSchedule: "ramadan-no-yotei" }, // "ラマダーンの予定"
+  ms: { ramadanSchedule: "jadual-ramadan" }, // "Jadual Ramadan"
+  nl: { ramadanSchedule: "ramadan-schema" }, // "Ramadan-schema"
+  no: { ramadanSchedule: "ramadan-plan" }, // "Ramadan-plan"
+  pt: { ramadanSchedule: "plano-de-ramadao" }, // "Plano de Ramadã"
+  sq: { ramadanSchedule: "plani-i-ramazanit" }, // "Plani i Ramazanit"
+  sv: { ramadanSchedule: "ramadan-plan" }, // "Ramadan-plan"
+  tr: { ramadanSchedule: "ramazan-plani" }, // "Ramazan Planı"
+  ur: { ramadanSchedule: "ramzan-schedule" }, // "رمضان شیڈول"
+  zh: { ramadanSchedule: "zhaiyue-jihua" }, // "斋月计划"
+};
+
+/**
  * Pages that must never be indexed (`PRODUCTION_SEO_CONTRACT.md` § Indexing
  * rules): the donor's own account, the cart, and every payment / receipt /
  * certificate surface, all of which are per-donor and often reachable by id.
@@ -250,13 +295,13 @@ export function routeForPathname(pathname: string): MinbarRoute | null {
 }
 
 /**
- * Slug for a page  the same in every locale. `locale` is still accepted so
- * the call sites keep reading as "this page, in this locale", which is what
- * they mean, and so nothing has to change if a locale ever needs its own.
+ * Slug for a page in a given locale  the canonical one, unless `LOCALIZED_SLUGS`
+ * gives this locale its own native spelling for this route (see that map's
+ * comment: the canonical slug still works everywhere, this just makes the
+ * visible URL match what the visitor clicked).
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function slugFor(route: MinbarRoute, locale: string): string {
-  return SLUGS[route];
+  return LOCALIZED_SLUGS[locale as SupportedLocale]?.[route] ?? SLUGS[route];
 }
 
 /**

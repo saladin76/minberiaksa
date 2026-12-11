@@ -21,6 +21,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * Ramadan scheduling (phase 2c). Hidden until the dashboard switches the service on; before that
  * only admins see it, to test with real cards. Plans are created by /api/ramadan/plans.
+ *
+ * 2026-12: this is also now served, unchanged, at its own canonical route
+ * (`app/[locale]/ramadan-schedule/page.tsx`, which re-exports this file) so the
+ * wizard has a name of its own once the new "رمضان" landing page takes over this
+ * bare slug. New links should go through `miaPath("ramadanSchedule", locale)`
+ * rather than this literal path  this file stays only so nothing that already
+ * bookmarked or shared `/ramadan` breaks before that page ships.
  */
 export default async function Ramadan({ params }: Props) {
   const { locale } = await params;
