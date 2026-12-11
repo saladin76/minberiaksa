@@ -67,6 +67,9 @@ test("the header's Ramadan link only shows while the dashboard has the page swit
   assert.match(header, /ramadanEnabled\s*=\s*false/);
   assert.match(header, /\{ramadanEnabled \? \(/);
   const layout = read("app/[locale]/layout.tsx");
-  assert.match(layout, /publicRamadanSettings\(\)\.catch\(\(\) => null\)/);
-  assert.match(layout, /ramadanEnabled=\{Boolean\(ramadanSettings\?\.enabled\)\}/);
+  // 2026-12-11 incident: this used to call publicRamadanSettings() raw, uncached, on every
+  // page sitewide  see lib/minbar/ramadan-settings-service.ts. Now it goes through the
+  // cached ramadanNavEnabled() wrapper instead, same pattern as listCategories().
+  assert.match(layout, /ramadanNavEnabled\(\)/);
+  assert.match(layout, /ramadanEnabled=\{ramadanEnabled\}/);
 });
