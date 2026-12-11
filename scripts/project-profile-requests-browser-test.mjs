@@ -37,13 +37,16 @@ const mocks={
  '@/components/minbar/banners/TravelBanner':`export default function Banner(){return null}`,
  '@/components/minbar/banners/IbadanBanner':`export default function Banner(){return null}`,
 };
-const entry=`import React from 'react';import{createRoot}from'react-dom/client';import{NextIntlClientProvider}from'next-intl';import{usePathname}from'next/navigation';import Header from './components/minbar/shell/Header';import MobileBottomNav from './components/minbar/shell/MobileBottomNav';import ProjectsPage from './components/minbar/projects/ProjectsPage';import Profile from './app/[locale]/profile/page';import{CampaignWorkspaceList}from'./components/dashboard/content-editor/CampaignWorkspaceList';import{setDashLocale}from'./lib/dashboard/i18n';function App(){const pathname=usePathname(),locale=window.fixtureLocale;setDashLocale(locale);return <NextIntlClientProvider locale={locale} messages={window.fixtureMessages} onError={error=>window.fixtureIntlErrors.push(error.message)} timeZone='Europe/Istanbul'>{pathname.startsWith('/dashboard')?<CampaignWorkspaceList/>:<div className='mia-scope'><Header signedIn={window.fixtureSignedIn}/>{pathname.includes('/profile')?<Profile/>:<ProjectsPage projects={window.fixtureProjects} slides={[]} filters={window.fixtureFilters}/>}<MobileBottomNav signedIn={window.fixtureSignedIn}/></div>}</NextIntlClientProvider>}createRoot(document.getElementById('root')).render(<App/>);`;
+const entry=`import React from 'react';import{createRoot}from'react-dom/client';import{NextIntlClientProvider}from'next-intl';import{usePathname}from'next/navigation';import Header from './components/minbar/shell/Header';import MobileBottomNav from './components/minbar/shell/MobileBottomNav';import ProjectsPage from './components/minbar/projects/ProjectsPage';import Profile from './app/[locale]/profile/page';import{CampaignWorkspaceList}from'./components/dashboard/content-editor/CampaignWorkspaceList';import{setDashLocale}from'./lib/dashboard/i18n';function App(){const pathname=usePathname(),locale=window.fixtureLocale;setDashLocale(locale);return <NextIntlClientProvider locale={locale} messages={window.fixtureMessages} onError={error=>window.fixtureIntlErrors.push(error.message)} timeZone='Europe/Istanbul'>{pathname.startsWith('/dashboard')?<CampaignWorkspaceList/>:<div className='mia-scope'><Header signedIn={window.fixtureSignedIn}/>{pathname.includes('/profile')?<Profile/>:<ProjectsPage locale={window.fixtureLocale} initialProjects={window.fixtureProjects} initialHasMore={false} totalCount={window.fixtureProjects.length} slides={[]} filters={window.fixtureFilters}/>}<MobileBottomNav signedIn={window.fixtureSignedIn}/></div>}</NextIntlClientProvider>}createRoot(document.getElementById('root')).render(<App/>);`;
 const bundle=await build({stdin:{contents:entry,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,outfile:'fixture.js',format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"test"'},plugins:[{name:'framework-boundaries',setup(builder){builder.onResolve({filter:/.*/},args=>args.path in mocks?{path:args.path,namespace:'fixture'}:null);builder.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:mocks[args.path],loader:'tsx',resolveDir:process.cwd()}));}}]});
 const css=(await postcss([tailwindcss({...require('../tailwind.config.ts').default,content:['app/[locale]/profile/**/*.tsx','components/minbar/account/*.tsx','components/auth/*.tsx','components/dashboard/content-editor/*.tsx','components/ui/*.tsx']})]).process('@tailwind base;@tailwind components;@tailwind utilities;',{from:undefined})).css+'\n'+await readFile('styles/minbar/minbar.css','utf8')+'\n'+(await readFile('app/[locale]/globals.css','utf8')).match(/:root\s*\{[\s\S]*?\}/)?.[0];
 const messages=Object.fromEntries(await Promise.all(['ar','en','tr'].map(async locale=>[locale,{...JSON.parse(await readFile(`i18n/messages/${locale}.json`,'utf8')),ProfileCardUpdate:JSON.parse(await readFile(`i18n/profile-card-update/${locale}.json`,'utf8'))}])));
 const catalogues={en:require('../lib/dashboard/i18n/catalog/en.json'),tr:require('../lib/dashboard/i18n/catalog/tr.json')};
 const label=(locale,text)=>locale==='ar'?text:catalogues[locale][text]||text;
 const errors=[],writes=[];
+// Hoisted so the pagination API mock below and the served HTML page (further down)
+// describe the exact same two category filters.
+const filters=[{key:'category:'+catA,id:catA,kind:'category',name:'Category A',slug:'a',icon:'layout-grid',projectIds:[ids[0],ids[1]]},{key:'category:'+catB,id:catB,kind:'category',name:'Category B',slug:'b',icon:'layout-grid',projectIds:[ids[0],ids[2]]}];
 const donation={id:'e'.repeat(24),amount:20,totalAmount:20,currency:'EUR',type:'MONTHLY',status:'ACTIVE',paymentStatus:'PAID',paidAt:'2026-10-01T12:00:00Z',createdAt:'2026-10-01T12:00:00Z',subscriptionId:planId,subscriptionProvider:'ALBARAKA',frequency:'MONTHLY',nextBillingDate:'2030-12-01T12:00:00Z',items:[{id:'item',amount:20,campaign:{title:'Project A'}}]};
 const statsDonations=[
  donation,
@@ -83,6 +86,21 @@ const server=createServer(async(req,res)=>{
    if(req.method==='PATCH'){const row=tickets.find(t=>t.id===body.requestId);assert.equal(row.updatedAt,body.updatedAt);row.status='WITHDRAWN';row.updatedAt=now;row.history.push({status:'WITHDRAWN',at:now,actorRole:'DONOR'});return json({request:row,billingChanged:false})}
    const row={id:(tickets.length?'f':'9').repeat(24),status:'NEW',kind:body.kind,requestedAmount:body.kind==='AMOUNT_CHANGE'?body.amount:null,currency:'EUR',note:body.note,createdAt:now,updatedAt:now,history:[{status:'NEW',at:now,actorRole:'DONOR'}]};tickets.unshift(row);return json({request:row,billingChanged:false},201);
   }
+  if(url.pathname==='/api/minbar/projects/page'){
+   const categoryId=url.searchParams.get('category'),limit=Number(url.searchParams.get('limit'))||6,offset=Number(url.searchParams.get('offset'))||0;
+   let pool;
+   if(categoryId){
+    const filter=filters.find(f=>f.id===categoryId),allowed=new Set(filter?filter.projectIds:[]);
+    // Same rule as orderProjectsInCategory: ascending by this category's own
+    // priority override (missing = last), ties keep the original order.
+    pool=projects.filter(p=>allowed.has(p.id)).map((row,index)=>({row,index})).sort((a,b)=>(a.row.categoryPriorities?.[categoryId]??Infinity)-(b.row.categoryPriorities?.[categoryId]??Infinity)||a.index-b.index).map(({row})=>row);
+   }else{
+    // Same rule as compareProjectOrder: ascending global priority, nulls last.
+    pool=projects.slice().sort((a,b)=>(a.priority??Infinity)-(b.priority??Infinity));
+   }
+   const page=pool.slice(offset,offset+limit);
+   return json({items:page,hasMore:pool.length>offset+limit,nextOffset:offset+page.length});
+  }
   if(url.pathname==='/api/users/me/account-summary')return json({summary});
   if(url.pathname==='/api/users/me/login-identities'){assert.equal(req.method,'GET');return json({primaryEmail:'fixture@example.test',identities:[{id:'EMAIL:fixture@example.test',channel:'EMAIL',contact:'fixture@example.test'}]})}
   if(url.pathname===`/api/users/${donor}`)return json({user:{id:donor,name:'Fixture Donor',email:'fixture@example.test',donations:profileMode==='stats'?statsDonations:profileMode==='empty'?[]:profileMode==='multi'?[donation,{...donation,id:'6'.repeat(24),createdAt:'2026-09-01T00:00:00Z'},{...donation,id:'5'.repeat(24),subscriptionId:closedPlanId,status:'CANCELLED',currency:'USD',totalAmount:7,items:[]}]:[donation],totalDonationsCount:1,totalDonatedAmountUSD:22,activeSubscriptionsCount:1,badgeIds:[]}});
@@ -91,7 +109,6 @@ const server=createServer(async(req,res)=>{
  if(url.pathname.endsWith('/account')){res.writeHead(307,{Location:url.pathname.replace(/account$/,'profile')+'?tab=overview'});return res.end()}
  profileMode=url.searchParams.get('profileMode')||'normal';
  const locale=url.searchParams.get('lang')||url.pathname.split('/')[1]||'ar',supported=messages[locale]?locale:'ar';
- const filters=[{key:'category:'+catA,id:catA,kind:'category',name:'Category A',slug:'a',icon:'layout-grid',projectIds:[ids[0],ids[1]]},{key:'category:'+catB,id:catB,kind:'category',name:'Category B',slug:'b',icon:'layout-grid',projectIds:[ids[0],ids[2]]}];
  res.setHeader('Content-Type','text/html; charset=utf-8');res.end(`<!doctype html><html lang='${supported}' dir='${supported==='ar'?'rtl':'ltr'}'><head><meta name='viewport' content='width=device-width,initial-scale=1'><link rel='stylesheet' href='/style.css'><style>@font-face{font-family:Cairo;src:url('/fonts/cairo/cairo-200-1000-arabic-714d40cf.woff2');font-weight:200 1000}body{margin:0;font-family:Cairo,Arial,sans-serif}*{box-sizing:border-box}#root{max-width:1440px;margin:auto}</style></head><body><div id='root'></div><script>window.fixtureIntlErrors=[];window.fixtureLocale=${JSON.stringify(supported)};window.fixtureSignedIn=${url.searchParams.get('signedOut')!=='1'};window.fixtureMessages=${JSON.stringify(messages[supported]).replace(/</g,'\\u003c')};window.fixtureProjects=${JSON.stringify(projects).replace(/</g,'\\u003c')};window.fixtureFilters=${JSON.stringify(filters)};window.fixtureNavigate=href=>{const url=new URL(href,location.origin);url.searchParams.set('lang',window.fixtureLocale);history.pushState(null,'',url);dispatchEvent(new PopStateEvent('popstate'))};</script><script src='/fixture.js'></script></body></html>`);
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin=`http://127.0.0.1:${server.address().port}`;
@@ -104,8 +121,10 @@ try{
   await page.goto(`${origin}/${locale}/bagislar?lang=${locale}`);
   const identities=()=>page.locator('[data-project-id]').evaluateAll(rows=>rows.map(row=>row.dataset.projectId));
   await expect(page.locator('[data-project-id]')).toHaveCount(3);assert.deepEqual(await identities(),ids);checks++;
-  await page.getByRole('button',{name:'Category A',exact:false}).click();assert.deepEqual(await identities(),[ids[1],ids[0]]);checks++;
-  await page.getByRole('button',{name:'Category B',exact:false}).click();assert.deepEqual(await identities(),[ids[0],ids[2]]);checks++;
+  // Category switching now fetches its page from the server instead of slicing an
+  // in-memory array, so wait for the new card count before reading identities.
+  await page.getByRole('button',{name:'Category A',exact:false}).click();await expect(page.locator('[data-project-id]')).toHaveCount(2);assert.deepEqual(await identities(),[ids[1],ids[0]]);checks++;
+  await page.getByRole('button',{name:'Category B',exact:false}).click();await expect(page.locator('[data-project-id]')).toHaveCount(2);assert.deepEqual(await identities(),[ids[0],ids[2]]);checks++;
   const profileLinks=page.locator(`a[href='/${locale}/profile?tab=donations']`);assert.ok(await profileLinks.count()>=2);await profileLinks.filter({visible:true}).first().click();await expect(page.locator('aside button[aria-current="page"]')).toContainText(messages[locale].Profile.nav.donations);assert.equal(new URL(page.url()).searchParams.get('tab'),'donations');checks++;
   await page.goto(`${origin}/${locale}/profile?tab=donations&lang=${locale}&profileMode=stats`);
   const months=page.getByRole('group',{name:messages[locale].Profile.donations.recurringGivingMonths,exact:true});
