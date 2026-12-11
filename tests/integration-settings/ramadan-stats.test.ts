@@ -59,6 +59,25 @@ test("Ramadan results: a charge that crosses UTC midnight (Maghrib far west of t
   assert.equal(s.collectedPerDay.reduce((a, b) => a + b, 0), 30, "and nowhere else");
 });
 
+test("Ramadan results: a same-day Fajr retry more than 12 hours late still counts for its own day, never the next one", () => {
+  // Second review finding on PR #369: matching to the CLOSEST scheduled instant (not bounded to the
+  // day's own window) read a very late same-day retry as the following day's charge instead, since
+  // day n+1's own instant (~24h after day n's) was nearer. Cairo, Fajr: day n's charge is early morning,
+  // so a retry 13 hours later is still well within day n's own civil day (it only ends at local midnight).
+  const start = "2027-02-08";
+  const cairoRule: RamadanRule = { kind: "ramadan", hijriYear: 1448, slot: "fajr", lat: 30.0444, lng: 31.2357, days: [{ day: 10, amount: 40 }, { day: 11, amount: 40 }] };
+  const scheduledAt = ramadanChargeAt(cairoRule, start, 10);
+  const lateRetry = new Date(scheduledAt.getTime() + 13 * 3_600_000);
+  // Confirm the retry really does land closer to day 11's own instant than day 10's (otherwise this proves nothing).
+  const day11At = ramadanChargeAt(cairoRule, start, 11).getTime();
+  assert.ok(Math.abs(day11At - lateRetry.getTime()) < Math.abs(scheduledAt.getTime() - lateRetry.getTime()));
+  const plans = [{ id: "p1", status: "ACTIVE", hasCard: true, createdAt: new Date(), donorId: "u1", scheduleRule: { kind: "ramadan", slot: "fajr", lat: 30.0444, lng: 31.2357, days: [{ day: 10, amount: 40 }, { day: 11, amount: 40 }], intent: "self", projectIds: ["a"] } }];
+  const donations = [{ subscriptionId: "p1", status: "PAID", amountUSD: 40, billingReason: "subscription_cycle", createdAt: lateRetry, items: [{ campaignId: "a", amountUSD: 40 }] }];
+  const s = ramadanStats(plans, donations, start);
+  assert.equal(s.collectedPerDay[9], 40, "the late retry is still day 10's charge");
+  assert.equal(s.collectedPerDay[10], 0, "never day 11's");
+});
+
 test("Ramadan results: without a startDate, collectedPerDay is simply never computed (no crash)", () => {
   const s = ramadanStats(
     [{ id: "p1", status: "ACTIVE", hasCard: true, createdAt: new Date(), donorId: "u1", scheduleRule: rule([[1, 50]]) }],

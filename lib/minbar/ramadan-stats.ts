@@ -2,7 +2,7 @@
  * Ramadan scheduling results for the dashboard, as a pure aggregation over plans and their
  * donations (the API route reads them; this file is tested without a database).
  */
-import { ramadanChargeAt, type RamadanSlot } from "../donations/ramadan-schedule";
+import { ramadanChargeAt, ramadanDate, type RamadanSlot } from "../donations/ramadan-schedule";
 export type StatsPlan = { id: string; status: string; hasCard: boolean; createdAt: Date; donorId: string | null; scheduleRule: unknown };
 export type StatsDonation = {
   subscriptionId: string | null; status: string; amountUSD: number | null; billingReason?: string | null;
@@ -41,26 +41,33 @@ function ramadanDayNumber(startDate: string, at: Date): number | null {
 }
 
 /**
- * Which of a plan's scheduled days a real charge actually belongs to, from the SAME prayer-time
- * calculation that scheduled it (ramadanChargeAt)  not a naive UTC calendar-day offset from 1
- * Ramadan. A Fajr or Maghrib charge far from UTC noon (e.g. Maghrib west of the date line) can
- * land, as a UTC instant, on the calendar day before or after that day's own civil date; bucketing
- * by the charge's raw UTC date then silently puts it on the wrong day, or outside the 30 days
- * entirely (caught in review on PR #369). Matches to the closest scheduled instant, and only
- * within 18 hours of it  far enough to absorb the charge's own offset from Fajr/Maghrib, not so
- * far it matches an unrelated day.
+ * Which of a plan's scheduled days a real charge actually belongs to  the SAME window the
+ * scheduler itself uses (ramadan-billing.ts's ramadanAfterDecline): a day's charge may retry,
+ * hourly, from its own scheduled instant up to that day's own local midnight in the donor's
+ * meridian, and never later  once that midnight passes the plan moves on and the day is never
+ * retried again. So a charge belongs to day n exactly when it falls in
+ * [scheduled instant of day n, local midnight ending day n).
+ *
+ * Earlier this matched to whichever scheduled instant was simply CLOSEST in absolute time, which
+ * read a same-day retry more than ~12h late as the *next* day's charge instead (caught in review
+ * on PR #369, a second time): day n+1's own instant, ~24h after day n's, was nearer. Days are
+ * ~24h apart and PRAYER times a few hours into (fajr) or out of (maghrib) the civil day, so a
+ * UTC-date-based naive guess can also misplace or drop a charge whose instant crosses UTC
+ * midnight (the first thing review caught here)  which is why this is computed from the
+ * donor's own lat/lng, exactly as the charge itself was scheduled.
  */
 function matchScheduledDay(days: { day: number; amount: number }[], slot: unknown, lat: unknown, lng: unknown, startDate: string, at: Date): number | null {
   if (slot !== "fajr" && slot !== "maghrib") return null;
   if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  let best: { day: number; diff: number } | null = null;
-  for (const d of days) {
-    if (!Number.isInteger(d?.day) || d.day < 1 || d.day > 30) continue;
+  const ordered = [...days].filter((d) => Number.isInteger(d?.day) && d.day >= 1 && d.day <= 30).sort((a, b) => a.day - b.day);
+  for (const d of ordered) {
     const chargedAt = ramadanChargeAt({ kind: "ramadan", hijriYear: 0, days, slot: slot as RamadanSlot, lat, lng }, startDate, d.day);
-    const diff = Math.abs(chargedAt.getTime() - at.getTime());
-    if (!best || diff < best.diff) best = { day: d.day, diff };
+    if (chargedAt.getTime() > at.getTime()) continue; // a charge can't happen before its own scheduled time
+    const [y, m, dd] = ramadanDate(startDate, d.day).split("-").map(Number);
+    const dayEnds = Date.UTC(y, m - 1, dd + 1) - (lng / 15) * 3_600_000; // this day's own local midnight, same bound the retry ladder stops at
+    if (at.getTime() < dayEnds) return d.day;
   }
-  return best && best.diff <= 18 * 3_600_000 ? best.day : null;
+  return null;
 }
 
 /** `startDate` is 1 Ramadan ("YYYY-MM-DD"), to place a real charge's date on the 30-day calendar. Omit it (e.g. an old caller, or tests not exercising the new breakdowns) and both new breakdowns come back all zero  never a crash. */
