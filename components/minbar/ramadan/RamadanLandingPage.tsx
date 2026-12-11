@@ -42,6 +42,15 @@ export interface RamadanLandingPageProps {
   whatsappNumber: string;
 }
 
+// The hero and Qadr sections pair a fluid column with a fixed-width card
+// (360px / 420px). That second column alone exceeds a phone's viewport, so
+// below it both grids drop to a single column -- the fixed-width card simply
+// becomes full-width instead of being squeezed against the text beside it.
+const RESPONSIVE_STYLE = `
+@media (max-width: 760px) {
+  .rl-hero-grid, .rl-qadr-grid { grid-template-columns: minmax(0,1fr) !important; }
+}`;
+
 const Moon = () => (
   <svg width="120" height="120" viewBox="0 0 120 120" fill="none" aria-hidden="true">
     <path d="M78 24a42 42 0 1 0 14 64A34 34 0 1 1 78 24z" fill={GOLD} />
@@ -59,7 +68,13 @@ const Lantern = ({ height = 60 }: { height?: number }) => (
 
 export default function RamadanLandingPage({ locale, hijriYear, startDate, quickAmounts, zakatFitrPerPerson, doors, projects, lastYear, whatsappNumber }: RamadanLandingPageProps) {
   const t = useTranslations("ramadanLanding"), tc = useTranslations("common");
-  const { formatLocal: format } = useMinbarMoney();
+  // `format` converts a USD figure to the visitor's selected currency (the
+  // same helper the wizard's `money()` and the quick-donate `customAmount`
+  // use for admin-configured amounts and donor-typed ones alike) --
+  // `formatLocal` must NOT be used here: it only relabels a number with the
+  // new currency's symbol with no conversion, which would misprice every
+  // amount on this page the moment a visitor picks a non-USD currency.
+  const { format } = useMinbarMoney();
   const rtl = locale === "ar" || locale === "ur";
   const today = useMemo(() => ramadanDayToday(startDate), [startDate]);
 
@@ -94,6 +109,7 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
 
   return (
     <main dir={rtl ? "rtl" : "ltr"} style={{ background: CREAM, color: NAVY, minHeight: "100vh" }}>
+      <style>{RESPONSIVE_STYLE}</style>
       {note ? (
         <div role="status" style={{ position: "fixed", insetInlineEnd: 20, bottom: 20, zIndex: 50, maxWidth: 360, padding: "14px 18px", borderRadius: 14, background: NAVY, color: "#FFF6EA", fontSize: 14, fontWeight: 700, boxShadow: "0 18px 40px -20px rgba(0,0,0,.5)" }}>{note}</div>
       ) : null}
@@ -102,7 +118,7 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
       <section style={{ position: "relative", overflow: "hidden", background: `radial-gradient(130% 160% at 18% -10%, ${BRICK}22 0%, ${NAVY} 55%)`, color: "#FFF6EA" }}>
         <div aria-hidden="true" style={{ position: "absolute", insetInlineStart: 40, top: 36, opacity: 0.9 }}><Moon /></div>
         <div aria-hidden="true" style={{ position: "absolute", insetInlineEnd: "28%", top: 10, display: "flex", gap: 16 }}><Lantern height={70} /><Lantern height={48} /></div>
-        <div style={{ position: "relative", maxWidth: 1200, margin: "0 auto", padding: "88px 28px 64px", display: "grid", gap: 36, gridTemplateColumns: "minmax(0,1fr) 360px", alignItems: "start" }}>
+        <div className="rl-hero-grid" style={{ position: "relative", maxWidth: 1200, margin: "0 auto", padding: "88px 28px 64px", display: "grid", gap: 36, gridTemplateColumns: "minmax(0,1fr) 360px", alignItems: "start" }}>
           <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
             <span style={{ alignSelf: "flex-start", padding: "7px 14px", borderRadius: 999, border: "1px solid rgba(246,208,139,.5)", color: "#F6D08B", fontSize: 13.5, fontWeight: 700 }}>{t("heroBadge", { year: hijriYear })}</span>
             <h1 style={{ margin: 0, fontSize: "clamp(32px,4.4vw,52px)", lineHeight: 1.25, fontWeight: 900 }}>{t("heroTitle")} <span style={{ color: "#F6D08B" }}>{t("heroAccent")}</span></h1>
@@ -224,7 +240,7 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
 
       {/* ── Laylat al-Qadr ───────────────────────────────────────────────── */}
       <section style={{ background: NAVY, color: "#FFF6EA", padding: "64px 0" }}>
-        <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 28px", display: "grid", gap: 28, gridTemplateColumns: "minmax(0,1fr) 420px", alignItems: "start" }}>
+        <div className="rl-qadr-grid" style={{ maxWidth: 1200, margin: "0 auto", padding: "0 28px", display: "grid", gap: 28, gridTemplateColumns: "minmax(0,1fr) 420px", alignItems: "start" }}>
           <div style={{ display: "grid", gap: 14, alignContent: "start" }}>
             <blockquote style={{ margin: 0, fontFamily: "Amiri, serif", fontSize: 22, color: "#F6D08B" }}>﴿لَيْلَةُ الْقَدْرِ خَيْرٌ مِّنْ أَلْفِ شَهْرٍ﴾</blockquote>
             <figcaption style={{ margin: "-10px 0 0", fontSize: 12.5, color: "#EBCFB9" }}>{t("qadrVerseRef")}</figcaption>

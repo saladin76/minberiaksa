@@ -16,9 +16,14 @@ const REGION_LABEL: Record<RamadanLandingRegion, string> = { quds: dt("القد�
 export default function RamadanLandingSettingsPage() {
   const [document, setDocument] = useState<Document | null>(null), [draft, setDraft] = useState<RamadanLandingSettings | null>(null);
   const [error, setError] = useState(""), [saved, setSaved] = useState(false), [saving, setSaving] = useState(false), [attempt, setAttempt] = useState(0), [search, setSearch] = useState("");
-  const [amountsText, setAmountsText] = useState("");
+  // The quick-donate amounts are edited as free text ("25, 50, 100") and only
+  // parsed into draft.quickAmounts on save (so a stray comma or trailing
+  // space mid-edit never corrupts the draft). `initialAmountsText` is the
+  // text's own saved baseline, so editing only this field still makes the
+  // page dirty  compared alongside `draft` below, not instead of it.
+  const [amountsText, setAmountsText] = useState(""), [initialAmountsText, setInitialAmountsText] = useState("");
   const request = useRef<AbortController | null>(null);
-  const dirty = Boolean(document && draft && JSON.stringify(document.settings) !== JSON.stringify(draft));
+  const dirty = Boolean(document && draft && (JSON.stringify(document.settings) !== JSON.stringify(draft) || amountsText !== initialAmountsText));
   useDashboardUnsavedChanges(dirty);
 
   useEffect(() => {
@@ -26,7 +31,9 @@ export default function RamadanLandingSettingsPage() {
     setDocument(null); setDraft(null); setError("");
     void readDashboardJson<Document>(endpoint, controller.signal).then((data) => {
       if (controller.signal.aborted) return;
-      setDocument(data); setDraft(structuredClone(data.settings)); setAmountsText(data.settings.quickAmounts.join(", "));
+      setDocument(data); setDraft(structuredClone(data.settings));
+      const loadedAmountsText = data.settings.quickAmounts.join(", ");
+      setAmountsText(loadedAmountsText); setInitialAmountsText(loadedAmountsText);
     }).catch((error) => { if (!controller.signal.aborted) setError(error instanceof Error ? dtMaybe(error.message) : dt("تعذر تحميل إعدادات صفحة رمضان")); });
     return () => controller.abort();
   }, [attempt]);
@@ -67,7 +74,9 @@ export default function RamadanLandingSettingsPage() {
       if (!response.ok || !result?.revision) throw new Error(result?.error || dt("تعذر حفظ إعدادات صفحة رمضان"));
       const verified = await readDashboardJson<Document>(endpoint, request.current!.signal);
       if (verified.revision !== result.revision) throw new Error(dt("تغيرت الإعدادات لدى مسؤول آخر. أعد تحميلها قبل الحفظ."));
-      setDocument(verified); setDraft(structuredClone(verified.settings)); setAmountsText(verified.settings.quickAmounts.join(", ")); setSaved(true);
+      setDocument(verified); setDraft(structuredClone(verified.settings));
+      const savedAmountsText = verified.settings.quickAmounts.join(", ");
+      setAmountsText(savedAmountsText); setInitialAmountsText(savedAmountsText); setSaved(true);
     } catch (error) { if (!request.current?.signal.aborted) setError(error instanceof Error ? dtMaybe(error.message) : dt("تعذر حفظ إعدادات صفحة رمضان")); }
     finally { setSaving(false); }
   }
