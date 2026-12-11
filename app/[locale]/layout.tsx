@@ -28,6 +28,7 @@ import { MarketingRuntime } from "@/components/MarketingRuntime";
 import { CurrencyProvider } from "@/context/CurrencyContext";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { listCategories, type NavCategory } from "@/lib/minbar/categories";
+import { publicRamadanSettings } from "@/lib/minbar/ramadan-settings-service";
 import { listNavSuperCategories } from "@/lib/minbar/super-category";
 import "@/styles/minbar/minbar.css";
 import "@/styles/minbar/locale-fonts.css";
@@ -122,11 +123,14 @@ export default async function Rootlayout({
   const dir = localeDirection(locale);
   // Drives where the header's account icon points (`[AUTH-INTEGRATION]`).
   // Categories feed the header's projects dropdown and the footer's band; super
-  // categories join them in the dropdown only.
-  const [session, categories, superCategories] = await Promise.all([
+  // categories join them in the dropdown only. Ramadan settings: a single
+  // indexed-id lookup (recurringPageSettings#ramadan), same one the home page
+  // and /bagislar already run per request  gates the header's own Ramadan link.
+  const [session, categories, superCategories, ramadanSettings] = await Promise.all([
     getPublicServerSession(),
     listCategories(locale),
     listNavSuperCategories(locale),
+    publicRamadanSettings().catch(() => null),
   ]);
   const navCategories: NavCategory[] = categories.filter(c=>c.navigationVisible!==false).map(({ id, href, name, image, projectCount }) => ({ id, href, name, image, projectCount }));
   const localeFont = LOCALE_FONT_STYLESHEETS[locale];
@@ -154,7 +158,7 @@ export default async function Rootlayout({
             <SessionProvider>
               <PreferredLangSync />
               <ScrollToTop />
-              <Header signedIn={!!session?.user} isAdmin={session?.user?.role === "ADMIN"} categories={navCategories} superCategories={superCategories} />
+              <Header signedIn={!!session?.user} isAdmin={session?.user?.role === "ADMIN"} categories={navCategories} superCategories={superCategories} ramadanEnabled={Boolean(ramadanSettings?.enabled)} />
               <MobileBottomNav signedIn={!!session?.user} />
               <NavProgress />
             <CartPendingCheck />

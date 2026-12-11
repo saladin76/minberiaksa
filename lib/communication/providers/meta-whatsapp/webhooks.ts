@@ -17,6 +17,24 @@ export async function verifyWebhookChallenge(mode: string | null, token: string 
   return safeEqual(token, config.values.verifyToken) ? challenge : null;
 }
 
+/**
+ * An "unconfigured" webhook (no APP_SECRET/WEBHOOK_VERIFY_TOKEN set in the integration settings
+ * yet) used to be accepted with no signature check at all on anything that wasn't literally
+ * NODE_ENV==="production". That is a real gap: a built Next.js app run anywhere other than through
+ * `next dev` (a self-hosted staging box, a differently-configured server, or simply an
+ * administrator who has not yet finished setting up the Meta integration on a live, internet-facing
+ * deployment) reports NODE_ENV!=="production" far more often than it means "this is a safe sandbox
+ * nobody else can reach." Accepting unsigned, unauthenticated webhook calls there would let anyone
+ * who finds the URL inject fake delivery statuses or fake inbound donor messages.
+ *
+ * The bypass now requires an explicit, deliberate opt-in (ALLOW_UNSIGNED_WEBHOOKS=true) in addition
+ * to not being production, so local development keeps working once a developer sets that flag, but
+ * nothing is ever open by default just because NODE_ENV happens not to say "production".
+ */
+export function unsignedWebhooksAllowed(): boolean {
+  return process.env.NODE_ENV !== "production" && process.env.ALLOW_UNSIGNED_WEBHOOKS === "true";
+}
+
 export async function verifyWebhookSignature(rawBody: string, signatureHeader: string | null, runtime?: MetaWebhookRuntimeConfig): Promise<"valid" | "invalid" | "unconfigured" | "error"> {
   const config = runtime ?? await getActiveMetaWebhookConfig();
   if (!config.configured) return config.reason === "INTEGRATION_DECRYPTION_FAILED" ? "error" : "unconfigured";

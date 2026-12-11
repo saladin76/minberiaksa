@@ -21,7 +21,7 @@ test("a day already charged is never charged again when 1 Ramadan moves later", 
 
 test("settings stored before the homepage switches existed read as off", () => {
   const s = parseRamadanSettings({ enabled: true, hijriYear: 1448, startDate: "2027-02-08", startConfirmed: false, amounts: [20], byCurrency: {}, projectIds: ["6aa2eb31817054fc3dd6b294"], doubleLast10: true });
-  assert.equal(s.homeBanner, false); assert.equal(s.homeSection, false);
+  assert.equal(s.homeBanner, false); assert.equal(s.homeSection, false); assert.equal(s.campaignsBanner, false);
 });
 
 test("homepage: banner and section render only behind both switches", async () => {
@@ -30,4 +30,14 @@ test("homepage: banner and section render only behind both switches", async () =
   assert.match(page, /showRamadanBanner = Boolean\(ramadan\?\.enabled && ramadan\.homeBanner\)/);
   assert.match(page, /showRamadanSection = Boolean\(ramadan\?\.enabled && ramadan\.homeSection\)/);
   assert.match(fs.readFileSync("components/minbar/home/HomePage.tsx", "utf8"), /<QuickDonateBar config=\{quick\.config\} projects=\{quick\.projects\} \/>\n\s*\{ramadanSection\}/);
+});
+
+test("campaigns page: hero banner renders only behind its own switch, and ships the ramadan namespace only when needed", async () => {
+  const fs = await import("node:fs");
+  const page = fs.readFileSync("app/[locale]/campaigns/page.tsx", "utf8");
+  assert.match(page, /showRamadanBanner = Boolean\(ramadan\?\.enabled && ramadan\.campaignsBanner\)/);
+  assert.match(page, /<RamadanHomeBanner/);
+  const layout = fs.readFileSync("app/[locale]/campaigns/layout.tsx", "utf8");
+  assert.match(layout, /needsRamadan = Boolean\(ramadan\?\.enabled && ramadan\.campaignsBanner\)/);
+  assert.match(layout, /needsRamadan \? \[\.\.\.LEGACY_NAMESPACES, "ramadan"\] : LEGACY_NAMESPACES/);
 });

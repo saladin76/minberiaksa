@@ -2658,7 +2658,9 @@
     "successCta": "View my schedule",
     "failedTitle": "The schedule was not completed",
     "failedBody": "The bank did not confirm the card and nothing was charged. You can try again.",
-    "failedCta": "Try again"
+    "failedCta": "Try again",
+    "existingPlanTitle": "आपके पास पहले से एक सक्रिय रमज़ान योजना है",
+    "existingPlanBody": "आपकी योजना {days} दिनों में कुल {total} की है। आप इसे अपने खाते से देख और बदल सकते हैं।"
   },
   "giftPage": {
     "metaTitle": "Gift a charity to someone you love",
@@ -2893,7 +2895,8 @@
       "aria": "त्वरित लिंक",
       "bank": "हमारे बैंक खाते",
       "gift": "दान उपहार में दें",
-      "zakat": "अपनी ज़कात अदा करें"
+      "zakat": "अपनी ज़कात अदा करें",
+      "ramadan": "रमज़ान योजना"
     },
     "donorLogin": {
       "loadFailed": "लॉग-इन के तरीके लोड नहीं हो सके।",

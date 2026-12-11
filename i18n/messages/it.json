@@ -2658,7 +2658,9 @@
     "successCta": "View my schedule",
     "failedTitle": "The schedule was not completed",
     "failedBody": "The bank did not confirm the card and nothing was charged. You can try again.",
-    "failedCta": "Try again"
+    "failedCta": "Try again",
+    "existingPlanTitle": "Hai già un piano per il Ramadan attivo",
+    "existingPlanBody": "Il tuo piano è di {total} distribuito su {days} giorni. Puoi vederlo e modificarlo dal tuo account."
   },
   "giftPage": {
     "metaTitle": "Gift a charity to someone you love",
@@ -2893,7 +2895,8 @@
       "aria": "Link rapidi",
       "bank": "I nostri conti bancari",
       "gift": "Regala una donazione",
-      "zakat": "Versa la tua zakat"
+      "zakat": "Versa la tua zakat",
+      "ramadan": "Piano per il Ramadan"
     },
     "donorLogin": {
       "loadFailed": "Impossibile caricare i metodi di accesso.",

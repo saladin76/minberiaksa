@@ -2658,7 +2658,9 @@
     "successCta": "View my schedule",
     "failedTitle": "The schedule was not completed",
     "failedBody": "The bank did not confirm the card and nothing was charged. You can try again.",
-    "failedCta": "Try again"
+    "failedCta": "Try again",
+    "existingPlanTitle": "Du har allerede en aktiv Ramadan-plan",
+    "existingPlanBody": "Planen din er på {total} fordelt over {days} dager. Du kan se og endre den fra kontoen din."
   },
   "giftPage": {
     "metaTitle": "Gift a charity to someone you love",
@@ -2893,7 +2895,8 @@
       "aria": "Hurtiglenker",
       "bank": "Våre bankkontoer",
       "gift": "Gi bort en gave",
-      "zakat": "Betal din zakat"
+      "zakat": "Betal din zakat",
+      "ramadan": "Ramadan-plan"
     },
     "donorLogin": {
       "loadFailed": "Kunne ikke laste innloggingsmetodene.",

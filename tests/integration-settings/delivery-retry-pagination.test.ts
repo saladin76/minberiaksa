@@ -42,6 +42,7 @@ function loadService(includeMissingPayload = false) {
     "./retry-recipient-guard": { checkRetryRecipient: async () => ({ ok: true }), retryDefinitelyNotSent: () => true },
     "./whatsapp-marketing-frequency": { reserveWhatsappMarketingSend: async () => ({ ok: true }), releaseWhatsappMarketingReservation: async () => {} },
     "./communication-runtime-types": { RETRYABLE_STATUSES: ["FAILED", "SKIPPED"], NON_RETRYABLE_TERMINAL: ["BOUNCED"], isCommunicationChannel: () => true },
+    "./stuck-delivery-recovery": { recoverStuckRenderedDeliveries: async () => ({ scanned: 0, recovered: [] }) },
   };
   const source = fs.readFileSync("lib/communication/delivery-retry-service.ts", "utf8");
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;

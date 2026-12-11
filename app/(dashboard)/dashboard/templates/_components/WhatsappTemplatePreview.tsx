@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { dashDir, dashIntl, dt, dtx } from "@/lib/dashboard/i18n";
+import { tokenizePreviewBody } from "@/lib/communication/whatsapp-preview-tokens";
 
 export interface PreviewHeader {
   type: "text" | "image" | "video" | "document" | "location";
@@ -80,26 +81,25 @@ const BUTTON_ICON: Record<PreviewButton["type"], React.ComponentType<{ className
   tracking_url: ExternalLink,
 };
 
-function renderBodyWithVariables(body: string): React.ReactNode {
-  // Highlight {{1}} / {{name}} / {{ donor_name }} placeholders.
-  const parts: React.ReactNode[] = [];
-  const regex = /(\{\{\s*[\w._-]+\s*\}\})/g;
-  let last = 0;
-  let match: RegExpExecArray | null;
-  while ((match = regex.exec(body))) {
-    if (match.index > last) parts.push(body.slice(last, match.index));
-    parts.push(
+function renderBodyWithVariables(body: string, variables?: PreviewVariable[]): React.ReactNode {
+  // Highlight {{1}} / {{name}} / {{ donor_name }} placeholders  and, when this template has a
+  // saved sample value for that key (same catalog the live editor preview substitutes from via
+  // /api/templates/whatsapp/preview), show the sample text instead of the raw token, so a saved
+  // template's preview reads the same way the editor's does rather than showing "{{donor_name}}"
+  // literally. The raw token is kept as a tooltip and as the fallback when no sample exists yet.
+  return tokenizePreviewBody(body, variables).map((part, index) =>
+    part.kind === "text" ? (
+      part.value
+    ) : (
       <span
-        key={`v-${match.index}`}
+        key={`v-${index}`}
         className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-mono"
+        title={part.sample ? part.token : undefined}
       >
-        {match[0]}
+        {part.sample || part.token}
       </span>
-    );
-    last = match.index + match[0].length;
-  }
-  if (last < body.length) parts.push(body.slice(last));
-  return parts;
+    )
+  );
 }
 
 function MediaHeader({ header }: { header: PreviewHeader }) {
@@ -233,7 +233,7 @@ export function WhatsappTemplatePreview(props: WhatsappTemplatePreviewProps) {
         <div className="rounded-2xl rounded-ss-md bg-[#DCF8C6] border border-emerald-100 p-3 shadow-sm">
           {header ? <MediaHeader header={header} /> : null}
           <div className="text-[13px] text-slate-900 whitespace-pre-wrap leading-relaxed">
-            {renderBodyWithVariables(body)}
+            {renderBodyWithVariables(body, variables)}
           </div>
           {footerText ? (
             <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">

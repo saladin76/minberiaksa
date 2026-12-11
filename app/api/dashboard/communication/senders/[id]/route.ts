@@ -29,7 +29,8 @@ const patchSchema = z.object({
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
-  const denied = requireAdminOrDashboardPermission(session, "messages");
+  // Editing/repointing a sender  "manage" tier, matching the dashboard UI gate.
+  const denied = requireAdminOrDashboardPermission(session, "platformConnectionsManage");
   if (denied) return denied;
   const { id } = await params;
 
@@ -79,7 +80,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
 export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
-  const denied = requireAdminOrDashboardPermission(session, "messages");
+  // Deleting a sender  "manage" tier, matching the dashboard UI gate.
+  const denied = requireAdminOrDashboardPermission(session, "platformConnectionsManage");
   if (denied) return denied;
   const { id } = await params;
 

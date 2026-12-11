@@ -10,7 +10,7 @@ import { withLatn } from "@/lib/i18n/latn";
 import type { RamadanStats } from "@/lib/minbar/ramadan-stats";
 
 type Results = {
-  stats: Omit<RamadanStats, "projects"> & { projects: { id: string; title: string | null; total: number }[] };
+  stats: Omit<RamadanStats, "projects" | "collectedByProject"> & { projects: { id: string; title: string | null; total: number; collected: number }[] };
   recent: { id: string; createdAt: string; donor: string | null; days: number; total: number; slot: "fajr" | "maghrib"; state: "confirmed" | "awaitingCard" | "stopped" | "ended" | "abandoned" }[];
 };
 const money = (v: number) => "$" + new Intl.NumberFormat("en-US", { maximumFractionDigits: v % 1 ? 2 : 0 }).format(v);
@@ -28,7 +28,7 @@ export function RamadanResults() {
     return () => controller.abort();
   }, [attempt]);
   const stateLabel = { confirmed: dt("مؤكدة"), awaitingCard: dt("بانتظار تحقق البطاقة"), stopped: dt("متوقفة لفشل السحب"), ended: dt("منتهية"), abandoned: dt("لم تكتمل") };
-  const s = data?.stats, max = s ? Math.max(1, ...s.perDay) : 1;
+  const s = data?.stats, max = s ? Math.max(1, ...s.perDay, ...s.collectedPerDay) : 1;
   const kpis = s ? [
     [dt("جداول مؤكدة"), String(s.confirmed)], [dt("بانتظار تحقق البطاقة"), String(s.awaitingCard)], [dt("متبرعون"), String(s.donors)],
     [dt("إجمالي المبالغ المجدولة"), money(s.scheduledTotal)], [dt("تم تحصيله من الأيام المجدولة"), money(s.collected)], [dt("سحوبات فاشلة"), String(s.failedCharges)],
@@ -46,15 +46,38 @@ export function RamadanResults() {
         {kpis.map(([label, value]) => <div key={label} className="rounded-xl border bg-slate-50/60 p-4"><div className="text-xs text-slate-500">{label}</div><div className="mt-1 text-2xl font-bold tabular-nums">{value}</div></div>)}
       </div>
       <div>
-        <h3 className="mb-2 text-sm font-semibold">{dt("المتوقع سحبه في كل يوم من رمضان")}</h3>
-        <div role="img" aria-label={dt("المتوقع سحبه في كل يوم من رمضان")} className="flex h-36 items-end gap-1 rounded-xl border p-3" dir="ltr">
-          {s.perDay.map((v, i) => <div key={i} className="flex flex-1 flex-col items-center gap-1" title={`${i + 1}: ${money(v)}`}><div className={i >= 20 ? "w-full rounded-t bg-amber-500" : "w-full rounded-t bg-rose-800"} style={{ height: `${Math.max(v ? 6 : 2, (v / max) * 100)}px`, opacity: v ? 1 : 0.15 }} /><span className="text-[10px] text-slate-500">{i + 1}</span></div>)}
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">{dt("كل يوم من رمضان: المجدوَل مقابل ما وصل فعلاً")}</h3>
+          <div className="flex items-center gap-4 text-xs text-slate-500">
+            <span className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-sm bg-rose-800" aria-hidden="true" />{dt("مجدوَل")}</span>
+            <span className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-sm bg-emerald-500" aria-hidden="true" />{dt("وصل فعلاً")}</span>
+          </div>
+        </div>
+        <div role="img" aria-label={dt("كل يوم من رمضان: المجدوَل مقابل ما وصل فعلاً")} className="flex h-36 items-end gap-1 rounded-xl border p-3" dir="ltr">
+          {s.perDay.map((v, i) => {
+            const collected = s.collectedPerDay[i] ?? 0;
+            return <div key={i} className="flex flex-1 flex-col items-center gap-1" title={`${i + 1}: ${dt("مجدوَل")} ${money(v)} · ${dt("وصل")} ${money(collected)}`}>
+              <div className="flex w-full items-end justify-center gap-0.5" style={{ height: 100 }}>
+                <div className="w-1/2 rounded-t bg-rose-800" style={{ height: `${Math.max(v ? 6 : 1, (v / max) * 100)}%`, opacity: v ? 1 : 0.15 }} />
+                <div className="w-1/2 rounded-t bg-emerald-500" style={{ height: `${Math.max(collected ? 6 : 1, (collected / max) * 100)}%`, opacity: collected ? 1 : 0.15 }} />
+              </div>
+              <span className="text-[10px] text-slate-500">{i + 1}</span>
+            </div>;
+          })}
         </div>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         <div className="rounded-xl border p-4"><h3 className="mb-2 text-sm font-semibold">{dt("موعد التبرع اليومي")}</h3><p className="text-sm">{dt("بعد الفجر")}: <b className="tabular-nums">{s.slot.fajr}</b></p><p className="text-sm">{dt("قبيل المغرب")}: <b className="tabular-nums">{s.slot.maghrib}</b></p></div>
         <div className="rounded-xl border p-4"><h3 className="mb-2 text-sm font-semibold">{dt("النية")}</h3><p className="text-sm">{dt("عن نفسه")}: <b className="tabular-nums">{s.intent.self}</b></p><p className="text-sm">{dt("عن والديه")}: <b className="tabular-nums">{s.intent.parents}</b></p><p className="text-sm">{dt("عن غيره")}: <b className="tabular-nums">{s.intent.other}</b></p></div>
-        <div className="rounded-xl border p-4"><h3 className="mb-2 text-sm font-semibold">{dt("المتوقع لكل مشروع")}</h3>{s.projects.length ? s.projects.map(p => <p key={p.id} className="flex justify-between gap-3 text-sm"><span className="min-w-0 truncate">{p.title || dt("مشروع لم يعد منشورًا")}</span><b className="tabular-nums">{money(p.total)}</b></p>) : <p className="text-sm text-slate-500">—</p>}</div>
+        <div className="rounded-xl border p-4 md:col-span-1">
+          <h3 className="mb-2 text-sm font-semibold">{dt("المشاريع: المتوقع مقابل المحصَّل")}</h3>
+          {s.projects.length ? <div className="space-y-2">
+            {s.projects.map(p => <div key={p.id} className="text-sm">
+              <div className="flex justify-between gap-3"><span className="min-w-0 truncate">{p.title || dt("مشروع لم يعد منشورًا")}</span><span className="tabular-nums text-slate-500">{money(p.collected)} / {money(p.total)}</span></div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${p.total > 0 ? Math.min(100, (p.collected / p.total) * 100) : 0}%` }} /></div>
+            </div>)}
+          </div> : <p className="text-sm text-slate-500">—</p>}
+        </div>
       </div>
       <div>
         <h3 className="mb-2 text-sm font-semibold">{dt("آخر الجداول")}</h3>

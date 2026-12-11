@@ -32,7 +32,8 @@ const ruleSchema = z.object({
 
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
-  const denied = requireAdminOrDashboardPermission(session, "messages");
+  // Creating a routing rule decides which sender serves a recipient  "manage" tier.
+  const denied = requireAdminOrDashboardPermission(session, "platformConnectionsManage");
   if (denied) return denied;
 
   let body: unknown;
@@ -61,7 +62,9 @@ const previewSchema = z.object({
 /** GET with query params, so the preview is linkable and cheap to poll from the UI. */
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions);
-  const denied = requireAdminOrDashboardPermission(session, "messages");
+  // Read-only routing preview, but it discloses which sender/number would be
+  // used  same read tier as the senders list, not "messages".
+  const denied = requireAdminOrDashboardPermission(session, "platformConnections");
   if (denied) return denied;
 
   const sp = request.nextUrl.searchParams;

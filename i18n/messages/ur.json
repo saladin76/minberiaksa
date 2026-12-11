@@ -2658,7 +2658,9 @@
     "successCta": "View my schedule",
     "failedTitle": "The schedule was not completed",
     "failedBody": "The bank did not confirm the card and nothing was charged. You can try again.",
-    "failedCta": "Try again"
+    "failedCta": "Try again",
+    "existingPlanTitle": "آپ کے پاس پہلے سے ایک فعال رمضان شیڈول ہے",
+    "existingPlanBody": "آپ کا شیڈول {days} دنوں میں {total} کا ہے۔ آپ اسے اپنے اکاؤنٹ سے دیکھ اور تبدیل کر سکتے ہیں۔"
   },
   "giftPage": {
     "metaTitle": "Gift a charity to someone you love",
@@ -2893,7 +2895,8 @@
       "aria": "فوری روابط",
       "bank": "ہمارے بینک اکاؤنٹس",
       "gift": "عطیہ تحفے میں دیں",
-      "zakat": "اپنی زکوٰۃ ادا کریں"
+      "zakat": "اپنی زکوٰۃ ادا کریں",
+      "ramadan": "رمضان شیڈول"
     },
     "donorLogin": {
       "loadFailed": "لاگ ان کے طریقے لوڈ نہیں ہو سکے۔",

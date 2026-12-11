@@ -185,7 +185,8 @@
       "aria": "Schnellzugriff",
       "bank": "Unsere Bankkonten",
       "gift": "Spende verschenken",
-      "zakat": "Zakat entrichten"
+      "zakat": "Zakat entrichten",
+      "ramadan": "Ramadan-Plan"
     },
     "donorLogin": {
       "loadFailed": "Anmeldemethoden konnten nicht geladen werden.",
@@ -3732,7 +3733,9 @@
     "successCta": "Meinen Plan ansehen",
     "failedTitle": "Der Plan wurde nicht abgeschlossen",
     "failedBody": "Die Bank hat die Karte nicht bestätigt, und es wurde nichts abgebucht. Sie können es erneut versuchen.",
-    "failedCta": "Erneut versuchen"
+    "failedCta": "Erneut versuchen",
+    "existingPlanTitle": "Sie haben bereits einen aktiven Ramadan-Spendenplan",
+    "existingPlanBody": "Ihr Plan umfasst {total} über {days} Tage. Sie können ihn in Ihrem Konto ansehen und ändern."
   },
   "giftPage": {
     "metaTitle": "Schenken Sie einem geliebten Menschen eine Spende",

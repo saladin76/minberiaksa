@@ -131,6 +131,8 @@ export interface HeaderProps {
   categories?: NavCategory[];
   /** Published super categories (programmes), shown above the categories in both menus. */
   superCategories?: NavSuperCategory[];
+  /** Whether the Ramadan scheduling page is switched on for visitors (dashboard: "تفعيل صفحة جدولة رمضان"). */
+  ramadanEnabled?: boolean;
 }
 
 export default function Header({
@@ -140,6 +142,7 @@ export default function Header({
   isAdmin = false,
   categories = [],
   superCategories = [],
+  ramadanEnabled = false,
 }: HeaderProps) {
   const locale = useLocale();
   const dir = localeDirection(locale);
@@ -336,6 +339,14 @@ export default function Header({
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="5" /><path d="M14.5 5.6A5 5 0 1 1 9.6 14.5" /><path d="M9 7v4M7 9h4" /></svg>
               <span>{tStrip("zakat")}</span>
             </Link>
+            {/* Owner, 2026-12-11: only while the dashboard has the Ramadan page switched on  a
+                visitor must never land on a disabled page from here. */}
+            {ramadanEnabled ? (
+              <Link href={`/${locale}/ramadan`}>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a7 7 0 1 0 7 10.5A8.5 8.5 0 0 1 12 3Z" /></svg>
+                <span>{tStrip("ramadan")}</span>
+              </Link>
+            ) : null}
           </div>
         </div>
 

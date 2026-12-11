@@ -509,3 +509,5 @@ export async function retryPreflight(filter: RetryCandidateFilter): Promise<Retr
     byReason: [...counts.entries()].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count),
   };
 }
+
+export { recoverStuckRenderedDeliveries } from "./stuck-delivery-recovery";

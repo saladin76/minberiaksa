@@ -6,11 +6,18 @@ import { programmeProjectIds } from "./project-filter-options";
 import { buildCatalogueNavigation, type CatalogueNavigationLabels } from "./project-catalogue-navigation";
 import { messagesFor } from "@/i18n/locale-messages";
 import type { MessageObject } from "@/i18n/message-quality";
-import type { MinbarProject } from "./projects";
+import type { ProjectCategoryRef } from "./projects";
 import type { PrismaClient } from "@prisma/client";
 import { miaPath } from "./routes";
 
-export async function readProjectFilterRegistry(locale: string, projects: readonly MinbarProject[], database: Pick<PrismaClient, "category" | "superCategory" | "globalSettings"> = prisma) {
+/**
+ * Only a project's id and active category ids ever get read below (`published`,
+ * and the `.some(category => ...)` match)  never title, image, pricing, etc.
+ * `ProjectCategoryRef` (the lightweight shape `listProjectCategoryIndex`
+ * returns) satisfies this structurally, same as the full `MinbarProject` did
+ * before; callers that still pass a full project list keep working unchanged.
+ */
+export async function readProjectFilterRegistry(locale: string, projects: readonly ProjectCategoryRef[], database: Pick<PrismaClient, "category" | "superCategory" | "globalSettings"> = prisma) {
   const [categories, programmes, settings] = await Promise.all([
     database.category.findMany({ where: CATEGORY_ACTIVE_OR_UNSET, select: { id: true, name: true, slug: true, previousSlugs: true, icon: true, order: true, translations: { where: translationLocaleWhere(locale), select: { locale: true, name: true, slug: true } } } }),
     database.superCategory.findMany({ where: { isActive: true }, select: { id: true, title: true, slug: true, previousSlugs: true, order: true, translations: { where: translationLocaleWhere(locale), select: { locale: true, title: true, slug: true } }, items: { orderBy: [{ order: "asc" }, { id: "asc" }], select: { kind: true, refId: true } }, blocks: { select: { kind: true, isActive: true, maxItems: true } } } }),
@@ -25,4 +32,4 @@ export async function readProjectFilterRegistry(locale: string, projects: readon
   return { items, settings };
 }
 
-export async function listProjectFilters(locale: string, projects: readonly MinbarProject[]) { return (await readProjectFilterRegistry(locale, projects)).items; }
+export async function listProjectFilters(locale: string, projects: readonly ProjectCategoryRef[]) { return (await readProjectFilterRegistry(locale, projects)).items; }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
+import { validateMedia, normalizeMime, isAllowedCloudinaryUrl, looksLikePdf } from "../../lib/communication/whatsapp-template-media-validation";
 
 function evaluate(source: string, context: Record<string, unknown>) {
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText, context);
@@ -49,6 +50,9 @@ test("media API validates PDF bytes, upload size and origin before requesting a 
     getServerSession: async () => ({}), authOptions: {}, requireAdminOrDashboardPermission: () => null,
     fetch: async () => new Response(media, { headers: { "content-type": "application/octet-stream" } }),
     uploadMetaTemplateSample: async () => { calls++; return { ok: true, handle: "sample" }; },
+    // These rules now live in lib/communication/whatsapp-template-media-validation.ts
+    // (shared with other callers), not inline in the route: import the real ones.
+    validateMedia, normalizeMime, isAllowedCloudinaryUrl, looksLikePdf,
   });
   const request = (patch = {}) => ({ headers: new Headers({ "content-type": "application/json" }), json: async () => ({ url: "https://res.cloudinary.com/test/qa.pdf", name: "qa.pdf", type: "application/pdf", size: 12, ...patch }) });
   for (const type of ["application/pdf", "", "application/octet-stream", "application/x-pdf"]) assert.equal((await fixtureModule.exports(request({ type }))).status, 200);

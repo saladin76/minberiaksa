@@ -15,7 +15,9 @@ import { publicSender } from "@/lib/communication/public-sender";
  */
 export async function POST(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
-  const denied = requireAdminOrDashboardPermission(session, "messages");
+  // Writes the verification result onto the sender record itself  "manage"
+  // tier, matching the other sender-mutating routes.
+  const denied = requireAdminOrDashboardPermission(session, "platformConnectionsManage");
   if (denied) return denied;
   const { id } = await params;
 
