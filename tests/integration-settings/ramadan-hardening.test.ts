@@ -19,15 +19,21 @@ test("a day already charged is never charged again when 1 Ramadan moves later", 
   assert.equal(r.nextBillingDate.toISOString().slice(0, 10), "2027-02-10", "day 2 on the new calendar, not day 1 again");
 });
 
-test("settings stored before the homepage switches existed read as off", () => {
+test("settings without the removed homepage-banner field read as off", () => {
   const s = parseRamadanSettings({ enabled: true, hijriYear: 1448, startDate: "2027-02-08", startConfirmed: false, amounts: [20], byCurrency: {}, projectIds: ["6aa2eb31817054fc3dd6b294"], doubleLast10: true });
-  assert.equal(s.homeBanner, false); assert.equal(s.homeSection, false); assert.equal(s.campaignsBanner, false);
+  assert.equal(s.homeSection, false); assert.equal(s.campaignsBanner, false);
 });
 
-test("homepage: banner and section render only behind both switches", async () => {
+test("a stored homeBanner key from before its removal (2026-12-12) is dropped, not rejected", () => {
+  const s = parseRamadanSettings({ enabled: true, hijriYear: 1448, startDate: "2027-02-08", startConfirmed: false, amounts: [20], byCurrency: {}, projectIds: ["6aa2eb31817054fc3dd6b294"], doubleLast10: true, homeBanner: true, homeSection: true, campaignsBanner: false });
+  assert.equal((s as Record<string, unknown>).homeBanner, undefined);
+  assert.equal(s.homeSection, true);
+});
+
+test("homepage: section renders only behind its own switch, and the homepage banner toggle is gone", async () => {
   const fs = await import("node:fs");
   const page = fs.readFileSync("app/[locale]/page.tsx", "utf8");
-  assert.match(page, /showRamadanBanner = Boolean\(ramadan\?\.enabled && ramadan\.homeBanner\)/);
+  assert.doesNotMatch(page, /homeBanner/);
   assert.match(page, /showRamadanSection = Boolean\(ramadan\?\.enabled && ramadan\.homeSection\)/);
   assert.match(fs.readFileSync("components/minbar/home/HomePage.tsx", "utf8"), /<QuickDonateBar config=\{quick\.config\} projects=\{quick\.projects\} \/>\n\s*\{ramadanSection\}/);
 });
@@ -40,4 +46,14 @@ test("campaigns page: hero banner renders only behind its own switch, and ships 
   const layout = fs.readFileSync("app/[locale]/campaigns/layout.tsx", "utf8");
   assert.match(layout, /needsRamadan = Boolean\(ramadan\?\.enabled && ramadan\.campaignsBanner\)/);
   assert.match(layout, /needsRamadan \? \[\.\.\.LEGACY_NAMESPACES, "ramadan"\] : LEGACY_NAMESPACES/);
+});
+
+test("projects (bagislar) page: hero banner renders behind its own campaignsBanner switch, not the homepage's", async () => {
+  // Regression test for the 2026-12-12 fix: this page used to read `ramadan.homeBanner`
+  // (copy-pasted from the homepage), so its own banner could never be turned on on its own.
+  const fs = await import("node:fs");
+  const page = fs.readFileSync("app/[locale]/bagislar/page.tsx", "utf8");
+  assert.match(page, /showRamadanBanner = Boolean\(ramadan\?\.enabled && ramadan\.campaignsBanner\)/);
+  assert.doesNotMatch(page, /ramadan\.homeBanner/);
+  assert.match(page, /<RamadanHomeBanner/);
 });

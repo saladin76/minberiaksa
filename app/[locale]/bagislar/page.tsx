@@ -57,11 +57,14 @@ export default async function Projects({ params }: Props) {
 
   const filters = await listProjectFilters(locale, categoryIndex);
 
-  // Same switch as the homepage banner (dashboard  جدولة رمضان): the service
-  // itself must be on, and the homepage-banner toggle on, before a visitor on
-  // the projects page sees it either. No separate per-page switch is kept, so
-  // the two placements never fall out of sync.
-  const showRamadanBanner = Boolean(ramadan?.enabled && ramadan.homeBanner);
+  // Its own switch (dashboard  جدولة رمضان  "إظهار بنر جدولة رمضان أعلى صفحة
+  // المشاريع"): the service itself must be on, and this page's own toggle on.
+  // (2026-12-12 fix: this used to read the homepage's own banner toggle, which
+  // is a different field  the projects-page banner could never show on its
+  // own, only by chance when the homepage banner was also on. That toggle has
+  // since been removed from the homepage entirely, so this page now reads only
+  // `campaignsBanner`, its dedicated field.)
+  const showRamadanBanner = Boolean(ramadan?.enabled && ramadan.campaignsBanner);
   const ramadanProps = ramadan ? (() => {
     const [y, m, d] = ramadan.startDate.split("-").map(Number), start = Date.UTC(y, m - 1, d);
     const today = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Istanbul" }));

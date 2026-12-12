@@ -13,7 +13,6 @@ export const ramadanSettingsSchema = z.object({
   byCurrency: z.record(amounts).refine(value => Object.keys(value).every(code => SUPPORTED_CURRENCY_CODES.includes(code)), "اختر عملة مدعومة للمبالغ المقترحة"),
   projectIds: z.array(z.string().regex(/^[a-f0-9]{24}$/i).transform(id => id.toLowerCase())).refine(ids => new Set(ids).size === ids.length, "المشروع مكرر في القائمة"),
   doubleLast10: z.boolean(),
-  homeBanner: z.boolean().default(false),
   homeSection: z.boolean().default(false),
   campaignsBanner: z.boolean().default(false),
 }).strict().superRefine((value, context) => {
@@ -22,7 +21,15 @@ export const ramadanSettingsSchema = z.object({
 
 export function parseRamadanSettings(value: unknown): RamadanSettings {
   if (value == null) return structuredClone(DEFAULT_RAMADAN_SETTINGS);
-  const parsed = ramadanSettingsSchema.safeParse(value);
+  // `homeBanner` was a stored field (the homepage's own Ramadan-banner toggle),
+  // removed 2026-12-12. Documents saved before that date still carry it in the
+  // database; `.strict()` below would otherwise reject them as soon as this
+  // deploys, before anyone re-saves the settings page. Drop it here so old
+  // rows keep loading  the key itself is never read or written again.
+  const asObject = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  const rest = { ...asObject };
+  delete rest.homeBanner;
+  const parsed = ramadanSettingsSchema.safeParse(rest);
   if (!parsed.success) throw new Error("RAMADAN_SETTINGS_INVALID");
   return parsed.data;
 }

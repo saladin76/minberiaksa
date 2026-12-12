@@ -32,7 +32,7 @@ export async function PUT(request: NextRequest) {
     await writeAuditLog({ ...auditActorFromDashboardSession(session!), stream: "TEAM", action: "ramadan.settings.update", entityType: "RecurringPageSettings", entityId: "ramadan",
       messageAr: s.enabled !== before?.settings.enabled ? (s.enabled ? "تفعيل صفحة جدولة رمضان" : "إيقاف صفحة جدولة رمضان") : before && s.startDate !== before.settings.startDate ? `تغيير تاريخ 1 رمضان إلى ${s.startDate}` : "تحديث إعدادات جدولة رمضان",
       messageEn: "Updated Ramadan scheduling settings",
-      metadata: { enabled: s.enabled, hijriYear: s.hijriYear, startDate: s.startDate, previousStartDate: before?.settings.startDate ?? null, startConfirmed: s.startConfirmed, projects: s.projectIds.length, homeBanner: s.homeBanner, homeSection: s.homeSection, campaignsBanner: s.campaignsBanner, plansMoved: realigned?.moved ?? 0, plansEnded: realigned?.ended ?? 0 } });
+      metadata: { enabled: s.enabled, hijriYear: s.hijriYear, startDate: s.startDate, previousStartDate: before?.settings.startDate ?? null, startConfirmed: s.startConfirmed, projects: s.projectIds.length, homeSection: s.homeSection, campaignsBanner: s.campaignsBanner, plansMoved: realigned?.moved ?? 0, plansEnded: realigned?.ended ?? 0 } });
     return NextResponse.json(saved, { headers });
   } catch (error) {
     const conflict = error instanceof RamadanSettingsConflict, unavailable = error instanceof RamadanProjectUnavailable;

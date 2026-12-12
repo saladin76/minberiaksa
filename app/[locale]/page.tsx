@@ -17,7 +17,7 @@ import MinbarMessages from "@/components/minbar/MinbarMessages";
 import HomePage from "@/components/minbar/home/HomePage";
 import PageBanners from "@/components/minbar/banners/PageBanners";
 import { publicRamadanSettings } from "@/lib/minbar/ramadan-settings-service";
-import { RamadanHomeBanner, RamadanHomeSection } from "@/components/minbar/ramadan/RamadanHome";
+import { RamadanHomeSection } from "@/components/minbar/ramadan/RamadanHome";
 import { withLatn } from "@/lib/i18n/latn";
 
 /**
@@ -95,9 +95,12 @@ export default async function Home({ params }: Props) {
     getPublicServerSession(),
     publicRamadanSettings().catch(() => null),
   ]);
-  // Ramadan scheduling on the homepage: each piece has its own dashboard switch and needs the
+  // Ramadan scheduling on the homepage: the section has its own dashboard switch and needs the
   // service itself switched on, so a visitor is never sent to a hidden page.
-  const showRamadanBanner = Boolean(ramadan?.enabled && ramadan.homeBanner), showRamadanSection = Boolean(ramadan?.enabled && ramadan.homeSection);
+  // (The homepage banner toggle was removed 2026-12-12 at the owner's request  the section
+  // below already carries the homepage placement; keeping a second "banner" switch just for
+  // the homepage was confusing.)
+  const showRamadanSection = Boolean(ramadan?.enabled && ramadan.homeSection);
   const ramadanProps = ramadan ? (() => {
     const [y, m, d] = ramadan.startDate.split("-").map(Number), start = Date.UTC(y, m - 1, d);
     const today = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Istanbul" }));
@@ -116,13 +119,13 @@ export default async function Home({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(organisationSchema) }}
       />
-      <MinbarMessages locale={locale} namespaces={showRamadanBanner || showRamadanSection ? [...NAMESPACES, "ramadan"] : NAMESPACES}>
+      <MinbarMessages locale={locale} namespaces={showRamadanSection ? [...NAMESPACES, "ramadan"] : NAMESPACES}>
         <HomePage
           sections={visibleSections(layout)}
           lists={lists}
           quick={{ config: quick, projects: quickProjects }}
           banners={{
-            top: <>{showRamadanBanner && ramadanProps ? <RamadanHomeBanner {...ramadanProps} /> : null}<PageBanners locale={locale} page="home" slot="top" /></>,
+            top: <PageBanners locale={locale} page="home" slot="top" />,
             middle: <PageBanners locale={locale} page="home" slot="middle" />,
             bottom: <PageBanners locale={locale} page="home" slot="bottom" />,
           }}

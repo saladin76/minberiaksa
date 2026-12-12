@@ -212,6 +212,9 @@ const ProfilePage = () => {
 
   const [selectedPeriod, setSelectedPeriod] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState<"all" | "PAID" | "FAILED">("all");
+  // Recurring donations mixed every frequency in one list (owner, 2026-12-12: "قولتلك
+  // اعمل في الاعلي تبويبات خاصة بـ التبرع الدوري تفصل فيها اليومي عن الشهري عن كل جمعة").
+  const [recurringFrequencyFilter, setRecurringFrequencyFilter] = useState<"all" | "DAILY" | "FRIDAY" | "MONTHLY">("all");
   const [isDownloading, setIsDownloading] = useState<string | null>(null);
   const [subscriptionSettingsDonation, setSubscriptionSettingsDonation] =
     useState<DonationForProfile | null>(null);
@@ -853,6 +856,21 @@ const ProfilePage = () => {
     // Ramadan schedules are their own thing, never mixed with recurring plans (owner, 2026-12-08).
     const allRows = profileSubscriptionRows(u);
     const recurringRows = allRows.filter((d) => d.frequency !== "RAMADAN"), ramadanRows = allRows.filter((d) => d.frequency === "RAMADAN");
+    // Owner, 2026-12-12: separate the daily / monthly / Friday recurring donations with tabs
+    // instead of one mixed list. Counts per frequency so a donor sees at a glance which has
+    // anything in it before picking a tab (an empty "كل جمعة" tab with no count looks broken).
+    const recurringByFrequency = {
+      DAILY: recurringRows.filter((d) => d.frequency === "DAILY"),
+      FRIDAY: recurringRows.filter((d) => d.frequency === "FRIDAY"),
+      MONTHLY: recurringRows.filter((d) => d.frequency === "MONTHLY"),
+    } as const;
+    const visibleRecurringRows = recurringFrequencyFilter === "all" ? recurringRows : recurringByFrequency[recurringFrequencyFilter];
+    const frequencyTabs = [
+      { id: "all" as const, label: t("donations.all"), count: recurringRows.length },
+      { id: "DAILY" as const, label: tCommon("freqDaily"), count: recurringByFrequency.DAILY.length },
+      { id: "MONTHLY" as const, label: tCommon("freqMonthly"), count: recurringByFrequency.MONTHLY.length },
+      { id: "FRIDAY" as const, label: tCommon("freqFriday"), count: recurringByFrequency.FRIDAY.length },
+    ];
 
     const statusLabel = (d: DonationForProfile) => {
       if (d.status === "ACTIVE") return t("subscriptions.active");
@@ -869,6 +887,95 @@ const ProfilePage = () => {
         ? new Date(iso).toLocaleDateString(withLatn(locale))
         : t("subscriptions.noDate");
 
+    const renderSubscriptionRow = (donation: (typeof allRows)[number]) => (
+      <div
+        key={donation.subscriptionId ?? donation.id}
+        id={`profile-subscription-${donation.subscriptionId}`}
+        tabIndex={-1}
+        className={cn("scroll-mt-28 p-4 sm:p-5 hover:bg-gray-50/60 transition-colors", donation.subscriptionId === focusedSubscriptionId && "bg-[#A5243D]/5 ring-2 ring-inset ring-[#A5243D]/30")}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xl font-bold text-gray-900">
+                {formatDonationAmount(donation.planAmount ?? donation.totalAmount, donation.currency)}
+              </p>
+              <span className="text-sm text-gray-500">{donation.frequency === "RAMADAN" ? tRamadan("title") : tCommon(donation.frequency === "DAILY" ? "freqDaily" : donation.frequency === "FRIDAY" ? "freqFriday" : "freqMonthly")}</span>
+              <Badge
+                variant="outline"
+                className={
+                  donation.status === "ACTIVE"
+                    ? "border-green-300 bg-green-50 text-green-700"
+                    : donation.status === "PAUSED"
+                    ? "border-amber-300 bg-amber-50 text-amber-700"
+                    : "border-gray-300 text-gray-600"
+                }
+              >
+                {statusLabel(donation)}
+              </Badge>
+            </div>
+            <div className="mt-1.5 text-sm text-gray-600 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span>
+                {t("subscriptions.sinceDate")}:{" "}
+                <span className="text-gray-800">
+                  {new Date(
+                    donation.subscriptionStartedAt ?? donation.createdAt
+                  ).toLocaleDateString(withLatn(locale))}
+                </span>
+              </span>
+              <span className="text-gray-800 font-medium">
+                {donation.frequency === "DAILY"
+                  ? tCommon("freqDaily")
+                  : donation.frequency === "FRIDAY"
+                    ? tCommon("freqFriday")
+                    : tCommon("freqMonthly")}
+              </span>
+              <span>
+                {t("donations.nextBillingDate")}:{" "}
+                <span className="text-gray-800">
+                  {formatBillingDate(donation.nextBillingDate)}
+                </span>
+              </span>
+            </div>
+            {subscriptionCampaignsLine(donation) !== "—" && (
+              <p className="mt-2 text-sm text-gray-600 line-clamp-2">
+                {subscriptionCampaignsLine(donation)}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2 lg:justify-end shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleDownload(donation.id)}
+              disabled={
+                isDownloading === donation.id || !donationReceiptAllowed(donation)
+              }
+              className="gap-1 border-[#A5243D]/40 text-[#A5243D] hover:bg-[#A5243D]/10"
+            >
+              {isDownloading === donation.id ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Receipt className="w-4 h-4" />
+              )}
+              {t("receipts.downloadPdfShort")}
+            </Button>
+            {donation.status !== "CANCELLED" && (
+              <Button
+                variant="default"
+                size="sm"
+                className="bg-[#A5243D] hover:bg-[#7D1830]"
+                onClick={() => setSubscriptionSettingsDonation(donation)}
+              >
+                <Settings className="w-4 h-4 mr-1.5" />
+                {t("subscriptions.manage")}
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+
     const block = (subscriptionRows: typeof allRows, title: string) => (
       <section>
         <h3 className="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
@@ -880,94 +987,7 @@ const ProfilePage = () => {
             emptyTable(t("subscriptions.emptySubscriptionsList"))
           ) : (
             <div className="divide-y divide-gray-100">
-              {subscriptionRows.map((donation) => (
-                <div
-                  key={donation.subscriptionId ?? donation.id}
-                  id={`profile-subscription-${donation.subscriptionId}`}
-                  tabIndex={-1}
-                  className={cn("scroll-mt-28 p-4 sm:p-5 hover:bg-gray-50/60 transition-colors", donation.subscriptionId === focusedSubscriptionId && "bg-[#A5243D]/5 ring-2 ring-inset ring-[#A5243D]/30")}
-                >
-                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-xl font-bold text-gray-900">
-                          {formatDonationAmount(donation.planAmount ?? donation.totalAmount, donation.currency)}
-                        </p>
-                        <span className="text-sm text-gray-500">{donation.frequency === "RAMADAN" ? tRamadan("title") : tCommon(donation.frequency === "DAILY" ? "freqDaily" : donation.frequency === "FRIDAY" ? "freqFriday" : "freqMonthly")}</span>
-                        <Badge
-                          variant="outline"
-                          className={
-                            donation.status === "ACTIVE"
-                              ? "border-green-300 bg-green-50 text-green-700"
-                              : donation.status === "PAUSED"
-                              ? "border-amber-300 bg-amber-50 text-amber-700"
-                              : "border-gray-300 text-gray-600"
-                          }
-                        >
-                          {statusLabel(donation)}
-                        </Badge>
-                      </div>
-                      <div className="mt-1.5 text-sm text-gray-600 flex flex-wrap items-center gap-x-4 gap-y-1">
-                        <span>
-                          {t("subscriptions.sinceDate")}:{" "}
-                          <span className="text-gray-800">
-                            {new Date(
-                              donation.subscriptionStartedAt ?? donation.createdAt
-                            ).toLocaleDateString(withLatn(locale))}
-                          </span>
-                        </span>
-                        <span className="text-gray-800 font-medium">
-                          {donation.frequency === "DAILY"
-                            ? tCommon("freqDaily")
-                            : donation.frequency === "FRIDAY"
-                              ? tCommon("freqFriday")
-                              : tCommon("freqMonthly")}
-                        </span>
-                        <span>
-                          {t("donations.nextBillingDate")}:{" "}
-                          <span className="text-gray-800">
-                            {formatBillingDate(donation.nextBillingDate)}
-                          </span>
-                        </span>
-                      </div>
-                      {subscriptionCampaignsLine(donation) !== "—" && (
-                        <p className="mt-2 text-sm text-gray-600 line-clamp-2">
-                          {subscriptionCampaignsLine(donation)}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-2 lg:justify-end shrink-0">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleDownload(donation.id)}
-                        disabled={
-                          isDownloading === donation.id || !donationReceiptAllowed(donation)
-                        }
-                        className="gap-1 border-[#A5243D]/40 text-[#A5243D] hover:bg-[#A5243D]/10"
-                      >
-                        {isDownloading === donation.id ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Receipt className="w-4 h-4" />
-                        )}
-                        {t("receipts.downloadPdfShort")}
-                      </Button>
-                      {donation.status !== "CANCELLED" && (
-                        <Button
-                          variant="default"
-                          size="sm"
-                          className="bg-[#A5243D] hover:bg-[#7D1830]"
-                          onClick={() => setSubscriptionSettingsDonation(donation)}
-                        >
-                          <Settings className="w-4 h-4 mr-1.5" />
-                          {t("subscriptions.manage")}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
+              {subscriptionRows.map((donation) => renderSubscriptionRow(donation))}
             </div>
           )}
         </Card>
@@ -975,7 +995,33 @@ const ProfilePage = () => {
     );
     return (
       <>
-        {block(recurringRows, t("subscriptions.settingsTableTitle"))}
+        <section>
+          <h3 className="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
+            <Repeat className="w-5 h-5 text-[#A5243D]" />
+            {t("subscriptions.settingsTableTitle")}
+          </h3>
+          <Tabs dir={isRtl ? "rtl" : "ltr"} value={recurringFrequencyFilter} onValueChange={(v) => setRecurringFrequencyFilter(v as "all" | "DAILY" | "FRIDAY" | "MONTHLY")} className="mb-4">
+            <TabsList className="flex w-full flex-nowrap justify-start gap-1 overflow-x-auto h-auto p-1 bg-[#A5243D]/10 rounded-xl [scrollbar-width:none]">
+              {frequencyTabs.map((item) => (
+                <TabsTrigger
+                  key={item.id}
+                  value={item.id}
+                  className="shrink-0 rounded-lg px-3.5 py-2 text-sm font-medium text-gray-600 data-[state=active]:bg-white data-[state=active]:text-[#A5243D] data-[state=active]:shadow-sm"
+                >
+                  {item.label}
+                  <span className="ms-1.5 text-xs text-gray-400">({item.count})</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+          <Card className="overflow-hidden">
+            {visibleRecurringRows.length === 0 ? emptyTable(t("subscriptions.emptySubscriptionsList")) : (
+              <div className="divide-y divide-gray-100">
+                {visibleRecurringRows.map((donation) => renderSubscriptionRow(donation))}
+              </div>
+            )}
+          </Card>
+        </section>
         {ramadanRows.length > 0 && <div className="mt-8" data-ramadan-schedules>{block(ramadanRows, tRamadan("title"))}</div>}
       </>
     );
