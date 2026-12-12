@@ -2972,6 +2972,7 @@
     "doorsTitle": "三十扇善行之门",
     "doorsText": "斋月的每一天都会打开一扇通往某个项目的门，并发送到您的邮箱。点击任意一扇门即可查看其项目。",
     "dayLabel": "第",
+    "doorLabel": "第{day}扇门",
     "doorNote": "第{day}扇门：{project}  目前仅为预览，尚未扣款。",
     "doorNoteEmpty": "第{day}扇门尚未关联项目，我们的团队将尽快关联。",
     "projectsTitle": "斋月项目",

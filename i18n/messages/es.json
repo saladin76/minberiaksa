@@ -3997,6 +3997,7 @@
     "doorsTitle": "Treinta puertas del bien",
     "doorsText": "Cada día de Ramadán abre una puerta a un proyecto, y llega a tu correo. Toca cualquier puerta para ver su proyecto.",
     "dayLabel": "Día",
+    "doorLabel": "Puerta {day}",
     "doorNote": "Puerta {day}: {project}  solo una vista previa, aún sin cobro.",
     "doorNoteEmpty": "La puerta {day} aún no está vinculada a un proyecto. Nuestro equipo la asignará pronto.",
     "projectsTitle": "Proyectos de Ramadán",

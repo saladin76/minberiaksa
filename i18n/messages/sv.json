@@ -2972,6 +2972,7 @@
     "doorsTitle": "De trettio dörrarna av godhet",
     "doorsText": "Varje dag under Ramadan öppnar en dörr till ett projekt, och det når din e-post. Tryck på en dörr för att se dess projekt.",
     "dayLabel": "Dag",
+    "doorLabel": "Dörr {day}",
     "doorNote": "Dörr {day}: {project}  bara en förhandsvisning, ingen debitering ännu.",
     "doorNoteEmpty": "Dörr {day} är ännu inte kopplad till ett projekt. Vårt team kopplar snart en.",
     "projectsTitle": "Ramadan-projekt",

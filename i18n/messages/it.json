@@ -2972,6 +2972,7 @@
     "doorsTitle": "Le trenta porte del bene",
     "doorsText": "Ogni giorno del Ramadan apre una porta su un progetto, e ti arriva via email. Tocca una porta per vedere il suo progetto.",
     "dayLabel": "Giorno",
+    "doorLabel": "Porta {day}",
     "doorNote": "Porta {day}: {project}  solo un'anteprima, nessun addebito per ora.",
     "doorNoteEmpty": "La porta {day} non è ancora collegata a un progetto. Il nostro team la assegnerà presto.",
     "projectsTitle": "Progetti del Ramadan",

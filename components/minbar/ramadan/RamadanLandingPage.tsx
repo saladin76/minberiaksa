@@ -57,7 +57,8 @@ export interface RamadanLandingPageProps {
 // becomes full-width instead of being squeezed against the text beside it.
 const RESPONSIVE_STYLE = `
 @media (max-width: 760px) {
-  .rl-hero-grid, .rl-qadr-grid, .rl-calc-grid { grid-template-columns: minmax(0,1fr) !important; }
+  .rl-hero-grid, .rl-qadr-grid, .rl-calc-grid, .rl-doors-grid { grid-template-columns: minmax(0,1fr) !important; }
+  .rl-doors-grid > div:first-child { position: static !important; }
 }`;
 
 const Moon = () => (
@@ -83,15 +84,15 @@ const ProjectRegionIcon = ({ region }: { region: "quds" | "gaza" | "both" }) => 
   const Dome = (
     <svg width="46" height="46" viewBox="0 0 48 48" fill="none" aria-hidden="true">
       <path d="M24 4l2.6 5.2L32 11l-5.4 1.8L24 18l-2.6-5.2L16 11l5.4-1.8z" fill={GOLD} />
-      <path d="M12 44V30a12 12 0 0 1 24 0v14z" fill={CREAM} />
-      <rect x="9" y="42" width="30" height="4" rx="1.5" fill={CREAM} opacity="0.9" />
+      <path d="M12 44V30a12 12 0 0 1 24 0v14z" fill={NAVY} opacity="0.55" />
+      <rect x="9" y="42" width="30" height="4" rx="1.5" fill={NAVY} opacity="0.5" />
     </svg>
   );
   const Parcel = (
     <svg width="46" height="46" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <path d="M8 18l16-8 16 8-16 8z" fill={CREAM} />
-      <path d="M8 18v16l16 8V26z" fill={CREAM} opacity="0.75" />
-      <path d="M40 18v16l-16 8V26z" fill={CREAM} opacity="0.92" />
+      <path d="M8 18l16-8 16 8-16 8z" fill={NAVY} opacity="0.4" />
+      <path d="M8 18v16l16 8V26z" fill={NAVY} opacity="0.3" />
+      <path d="M40 18v16l-16 8V26z" fill={NAVY} opacity="0.5" />
       <path d="M24 10v34" stroke={GOLD} strokeWidth="2" opacity="0.8" />
     </svg>
   );
@@ -105,6 +106,35 @@ const ProjectRegionIcon = ({ region }: { region: "quds" | "gaza" | "both" }) => 
   }
   return region === "gaza" ? Parcel : Dome;
 };
+
+// A card the PDF handoff draws for every project: a pale dome-shaped image
+// panel (the real project photo once one is wired in) with the region pill
+// pinned over its top-start corner, title and note below, and the donate
+// button at the content column's own start edge  not centred full-width like
+// the first pass. Shared by the door-detail reveal and the projects grid so
+// both read as the same visual language (2026-12-12 redesign, per the handoff
+// PDF and the owner's "شكل الكروت/الشبكة يتغير").
+function ProjectCard({ project, t, tc, onDonate, compact }: { project: RamadanLandingProject; t: (key: string) => string; tc: (key: string) => string; onDonate: () => void; compact?: boolean }) {
+  const regionLabel = project.region === "both" ? t("regionBoth") : project.region === "gaza" ? t("regionGaza") : t("regionQuds");
+  const regionColor = project.region === "gaza" ? "#1F7A4D" : RED;
+  return (
+    <article style={{ background: "#fff", border: `1px solid ${LINE}`, borderRadius: 18, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+      <div style={{ position: "relative", height: compact ? 96 : 118 }}>
+        <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: CREAM, borderRadius: "0 0 50% 50% / 0 0 38% 38%", display: "grid", placeItems: "center" }}>
+          <ProjectRegionIcon region={project.region} />
+        </div>
+        <span style={{ position: "absolute", insetInlineStart: 12, top: 12, padding: "3px 11px", borderRadius: 999, fontSize: 11.5, fontWeight: 800, background: regionColor, color: "#fff" }}>
+          {regionLabel}
+        </span>
+      </div>
+      <div style={{ padding: compact ? 16 : 18, display: "grid", gap: 10, flex: "1 1 auto" }}>
+        <b style={{ fontSize: compact ? 15.5 : 17, lineHeight: 1.4 }}>{project.title}</b>
+        <p style={{ margin: 0, color: MUTED, fontSize: 14, lineHeight: 1.75, flex: "1 1 auto" }}>{project.note}</p>
+        <Button variant="primary" onClick={onDonate} style={{ justifySelf: "start" }}>{tc("donateNow")}</Button>
+      </div>
+    </article>
+  );
+}
 
 export default function RamadanLandingPage({ locale, hijriYear, startDate, quickAmounts, zakatFitrPerPerson, doors, projects, lastYear, whatsappNumber }: RamadanLandingPageProps) {
   const t = useTranslations("ramadanLanding"), tc = useTranslations("common");
@@ -130,6 +160,9 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
 
   const [filter, setFilter] = useState<"all" | "quds" | "gaza">("all");
   const filteredProjects = projects.filter((p) => filter === "all" || p.region === filter || p.region === "both");
+
+  const [selectedDay, setSelectedDay] = useState(() => today ?? 1);
+  const selectedDoor = doors.find((d) => d.day === selectedDay) ?? null;
 
   const [qadrOn, setQadrOn] = useState(false);
   const [qadrAmount, setQadrAmount] = useState(quickAmounts[0] ?? 25);
@@ -226,19 +259,42 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
           <span style={{ display: "inline-block", padding: "6px 12px", borderRadius: 999, background: "#FBEEDC", color: "#8C5512", fontSize: 13.5, fontWeight: 800 }}>{t("doorsEyebrow")}</span>
           <h2 style={{ margin: "14px 0 8px", fontSize: "clamp(26px,3vw,38px)", fontWeight: 900 }}>{t("doorsTitle")}</h2>
           <p style={{ margin: "0 0 26px", maxWidth: "70ch", color: MUTED, fontSize: 16, lineHeight: 1.9 }}>{t("doorsText")}</p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(74px, 1fr))", gap: 10 }}>
-            {doors.map((door) => {
-              const isToday = today === door.day, last10 = door.day >= 21;
-              return (
-                <button key={door.day} type="button" onClick={() => door.project ? showNote(t("doorNote", { day: door.day, project: door.project.title })) : showNote(t("doorNoteEmpty", { day: door.day }))}
-                  style={{ display: "grid", gap: 2, placeItems: "center", height: 70, borderRadius: 14, cursor: "pointer", fontFamily: "inherit",
-                    background: isToday ? RED : last10 ? "#FBEEDC" : "#fff", color: isToday ? "#fff" : NAVY,
-                    border: isToday ? `2px solid ${RED}` : last10 ? `1px solid rgba(211,154,39,.5)` : `1px solid ${LINE}` }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.8 }}>{t("dayLabel")}</span>
-                  <b style={{ fontSize: 20 }}>{door.day}</b>
-                </button>
-              );
-            })}
+          {/* Each door is linked to a real project (see `doors` in page.tsx); picking
+              one opens that project right here, next to the calendar, instead of a
+              toast that vanishes  matching the handoff PDF's "الباب 7" card
+              (2026-12-12, per the owner: "ربط كل مشروع بيوم رمضان"). */}
+          <div className="rl-doors-grid" style={{ display: "grid", gridTemplateColumns: "260px minmax(0,1fr)", gap: 20, alignItems: "start" }}>
+            <div style={{ position: "sticky", top: 16 }}>
+              <span style={{ display: "block", marginBottom: 8, fontSize: 13, fontWeight: 800, color: MUTED }}>{t("doorLabel", { day: selectedDay })}</span>
+              {selectedDoor?.project ? (
+                <ProjectCard
+                  project={selectedDoor.project}
+                  t={t}
+                  tc={tc}
+                  compact
+                  onDonate={() => showNote(t("doorNote", { day: selectedDay, project: selectedDoor.project!.title }))}
+                />
+              ) : (
+                <div style={{ background: "#fff", border: `1px solid ${LINE}`, borderRadius: 18, padding: 22, color: MUTED, fontSize: 14, lineHeight: 1.8 }}>
+                  {t("doorNoteEmpty", { day: selectedDay })}
+                </div>
+              )}
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(74px, 1fr))", gap: 10 }}>
+              {doors.map((door) => {
+                const isToday = today === door.day, last10 = door.day >= 21, isSelected = selectedDay === door.day;
+                return (
+                  <button key={door.day} type="button" aria-pressed={isSelected} onClick={() => setSelectedDay(door.day)}
+                    style={{ display: "grid", gap: 2, placeItems: "center", height: 70, borderRadius: 14, cursor: "pointer", fontFamily: "inherit",
+                      background: isToday ? RED : last10 ? "#FBEEDC" : "#fff", color: isToday ? "#fff" : NAVY,
+                      border: isSelected ? `2px solid ${GOLD}` : isToday ? `2px solid ${RED}` : last10 ? `1px solid rgba(211,154,39,.5)` : `1px solid ${LINE}`,
+                      boxShadow: isSelected ? `0 0 0 3px ${GOLD}33` : "none" }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.8 }}>{t("dayLabel")}</span>
+                    <b style={{ fontSize: 20 }}>{door.day}</b>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </section>
@@ -262,28 +318,9 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
           </div>
           {filteredProjects.length ? (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 20 }}>
-              {filteredProjects.map((project) => {
-                const regionLabel = project.region === "both" ? t("regionBoth") : project.region === "gaza" ? t("regionGaza") : t("regionQuds");
-                const regionColor = project.region === "gaza" ? "#1F7A4D" : RED;
-                return (
-                <article key={project.id} style={{ background: "#fff", border: `1px solid ${LINE}`, borderRadius: 16, overflow: "hidden", display: "flex", flexDirection: "column" }}>
-                  {/* Header: a region-specific icon (not the same unlabeled
-                      shape on every card) plus a clearly readable tag, so the
-                      card says what it's for before you read a word. */}
-                  <div style={{ position: "relative", height: 112, background: `linear-gradient(135deg, ${NAVY} 60%, ${regionColor}33)`, display: "grid", placeItems: "center" }}>
-                    <ProjectRegionIcon region={project.region} />
-                  </div>
-                  <div style={{ padding: 18, display: "grid", gap: 10, flex: "1 1 auto" }}>
-                    <span style={{ justifySelf: "start", padding: "3px 10px", borderRadius: 999, fontSize: 11.5, fontWeight: 800, background: `${regionColor}1A`, color: regionColor }}>
-                      {regionLabel}
-                    </span>
-                    <b style={{ fontSize: 17, lineHeight: 1.4 }}>{project.title}</b>
-                    <p style={{ margin: 0, color: MUTED, fontSize: 14, lineHeight: 1.75, flex: "1 1 auto" }}>{project.note}</p>
-                    <Button variant="primary" onClick={() => showNote(t("projectDonateNote", { project: project.title }))}>{tc("donateNow")}</Button>
-                  </div>
-                </article>
-                );
-              })}
+              {filteredProjects.map((project) => (
+                <ProjectCard key={project.id} project={project} t={t} tc={tc} onDonate={() => showNote(t("projectDonateNote", { project: project.title }))} />
+              ))}
             </div>
           ) : <p style={{ color: MUTED }}>{t("projectsEmpty")}</p>}
         </div>

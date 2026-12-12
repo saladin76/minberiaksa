@@ -3997,6 +3997,7 @@
     "doorsTitle": "Thirty doors of good",
     "doorsText": "Every day of Ramadan opens a door onto one project, and it reaches your inbox. Tap any door to see its project.",
     "dayLabel": "Day",
+    "doorLabel": "Door {day}",
     "doorNote": "Door {day}: {project}  a preview only, nothing charged yet.",
     "doorNoteEmpty": "Door {day} isn't linked to a project yet. Our team will add one soon.",
     "projectsTitle": "Ramadan projects",

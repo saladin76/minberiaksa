@@ -2972,6 +2972,7 @@
     "doorsTitle": "Tiga puluh pintu kebaikan",
     "doorsText": "Setiap hari Ramadan membuka satu pintu kepada satu projek, dan ia sampai ke e-mel anda. Ketik mana-mana pintu untuk melihat projeknya.",
     "dayLabel": "Hari",
+    "doorLabel": "Pintu {day}",
     "doorNote": "Pintu {day}: {project}  baru pratonton, belum ada caj.",
     "doorNoteEmpty": "Pintu {day} belum dikaitkan dengan projek. Pasukan kami akan mengaitkannya tidak lama lagi.",
     "projectsTitle": "Projek Ramadan",
