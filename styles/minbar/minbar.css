@@ -1945,15 +1945,17 @@
 @media (max-width: 980px) {
   .mia-scope #pd-top { grid-template-columns: minmax(0,1fr) !important; }
   /* `#pd-top` now has exactly two children  `.pd-project-main` (the whole
-     article: hero, title, video, tabs+body) and `.pd-project-aside` (donation
-     panel, concierge prompt, FAQ, zakat/waqf cards). `display: contents` on
-     both flattens their children into #pd-top's own grid, so the `order`
-     values below can interleave the two groups into a single mobile column in
-     the original reading order (hero, title, donation panel, video, concierge
-     prompt, then the article body, then the FAQ/cross-link cards)  instead of
-     the whole article followed by the whole sidebar. */
+     article: hero, title, video, tabs+body, concierge prompt, FAQ, zakat/waqf
+     cards) and the sticky donation panel (`#pd-aside`) on its own, nothing
+     stacked below it (see the comment above it in ProjectDetail.tsx: anything
+     placed after a `position: sticky` element, in the same containing block,
+     scrolls in underneath it instead of pushing it along). `display: contents`
+     on `.pd-project-main` flattens its children into #pd-top's own grid, so
+     the `order` values below can interleave it with the donation panel into a
+     single mobile column in the original reading order (hero, title, donation
+     panel, video, concierge prompt, then the article body, then the
+     FAQ/cross-link cards). */
   .mia-scope #pd-top > .pd-project-main { display: contents !important; }
-  .mia-scope #pd-top > .pd-project-aside { display: contents !important; }
   .mia-scope #pd-top .pd-hero-media { order: 1; }
   .mia-scope #pd-top .pd-project-summary { order: 2; }
   .mia-scope #pd-top #pd-aside { order: 3; }

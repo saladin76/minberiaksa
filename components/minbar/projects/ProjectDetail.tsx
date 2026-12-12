@@ -243,10 +243,16 @@ export default function ProjectDetail({ project, updates, gallery, related, dono
                 </div>
               ) : null}
             </div>
-          </div>
 
-          <div className="pd-project-aside" style={{ display: "grid", gap: 14, alignContent: "start", minWidth: 0 }}>
-            <DonationPanel preview={preview} project={project} donorCount={donorCount} />
+            {/* Concierge prompt, FAQ and the zakat/waqf cards live in the ARTICLE
+                column, not beside the sticky donation panel. A `position: sticky`
+                element stays pinned at `top` for as long as its own containing
+                block is on screen; anything placed AFTER it in that same block
+                keeps scrolling normally and ends up sliding in underneath the
+                pinned panel, hidden behind it (caught by an automated reviewer
+                on this PR, 2026-12-12). Keeping the aside column to just the
+                donation panel avoids that; these cards read naturally as part
+                of the article anyway. */}
             <div className="pd-project-concierge" hidden={preview}>
               {!preview ? <ConciergeEntry intent="current_page" /> : null}
             </div>
@@ -290,6 +296,8 @@ export default function ProjectDetail({ project, updates, gallery, related, dono
               </span>
             </Link>
           </div>
+
+          <DonationPanel preview={preview} project={project} donorCount={donorCount} />
         </div>
       </section>
 
