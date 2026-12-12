@@ -3997,6 +3997,7 @@
     "doorsTitle": "Dreißig Türen der Güte",
     "doorsText": "Jeder Tag des Ramadan öffnet eine Tür zu einem Projekt, das Sie per E-Mail erreicht. Tippen Sie auf eine Tür, um ihr Projekt zu sehen.",
     "dayLabel": "Tag",
+    "doorLabel": "Tür {day}",
     "doorNote": "Tür {day}: {project}  vorerst nur eine Vorschau, noch keine Abbuchung.",
     "doorNoteEmpty": "Tür {day} ist noch keinem Projekt zugeordnet. Unser Team ergänzt das bald.",
     "projectsTitle": "Ramadan-Projekte",

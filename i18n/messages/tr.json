@@ -3997,6 +3997,7 @@
     "doorsTitle": "Hayrın otuz kapısı",
     "doorsText": "Ramazan'ın her günü bir projeye açılan bir kapıdır ve e-postanıza ulaşır. Projesini görmek için herhangi bir kapıya dokunun.",
     "dayLabel": "Gün",
+    "doorLabel": "{day}. kapı",
     "doorNote": "{day}. kapı: {project}  şimdilik yalnızca önizleme, henüz tahsilat yok.",
     "doorNoteEmpty": "{day}. kapı henüz bir projeye bağlanmadı. Ekibimiz yakında bağlayacak.",
     "projectsTitle": "Ramazan projeleri",

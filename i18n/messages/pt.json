@@ -3997,6 +3997,7 @@
     "doorsTitle": "As trinta portas do bem",
     "doorsText": "Cada dia do Ramadã abre uma porta para um projeto, e chega ao seu e-mail. Toque em qualquer porta para ver o seu projeto.",
     "dayLabel": "Dia",
+    "doorLabel": "Porta {day}",
     "doorNote": "Porta {day}: {project}  apenas uma pré-visualização, ainda sem cobrança.",
     "doorNoteEmpty": "A porta {day} ainda não está ligada a um projeto. A nossa equipa irá associá-la em breve.",
     "projectsTitle": "Projetos do Ramadã",

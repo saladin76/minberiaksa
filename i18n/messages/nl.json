@@ -2972,6 +2972,7 @@
     "doorsTitle": "De dertig deuren van goedheid",
     "doorsText": "Elke dag van de Ramadan opent een deur naar een project, en het bereikt uw mailbox. Tik op een deur om het project te zien.",
     "dayLabel": "Dag",
+    "doorLabel": "Deur {day}",
     "doorNote": "Deur {day}: {project}  voorlopig alleen een voorbeeld, nog geen afschrijving.",
     "doorNoteEmpty": "Deur {day} is nog niet aan een project gekoppeld. Ons team koppelt dit binnenkort.",
     "projectsTitle": "Ramadan-projecten",

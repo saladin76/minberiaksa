@@ -2972,6 +2972,7 @@
     "doorsTitle": "Tridhjetë dyert e së mirës",
     "doorsText": "Çdo ditë e Ramazanit hap një derë drejt një projekti, dhe ky arrin në email-in tuaj. Prekni çdo derë për të parë projektin e saj.",
     "dayLabel": "Dita",
+    "doorLabel": "Dera {day}",
     "doorNote": "Dera {day}: {project}  vetëm një parashikim, ende pa ngarkesë.",
     "doorNoteEmpty": "Dera {day} ende nuk është lidhur me ndonjë projekt. Ekipi ynë do ta lidhë së shpejti.",
     "projectsTitle": "Projektet e Ramazanit",
