@@ -16,6 +16,7 @@ import { resolveUserCountry } from "@/lib/dashboard/resolve-user-country";
 import { GENDER_LABEL_AR, ageFromBirthdate, formatBirthdateAr, normalizeGender } from "@/lib/dashboard/user-demographics";
 import DonorAccountInvitation from "@/components/dashboard/DonorAccountInvitation";
 import DonorContactStatus from "@/components/dashboard/DonorContactStatus";
+import { DonorGatewayOverride } from "@/components/dashboard/DonorGatewayOverride";
 import { DonorAttributionJourney } from "@/components/dashboard/DonorAttributionJourney";
 import { DonorCommunicationHistory } from "@/components/dashboard/DonorCommunicationHistory";
 import { DonorProfileEditor } from "@/components/dashboard/DonorProfileEditor";
@@ -274,6 +275,7 @@ export function DonorFilePage({ userId }: { userId: string }) {
 
           {isDonor && canMessage && <DonorContactStatus userId={user.id} />}
           {isDonor && <DonorAccountInvitation userId={user.id} />}
+          {isDonor && viewerIsAdmin && <DonorGatewayOverride userId={user.id} />}
 
           {(user.badgeIds ?? []).length > 0 && (
             <section className="rounded-lg border border-border bg-card p-4">
