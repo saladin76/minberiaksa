@@ -630,6 +630,10 @@ const CartPaymentDialog = ({
             cardLast4: newPan.length >= 4 ? newPan.slice(-4) : undefined,
             locale,
             savedCardId: selectedCardId ?? undefined,
+            // Owner, 2026-12-12: 3D Secure is the site-wide default for one-time Albaraka
+            // card payments now (PR #382's policy). The cart has no recurring donations,
+            // so this can be sent unconditionally.
+            ...(useAlbaraka ? { securityMode: "3D" } : {}),
             ...(useAlbaraka && useOwnCardForm
               ? {
                   card: {

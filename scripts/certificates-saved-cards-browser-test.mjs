@@ -122,7 +122,7 @@ try {
     assert.ok(cardBox.height >= 44 && cardBox.height <= 90, `compact saved card height: ${cardBox.height}`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
     const code = page.locator('input[autocomplete="cc-csc"]'); await code.fill("123");
-    assert.equal(await page.locator("#albaraka-3d").isChecked(), false, "direct 2D payment is the default");
+    assert.equal(await page.locator("#albaraka-3d").isChecked(), true, "3D Secure is now the default for one-time Albaraka checkout");
     await page.getByLabel(messages[locale].DonationDialog.useNewCard, { exact: true }).check();
     await page.locator('input[autocomplete="cc-number"]').waitFor();
     assert.equal(await code.inputValue(), "", "switching cards clears the security code");

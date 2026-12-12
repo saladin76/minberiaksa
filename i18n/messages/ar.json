@@ -1827,7 +1827,7 @@
     "verificationSecureHelp": "قد يُطلب رمز تحقق",
     "verificationRequired": "اختر إحدى طريقتي الدفع للمتابعة.",
     "verificationSecureOptIn": "أرغب في التحقق البنكي (3D Secure)",
-    "verificationOptionalHelp": "الدفع المباشر هو الافتراضي. اختر هذا الخيار لإتمام التحقق عبر البنك.",
+    "verificationOptionalHelp": "التحقق البنكي (3D Secure) هو الافتراضي الآن. ألغِ تحديد هذا الخيار للدفع المباشر دون تحقق بنكي.",
     "autofilledFromAccount": "عبّأنا بياناتك من حسابك"
   },
   "certificates": {

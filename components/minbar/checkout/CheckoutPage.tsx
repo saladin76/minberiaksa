@@ -121,7 +121,9 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
   useHealLegacyRows(items, replace, hydrated);
 
   const [method, setMethod] = useState<PaymentMethod>("card");
-  const [verificationMode, setVerificationMode] = useState<AlbarakaCheckoutMode>("2D");
+  // Owner, 2026-12-12: 3D Secure is now the default for Albaraka checkout; 2D (direct,
+  // no bank verification) stays available but the donor must opt out explicitly.
+  const [verificationMode, setVerificationMode] = useState<AlbarakaCheckoutMode>("3D");
   const [firstName, setFirstName] = useState(donor?.firstName ?? "");
   const [lastName, setLastName] = useState(donor?.lastName ?? "");
   const [email, setEmail] = useState(donor?.email ?? "");
@@ -334,7 +336,11 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
     return () => abort.abort();
   }, [session?.user?.id, gateway, needsOwnCardForm]);
   const requiresVerificationChoice = method === "card" && gateway === "ALBARAKA" && !planFrequency;
-  useEffect(() => { setVerificationMode("2D"); }, [planFrequency]);
+  // Recurring is always forced to 2D server-side regardless of this state (unchanged policy).
+  // This used to unconditionally reset to "2D", which also fired on mount and silently
+  // overwrote the one-time default back from 3D to 2D (caught in review on PR #382).
+  // Now it re-applies the correct default for whichever side of planFrequency we're on.
+  useEffect(() => { setVerificationMode(planFrequency ? "2D" : "3D"); }, [planFrequency]);
   const selectedBank = banks.find((b) => b.id === bankId) ?? banks[0];
 
   /* A transfer is one act by the donor; nothing can be charged again next
