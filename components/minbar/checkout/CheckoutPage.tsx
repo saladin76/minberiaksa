@@ -121,7 +121,9 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
   useHealLegacyRows(items, replace, hydrated);
 
   const [method, setMethod] = useState<PaymentMethod>("card");
-  const [verificationMode, setVerificationMode] = useState<AlbarakaCheckoutMode>("2D");
+  // Owner, 2026-12-12: 3D Secure is now the default for Albaraka checkout; 2D (direct,
+  // no bank verification) stays available but the donor must opt out explicitly.
+  const [verificationMode, setVerificationMode] = useState<AlbarakaCheckoutMode>("3D");
   const [firstName, setFirstName] = useState(donor?.firstName ?? "");
   const [lastName, setLastName] = useState(donor?.lastName ?? "");
   const [email, setEmail] = useState(donor?.email ?? "");
