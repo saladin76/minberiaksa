@@ -72,7 +72,7 @@ export default function ProjectDetail({ project, updates, gallery, related, dono
     const wanted = window.location.hash.replace("#", "");
     if (!wanted || !tabs.some((item) => item.id === wanted)) return;
     setTab(wanted);
-    window.requestAnimationFrame(() => document.getElementById("pd-body")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    window.requestAnimationFrame(() => document.getElementById("pd-article-body")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -119,8 +119,22 @@ export default function ProjectDetail({ project, updates, gallery, related, dono
       {/* No `overflow: hidden` on this section: it would make the section the
           donation panel's sticky container, so the panel's `top: 122px` would
           count from the section's edge and push it ~90px below the image
-          beside it (and it would never stick). Only the ornament is clipped. */}
-      <section style={{ position: "relative", zIndex: 1, padding: "34px 0 40px" }}>
+          beside it (and it would never stick). Only the ornament is clipped.
+
+          `#pd-top` used to be just the hero+title row, with the tabs/body and
+          the FAQ/zakat/waqf cards in a SECOND, separate two-column grid below
+          it (`#pd-body`). A CSS grid row is as tall as its tallest column, so
+          whenever the article side (hero+title, no video, no long updates)
+          was shorter than the donation panel beside it, the row still had to
+          match the panel's height  leaving a large blank gap under the title
+          before the next section began (owner, 2026-12-12: "في مسافة كبيرة").
+          The fix is structural, not a padding tweak: the whole article (hero,
+          title, tabs, description) and the whole sidebar (donation panel,
+          concierge prompt, FAQ, zakat/waqf cross-links) are now the grid's
+          only two items, in ONE row  so the row's height follows whichever
+          side actually has more content, which in practice is almost always
+          the article. */}
+      <section style={{ position: "relative", zIndex: 1, padding: "34px 0 56px" }}>
         <span aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}>
           <svg viewBox="0 0 220 220" style={{ position: "absolute", insetInlineEnd: -40, top: -30, width: 220, height: 220, opacity: 0.06 }}>
             <path d="M110 220V140a70 70 0 0 1 70-70h40" fill="none" stroke="var(--gold)" strokeWidth="2" />
@@ -164,84 +178,80 @@ export default function ProjectDetail({ project, updates, gallery, related, dono
                 <ProjectVideo url={project.videoUrl} title={project.title} />
               </div>
             ) : null}
+
+            <div id="pd-article-body" className="pd-article-body" style={{ display: "grid", gap: 22, minWidth: 0, marginTop: 30 }}>
+              <div className="pd-tabs" style={{ display: "flex", gap: 4, borderBottom: "1px solid var(--border)", flexWrap: "wrap" }}>
+                {tabs.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-tab={tab === item.id ? "1" : ""}
+                    onClick={() => setTab(item.id)}
+                    className="pd-tab"
+                    style={{ height: 46, padding: "0 17px", border: 0, borderBottom: "3px solid transparent", background: "transparent", color: "var(--muted)", fontFamily: "inherit", fontSize: 15, fontWeight: 900, cursor: "pointer", transition: "all .18s ease" }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              {tab === "about" ? (
+                <div style={{ display: "grid", gap: 20 }}>
+                  {/* The description as written in the dashboard's editor
+                      headings, paragraphs and list items. */}
+                  {project.richBody?.length ? <PublicRichText nodes={project.richBody} /> : project.body.map((block, index) =>
+                    block.kind === "h2" ? (
+                      <h2 key={index} style={{ margin: "6px 0 0", fontSize: 20, lineHeight: 1.5, fontWeight: 900 }}>{block.text}</h2>
+                    ) : block.kind === "li" ? (
+                      <p key={index} style={{ margin: 0, display: "flex", gap: 10, fontSize: 16.5, lineHeight: 2, fontWeight: 500, color: "var(--muted)" }}>
+                        <span aria-hidden="true" style={{ flex: "0 0 auto", width: 6, height: 6, marginTop: 14, background: "var(--gold)", transform: "rotate(45deg)" }} />
+                        <span>{block.text}</span>
+                      </p>
+                    ) : (
+                      <p key={index} style={{ margin: 0, fontSize: 16.5, lineHeight: 2, fontWeight: 500, color: "var(--muted)" }}>{block.text}</p>
+                    )
+                  )}
+                  {/* Two standing paragraphs the handoff shows on every project:
+                      how the work is executed, and how it is verified. */}
+                  <p style={{ margin: 0, fontSize: 16.5, lineHeight: 2, fontWeight: 500, color: "var(--muted)" }}>{t("execParagraph", { region: project.regionLabel ?? tCommon("regionGeneral") })}</p>
+                  <p style={{ margin: 0, fontSize: 16.5, lineHeight: 2, fontWeight: 500, color: "var(--muted)" }}>{t("verifyParagraph")}</p>
+                </div>
+              ) : null}
+
+              {tab === "updates" ? (
+                /* Updates read as a feed of posts from the field  newest first. */
+                <div style={{ display: "grid", gap: 16 }}>
+                  {updates.map((update) => (
+                    <ProjectUpdatePost key={update.id} update={update} projectTitle={project.title} />
+                  ))}
+                </div>
+              ) : null}
+
+              {tab === "comments" ? <div inert={preview || undefined}><ProjectComments projectId={project.id} initial={comments} /></div> : null}
+
+              {tab === "gallery" ? (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px,1fr))", gap: 12 }}>
+                  {gallery.map((src, i) => (
+                    <ProjectImage
+                      key={src}
+                      sources={[src]}
+                      alt={`${project.title}  ${i + 1}`}
+                      width={320}
+                      style={{ display: "block", width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 10, border: "1px solid var(--border)" }}
+                    />
+                  ))}
+                </div>
+              ) : null}
+            </div>
           </div>
 
-          <DonationPanel preview={preview} project={project} donorCount={donorCount} />
-          <div className="pd-project-concierge" hidden={preview}>
-            {!preview ? <ConciergeEntry intent="current_page" /> : null}
-          </div>
-        </div>
-      </section>
-
-      <section style={{ position: "relative", zIndex: 1, padding: "48px 0 8px" }}>
-        <div id="pd-body" style={{ maxWidth: 1240, margin: "0 auto", padding: "0 24px", display: "grid", gridTemplateColumns: "minmax(0,1.32fr) minmax(300px,.68fr)", gap: 34, alignItems: "start" }}>
-          <div style={{ display: "grid", gap: 22, minWidth: 0 }}>
-            <div className="pd-tabs" style={{ display: "flex", gap: 4, borderBottom: "1px solid var(--border)", flexWrap: "wrap" }}>
-              {tabs.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-tab={tab === item.id ? "1" : ""}
-                  onClick={() => setTab(item.id)}
-                  className="pd-tab"
-                  style={{ height: 46, padding: "0 17px", border: 0, borderBottom: "3px solid transparent", background: "transparent", color: "var(--muted)", fontFamily: "inherit", fontSize: 15, fontWeight: 900, cursor: "pointer", transition: "all .18s ease" }}
-                >
-                  {item.label}
-                </button>
-              ))}
+          <div className="pd-project-aside" style={{ display: "grid", gap: 14, alignContent: "start", minWidth: 0 }}>
+            <DonationPanel preview={preview} project={project} donorCount={donorCount} />
+            <div className="pd-project-concierge" hidden={preview}>
+              {!preview ? <ConciergeEntry intent="current_page" /> : null}
             </div>
 
-            {tab === "about" ? (
-              <div style={{ display: "grid", gap: 20 }}>
-                {/* The description as written in the dashboard's editor 
-                    headings, paragraphs and list items. */}
-                {project.richBody?.length ? <PublicRichText nodes={project.richBody} /> : project.body.map((block, index) =>
-                  block.kind === "h2" ? (
-                    <h2 key={index} style={{ margin: "6px 0 0", fontSize: 20, lineHeight: 1.5, fontWeight: 900 }}>{block.text}</h2>
-                  ) : block.kind === "li" ? (
-                    <p key={index} style={{ margin: 0, display: "flex", gap: 10, fontSize: 16.5, lineHeight: 2, fontWeight: 500, color: "var(--muted)" }}>
-                      <span aria-hidden="true" style={{ flex: "0 0 auto", width: 6, height: 6, marginTop: 14, background: "var(--gold)", transform: "rotate(45deg)" }} />
-                      <span>{block.text}</span>
-                    </p>
-                  ) : (
-                    <p key={index} style={{ margin: 0, fontSize: 16.5, lineHeight: 2, fontWeight: 500, color: "var(--muted)" }}>{block.text}</p>
-                  )
-                )}
-                {/* Two standing paragraphs the handoff shows on every project:
-                    how the work is executed, and how it is verified. */}
-                <p style={{ margin: 0, fontSize: 16.5, lineHeight: 2, fontWeight: 500, color: "var(--muted)" }}>{t("execParagraph", { region: project.regionLabel ?? tCommon("regionGeneral") })}</p>
-                <p style={{ margin: 0, fontSize: 16.5, lineHeight: 2, fontWeight: 500, color: "var(--muted)" }}>{t("verifyParagraph")}</p>
-              </div>
-            ) : null}
-
-            {tab === "updates" ? (
-              /* Updates read as a feed of posts from the field  newest first. */
-              <div style={{ display: "grid", gap: 16 }}>
-                {updates.map((update) => (
-                  <ProjectUpdatePost key={update.id} update={update} projectTitle={project.title} />
-                ))}
-              </div>
-            ) : null}
-
-            {tab === "comments" ? <div inert={preview || undefined}><ProjectComments projectId={project.id} initial={comments} /></div> : null}
-
-            {tab === "gallery" ? (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px,1fr))", gap: 12 }}>
-                {gallery.map((src, i) => (
-                  <ProjectImage
-                    key={src}
-                    sources={[src]}
-                    alt={`${project.title}  ${i + 1}`}
-                    width={320}
-                    style={{ display: "block", width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 10, border: "1px solid var(--border)" }}
-                  />
-                ))}
-              </div>
-            ) : null}
-          </div>
-
-          <div style={{ display: "grid", gap: 14, alignContent: "start", minWidth: 0 }}>
-            <div style={{ display: "grid", gap: 12, padding: 22, background: "#fff", border: "1px solid var(--border)", borderRadius: 12 }}>
+            <div className="pd-project-faq" style={{ display: "grid", gap: 12, padding: 22, background: "#fff", border: "1px solid var(--border)", borderRadius: 12 }}>
               <b style={{ fontSize: 15.5 }}>{t("projectFaq")}</b>
               {[
                 // Eligibility must come from reviewed project content. The
@@ -268,7 +278,7 @@ export default function ProjectDetail({ project, updates, gallery, related, dono
               </span>
             </Link>
 
-            <Link href={miaPath("waqf", locale)} style={{ display: "grid", gap: 7, padding: "20px 22px", borderRadius: 12, background: "var(--sand)", border: "1px solid rgba(211,154,39,.5)" }}>
+            <Link href={miaPath("waqf", locale)} className="pd-cross" style={{ display: "grid", gap: 7, padding: "20px 22px", borderRadius: 12, background: "var(--sand)", border: "1px solid rgba(211,154,39,.5)" }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 11.5, fontWeight: 900, letterSpacing: ".06em", color: "#8a5d16" }}>
                 <span aria-hidden="true" style={{ width: 5, height: 5, background: "var(--gold)", transform: "rotate(45deg)" }} />
                 {tNav("waqf")}

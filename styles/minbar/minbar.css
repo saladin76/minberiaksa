@@ -1943,13 +1943,25 @@
 }
 
 @media (max-width: 980px) {
-  .mia-scope #pd-top, .mia-scope #pd-body { grid-template-columns: minmax(0,1fr) !important; }
+  .mia-scope #pd-top { grid-template-columns: minmax(0,1fr) !important; }
+  /* `#pd-top` now has exactly two children  `.pd-project-main` (the whole
+     article: hero, title, video, tabs+body) and `.pd-project-aside` (donation
+     panel, concierge prompt, FAQ, zakat/waqf cards). `display: contents` on
+     both flattens their children into #pd-top's own grid, so the `order`
+     values below can interleave the two groups into a single mobile column in
+     the original reading order (hero, title, donation panel, video, concierge
+     prompt, then the article body, then the FAQ/cross-link cards)  instead of
+     the whole article followed by the whole sidebar. */
   .mia-scope #pd-top > .pd-project-main { display: contents !important; }
+  .mia-scope #pd-top > .pd-project-aside { display: contents !important; }
   .mia-scope #pd-top .pd-hero-media { order: 1; }
   .mia-scope #pd-top .pd-project-summary { order: 2; }
   .mia-scope #pd-top #pd-aside { order: 3; }
   .mia-scope #pd-top .pd-project-video { order: 4; }
-  .mia-scope #pd-top > .pd-project-concierge { order: 5; }
+  .mia-scope #pd-top .pd-project-concierge { order: 5; }
+  .mia-scope #pd-top .pd-article-body { order: 6; }
+  .mia-scope #pd-top .pd-project-faq { order: 7; }
+  .mia-scope #pd-top .pd-cross { order: 8; }
   /* The donation panel stops being sticky once it is the full width  a
      full-width sticky block would cover the article as you scroll. */
   .mia-scope #pd-aside { position: static !important; }
@@ -4094,7 +4106,7 @@ html[data-mia-drawer="open"] .mia-scope .mia-qb-sec { display: none !important; 
   }
   .mia-scope .pd-tabs::-webkit-scrollbar { display: none; }
   .mia-scope .pd-tabs > .pd-tab { flex: 0 0 auto; white-space: nowrap; padding: 0 13px !important; font-size: 14.5px !important; }
-  .mia-scope #pd-top, .mia-scope #pd-body { padding-inline: 16px !important; gap: 22px !important; }
+  .mia-scope #pd-top { padding-inline: 16px !important; gap: 22px !important; }
   .mia-scope #pd-top h1 { font-size: 25px !important; }
   .mia-scope #pd-top p { font-size: 15.5px !important; line-height: 1.85 !important; }
 }
