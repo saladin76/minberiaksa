@@ -23,12 +23,12 @@ export function AlbarakaVerificationChoice({ value, onChange, disabled, fixed = 
          to the verification choice (3D Secure is now the default). Pure CSS: a
          rotating conic gradient behind the box, masked down to a thin ring. */
       .ab-verification-option::before{
-        content:"";position:absolute;inset:-2px;border-radius:11px;z-index:-1;
+        content:"";position:absolute;inset:-2px;border-radius:11px;z-index:-1;pointer-events:none;
         background:conic-gradient(from 0deg, transparent 0%, #e11d2e 8%, transparent 20%);
         animation:ab-verification-spin 2.4s linear infinite;
       }
       .ab-verification-option::after{
-        content:"";position:absolute;inset:1px;border-radius:9px;background:var(--white,#fff);z-index:-1;
+        content:"";position:absolute;inset:1px;border-radius:9px;background:var(--white,#fff);z-index:-1;pointer-events:none;
       }
       @keyframes ab-verification-spin{to{transform:rotate(360deg)}}
       @media (prefers-reduced-motion: reduce){.ab-verification-option::before{animation:none}}
