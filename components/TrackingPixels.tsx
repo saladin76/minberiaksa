@@ -566,13 +566,23 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
       const tiktokEventName = TIKTOK_EVENT_MAP[event.event];
       if (c?.tiktokPixelId && window.ttq && tiktokEventName) {
         const d = event.donation ?? {};
+        const u = event.user ?? {};
         window.ttq.track(tiktokEventName, {
           value:        d.amount ?? d.amount_usd,
           currency:     d.currency,
-          content_id:   event.items?.[0]?.item_id ?? d.cause_id,
-          content_name: d.cause_name,
+          // TikTok logs "Missing content_id parameter" whenever this is
+          // undefined (no items array and no cause_id yet, e.g. page_view
+          // fired before a project is picked). A stable fallback keeps every
+          // event matchable instead of silently dropping the parameter.
+          content_id:   event.items?.[0]?.item_id ?? d.cause_id ?? "donation",
+          content_name: d.cause_name ?? "Donation",
           content_type: "product",
           event_id:     event.event_id,  // TikTok dedup key
+          // Advanced matching: without these, TikTok logs "Missing email and
+          // phone number" on every event and can't stitch the conversion
+          // back to an ad click as reliably. TikTok hashes these itself.
+          ...(u.email ? { email: u.email } : {}),
+          ...(u.phone ? { phone_number: u.phone } : {}),
         });
       }
 
@@ -851,7 +861,10 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
     const data: Record<string, unknown> = {
       value: options.value,
       currency: options.currency,
-      content_type: "donation",
+      // Meta only accepts "product" or "product_group" here; "donation" is
+      // an invalid value and triggers "Invalid parameter format for
+      // content_type" in Meta's own pixel diagnostics on every Donate fire.
+      content_type: "product",
       content_ids: contentIds,
       contents,
       num_items: contents.reduce((s, c) => s + (c.quantity ?? 1), 0),

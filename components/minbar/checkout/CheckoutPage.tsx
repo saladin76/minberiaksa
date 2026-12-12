@@ -63,6 +63,7 @@ import { CardPreview } from "./CardPreview";
 import SearchablePhoneInput from "@/components/SearchablePhoneInput";
 
 import { withLatn } from "@/lib/i18n/latn";
+import { useTracking } from "@/components/TrackingPixels";
 /**
  * Donor details and payment  ported from `Minbar/بيانات الدفع.dc.html`.
  *
@@ -127,6 +128,22 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
   const [phone, setPhone] = useState(donor?.phone ?? "");
   const [bankId, setBankId] = useState(banks[0]?.id ?? "");
   const [copied, setCopied] = useState<string | null>(null);
+  const tracking = useTracking();
+  /* This page never told the tracking provider who the donor is, so Meta's
+     and TikTok's "advanced matching" ran with no email/phone on every event
+     fired from checkout  the pixels logged it as missing data and the
+     conversion match quality suffered. Synced once the donor has actually
+     typed something, not on every keystroke. */
+  useEffect(() => {
+    if (!email.trim() && !phone.trim() && !firstName.trim() && !lastName.trim()) return;
+    tracking?.setUserData({
+      email: email.trim() || undefined,
+      phone: phone.trim() || undefined,
+      first_name: firstName.trim() || undefined,
+      last_name: lastName.trim() || undefined,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [email, phone, firstName, lastName]);
 
   const [cardNumber, setCardNumber] = useState("");
   const [cardExpiry, setCardExpiry] = useState("");
@@ -428,6 +445,15 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
 
     const methodForServer: CheckoutMethod =
       method === "bank" ? "BANK_TRANSFER" : method === "paypal" ? "PAYPAL" : "CARD";
+    const firstItem = items[0];
+    tracking?.trackPaymentSubmit({
+      value: payableDisplayTotal,
+      currency,
+      causeId: firstItem?.projectId ?? firstItem?.categoryId,
+      causeName: firstItem ? resolveTitle(firstItem) : undefined,
+      donationType: planFrequency ? "MONTHLY" : "ONE_TIME",
+      gateway: gateway.toLowerCase(),
+    });
 
     /* A signed-in donor's number goes on their account, so the next checkout
        starts with it filled in. Best effort: the order does not wait on it. */
@@ -582,6 +608,13 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
       } else {
         setError(tSystem("techErrorLead"));
       }
+      tracking?.trackPaymentFailed({
+        value: payableDisplayTotal,
+        currency,
+        causeId: firstItem?.projectId ?? firstItem?.categoryId,
+        gateway: gateway.toLowerCase(),
+        reason: cause instanceof Error ? cause.message : "unknown",
+      });
       setActiveBankPayment(null);
       submitLock.current = false;
       setSubmitting(false);
