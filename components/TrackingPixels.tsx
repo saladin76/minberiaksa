@@ -404,6 +404,21 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
         }(window,document,"ttq");
       `;
       document.head.appendChild(script);
+      /* The stub queue above makes `ttq.identify` callable the instant this
+         script runs, well before events.js finishes loading over the
+         network  but `setUserData` only calls it if the donor typed their
+         details AFTER this effect ran. A donor who types their email while
+         this fetch/script injection is still pending (marketing-gate delay,
+         slow network) had that identify() call silently skipped and never
+         retried, so TikTok never got Advanced Matching data for them. */
+      const pending = userDataRef.current;
+      if (pending.email || pending.phone || pending.external_id) {
+        window.ttq?.identify?.({
+          external_id: pending.external_id,
+          email: pending.email,
+          phone_number: pending.phone,
+        });
+      }
     }
 
     // X (Twitter) Pixel
@@ -566,7 +581,10 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
       const tiktokEventName = TIKTOK_EVENT_MAP[event.event];
       if (c?.tiktokPixelId && window.ttq && tiktokEventName) {
         const d = event.donation ?? {};
-        const u = event.user ?? {};
+        // Advanced matching (email/phone) is a separate channel from this
+        // event call  TikTok reads it from ttq.identify(), not from
+        // properties passed to track(). See setUserData and the TikTok
+        // script-injection effect above, which both call identify().
         window.ttq.track(tiktokEventName, {
           value:        d.amount ?? d.amount_usd,
           currency:     d.currency,
@@ -578,11 +596,6 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
           content_name: d.cause_name ?? "Donation",
           content_type: "product",
           event_id:     event.event_id,  // TikTok dedup key
-          // Advanced matching: without these, TikTok logs "Missing email and
-          // phone number" on every event and can't stitch the conversion
-          // back to an ad click as reliably. TikTok hashes these itself.
-          ...(u.email ? { email: u.email } : {}),
-          ...(u.phone ? { phone_number: u.phone } : {}),
         });
       }
 

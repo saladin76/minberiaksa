@@ -527,6 +527,17 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
         const result = await handle.confirmPayment(charge.clientSecret);
         if (result.error) {
           setError(result.error.message ?? tSystem("techErrorLead"));
+          // This returns before the outer catch, so payment_failed must be
+          // fired here explicitly  otherwise a declined Stripe card sends
+          // payment_submit with no matching payment_failed for the funnel.
+          tracking?.trackPaymentFailed({
+            value: payableDisplayTotal,
+            currency,
+            causeId: firstItem?.projectId ?? firstItem?.categoryId,
+            gateway: gateway.toLowerCase(),
+            reason: result.error.message ?? "stripe-declined",
+            donationId: donation.id,
+          });
           submitLock.current = false;
           setSubmitting(false);
           return;
