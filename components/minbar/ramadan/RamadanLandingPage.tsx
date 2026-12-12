@@ -23,7 +23,16 @@ import { ramadanDayToday } from "@/lib/minbar/ramadan-landing-day";
  * Night 27 keeps the PDF's own definitive "ليلة القدر" label, not a softened
  * "الأرجح"  the owner's explicit instruction (2026-12-11): "سيبها زي التصميم
  * الأصلي".
+ *
+ * Zakat al-Fitr project (2026-12-11): the owner asked for a dedicated,
+ * unpublished "زكاة فطرك لفلسطين" project (fixed $10/سهم, one سهم per person)
+ * created in the dashboard so this section can eventually point at it. Its id
+ * is kept here so wiring the real checkout later is a one-line change instead
+ * of a new feature; until the owner flips it to active/published, any public
+ * link to it 404s, so the CTA below still only shows a local note like every
+ * other "تبرّع" action on this page.
  */
+const ZAKAT_FITR_PROJECT_ID = "6b1c5357f136ed906a028dcd"; // "زكاة فطرك لفلسطين" — dashboard draft, not yet published
 
 const NAVY = "#1E2530", RED = "#7A2419", BRICK = "#AB422F", GOLD = "#CD8B2B", CREAM = "#FBF6EE", MUTED = "#5B6574", LINE = "#E8DFCF";
 
@@ -65,6 +74,37 @@ const Lantern = ({ height = 60 }: { height?: number }) => (
     <path d="M15 50l3 6 3-6" stroke={GOLD} strokeWidth="2" />
   </svg>
 );
+
+// One glance should say what a project card is *for*  a dome for Al-Quds work,
+// a food parcel for Gaza relief, both together for a project that serves
+// either. Replaces the identical, unlabeled cream "blob" every card used to
+// share, which gave no visual cue about the project itself (2026-12-11 redesign).
+const ProjectRegionIcon = ({ region }: { region: "quds" | "gaza" | "both" }) => {
+  const Dome = (
+    <svg width="46" height="46" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <path d="M24 4l2.6 5.2L32 11l-5.4 1.8L24 18l-2.6-5.2L16 11l5.4-1.8z" fill={GOLD} />
+      <path d="M12 44V30a12 12 0 0 1 24 0v14z" fill={CREAM} />
+      <rect x="9" y="42" width="30" height="4" rx="1.5" fill={CREAM} opacity="0.9" />
+    </svg>
+  );
+  const Parcel = (
+    <svg width="46" height="46" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <path d="M8 18l16-8 16 8-16 8z" fill={CREAM} />
+      <path d="M8 18v16l16 8V26z" fill={CREAM} opacity="0.75" />
+      <path d="M40 18v16l-16 8V26z" fill={CREAM} opacity="0.92" />
+      <path d="M24 10v34" stroke={GOLD} strokeWidth="2" opacity="0.8" />
+    </svg>
+  );
+  if (region === "both") {
+    return (
+      <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <span style={{ transform: "scale(0.82)" }}>{Dome}</span>
+        <span style={{ transform: "scale(0.82)" }}>{Parcel}</span>
+      </span>
+    );
+  }
+  return region === "gaza" ? Parcel : Dome;
+};
 
 export default function RamadanLandingPage({ locale, hijriYear, startDate, quickAmounts, zakatFitrPerPerson, doors, projects, lastYear, whatsappNumber }: RamadanLandingPageProps) {
   const t = useTranslations("ramadanLanding"), tc = useTranslations("common");
@@ -125,6 +165,7 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
             <p style={{ margin: 0, maxWidth: "58ch", fontSize: 17, lineHeight: 1.95, color: "#E7D9C6" }}>{t("heroText")}</p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 6 }}>
               <Button variant="primary" size="lg" href="#doors">{t("heroPickDoor")}</Button>
+              <Button variant="outline" size="lg" href="#fitr">{t("heroZakatFitr")}</Button>
               <Button variant="outline" size="lg" href="#calc">{t("heroCalcZakat")}</Button>
             </div>
           </div>
@@ -205,8 +246,11 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
       {/* ── Projects grid ────────────────────────────────────────────────── */}
       <section style={{ padding: "8px 0 64px" }}>
         <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 28px" }}>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 22 }}>
-            <h2 style={{ margin: 0, fontSize: "clamp(24px,2.8vw,32px)", fontWeight: 900 }}>{t("projectsTitle")}</h2>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: 16, marginBottom: 22 }}>
+            <div style={{ display: "grid", gap: 6, maxWidth: "58ch" }}>
+              <h2 style={{ margin: 0, fontSize: "clamp(24px,2.8vw,32px)", fontWeight: 900 }}>{t("projectsTitle")}</h2>
+              <p style={{ margin: 0, color: MUTED, fontSize: 14.5, lineHeight: 1.7 }}>{t("projectsSubtitle")}</p>
+            </div>
             <div role="tablist" style={{ display: "flex", gap: 8 }}>
               {(["all", "quds", "gaza"] as const).map((f) => (
                 <button key={f} type="button" role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}
@@ -218,21 +262,28 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
           </div>
           {filteredProjects.length ? (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 20 }}>
-              {filteredProjects.map((project) => (
+              {filteredProjects.map((project) => {
+                const regionLabel = project.region === "both" ? t("regionBoth") : project.region === "gaza" ? t("regionGaza") : t("regionQuds");
+                const regionColor = project.region === "gaza" ? "#1F7A4D" : RED;
+                return (
                 <article key={project.id} style={{ background: "#fff", border: `1px solid ${LINE}`, borderRadius: 16, overflow: "hidden", display: "flex", flexDirection: "column" }}>
-                  <div style={{ position: "relative", height: 140, background: NAVY, display: "grid", placeItems: "center" }}>
-                    <div style={{ width: 110, height: 55, borderRadius: "55px 55px 0 0", background: CREAM, opacity: 0.9 }} />
-                    <span style={{ position: "absolute", insetInlineStart: 12, top: 12, padding: "4px 10px", borderRadius: 999, fontSize: 11.5, fontWeight: 800, background: project.region === "gaza" ? "#1F7A4D" : "#7A2419", color: "#fff" }}>
-                      {project.region === "both" ? t("regionBoth") : project.region === "gaza" ? t("regionGaza") : t("regionQuds")}
-                    </span>
+                  {/* Header: a region-specific icon (not the same unlabeled
+                      shape on every card) plus a clearly readable tag, so the
+                      card says what it's for before you read a word. */}
+                  <div style={{ position: "relative", height: 112, background: `linear-gradient(135deg, ${NAVY} 60%, ${regionColor}33)`, display: "grid", placeItems: "center" }}>
+                    <ProjectRegionIcon region={project.region} />
                   </div>
-                  <div style={{ padding: 18, display: "grid", gap: 8, flex: "1 1 auto" }}>
-                    <b style={{ fontSize: 17 }}>{project.title}</b>
+                  <div style={{ padding: 18, display: "grid", gap: 10, flex: "1 1 auto" }}>
+                    <span style={{ justifySelf: "start", padding: "3px 10px", borderRadius: 999, fontSize: 11.5, fontWeight: 800, background: `${regionColor}1A`, color: regionColor }}>
+                      {regionLabel}
+                    </span>
+                    <b style={{ fontSize: 17, lineHeight: 1.4 }}>{project.title}</b>
                     <p style={{ margin: 0, color: MUTED, fontSize: 14, lineHeight: 1.75, flex: "1 1 auto" }}>{project.note}</p>
                     <Button variant="primary" onClick={() => showNote(t("projectDonateNote", { project: project.title }))}>{tc("donateNow")}</Button>
                   </div>
                 </article>
-              ))}
+                );
+              })}
             </div>
           ) : <p style={{ color: MUTED }}>{t("projectsEmpty")}</p>}
         </div>
@@ -276,7 +327,7 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
       {/* ── Zakat calculators ────────────────────────────────────────────── */}
       <section id="calc" style={{ padding: "64px 0" }}>
         <div className="rl-calc-grid" style={{ maxWidth: 1200, margin: "0 auto", padding: "0 28px", display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 24 }}>
-          <div style={{ background: NAVY, color: "#FFF6EA", borderRadius: 18, padding: 26, display: "grid", gap: 14, alignContent: "start" }}>
+          <div id="fitr" style={{ background: NAVY, color: "#FFF6EA", borderRadius: 18, padding: 26, display: "grid", gap: 14, alignContent: "start", scrollMarginTop: 96 }}>
             <b style={{ fontSize: 19 }}>{t("fitrTitle")}</b>
             <p style={{ margin: 0, color: "#E7D9C6", fontSize: 14, lineHeight: 1.8 }}>{t("fitrText")}</p>
             <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
@@ -288,7 +339,11 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
               </span>
             </label>
             <span style={{ fontSize: 12.5, color: "#C9BBA6" }}>{t("fitrPerPerson", { amount: format(zakatFitrPerPerson) })}</span>
-            <Button variant="gold" size="lg" full onClick={() => showNote(t("fitrNote", { amount: format(fitrDue) }))}>{t("fitrCta", { amount: format(fitrDue) })}</Button>
+            {/* data-project: the real "زكاة فطرك لفلسطين" campaign this will check out
+                against once it's published — see ZAKAT_FITR_PROJECT_ID above. */}
+            <div data-project={ZAKAT_FITR_PROJECT_ID} style={{ display: "contents" }}>
+              <Button variant="gold" size="lg" full onClick={() => showNote(t("fitrNote", { amount: format(fitrDue) }))}>{t("fitrCta", { amount: format(fitrDue) })}</Button>
+            </div>
           </div>
 
           <div style={{ background: "#fff", border: `1px solid ${LINE}`, borderRadius: 18, padding: 26, display: "grid", gap: 14, alignContent: "start" }}>
