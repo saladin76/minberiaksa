@@ -129,21 +129,6 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
   const [bankId, setBankId] = useState(banks[0]?.id ?? "");
   const [copied, setCopied] = useState<string | null>(null);
   const tracking = useTracking();
-  /* This page never told the tracking provider who the donor is, so Meta's
-     and TikTok's "advanced matching" ran with no email/phone on every event
-     fired from checkout  the pixels logged it as missing data and the
-     conversion match quality suffered. Synced once the donor has actually
-     typed something, not on every keystroke. */
-  useEffect(() => {
-    if (!email.trim() && !phone.trim() && !firstName.trim() && !lastName.trim()) return;
-    tracking?.setUserData({
-      email: email.trim() || undefined,
-      phone: phone.trim() || undefined,
-      first_name: firstName.trim() || undefined,
-      last_name: lastName.trim() || undefined,
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email, phone, firstName, lastName]);
 
   const [cardNumber, setCardNumber] = useState("");
   const [cardExpiry, setCardExpiry] = useState("");
@@ -446,6 +431,21 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
     const methodForServer: CheckoutMethod =
       method === "bank" ? "BANK_TRANSFER" : method === "paypal" ? "PAYPAL" : "CARD";
     const firstItem = items[0];
+    /* Synced once, right before the submit events fire  not on every
+       keystroke (as an earlier version of this did, which also leaked a
+       bare "+90" dial code as a "phone" and spammed half-typed emails to
+       every intervening pixel/GA4 event). A bare dial code is the empty
+       field, the same check the phone-save block above already uses. */
+    const trimmedEmail = email.trim();
+    const validPhone = phone.replace(/\D/g, "").length >= 7 ? phone.trim() : undefined;
+    if (trimmedEmail || validPhone || firstName.trim() || lastName.trim()) {
+      tracking?.setUserData({
+        email: trimmedEmail || undefined,
+        phone: validPhone,
+        first_name: firstName.trim() || undefined,
+        last_name: lastName.trim() || undefined,
+      });
+    }
     tracking?.trackPaymentSubmit({
       value: payableDisplayTotal,
       currency,

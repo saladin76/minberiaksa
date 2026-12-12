@@ -618,11 +618,13 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
             quantity:      i.quantity ?? 1,
           }));
         }
-        // User / customer info  for GTM enhanced matching and Meta CAPI via GTM
-        if (u.email)            ga4.email            = u.email;
-        if (u.phone)            ga4.phone            = u.phone;
-        if (u.first_name)       ga4.first_name       = u.first_name;
-        if (u.last_name)        ga4.last_name        = u.last_name;
+        // User / customer info  for GTM enhanced matching and Meta CAPI via GTM.
+        // Raw email/phone/name are deliberately excluded: this branch can send
+        // straight into GA4's own Measurement Protocol (not only GTM's
+        // dataLayer) whenever a bare `gaMeasurementId` is configured without
+        // GTM, and GA4 prohibits PII in event parameters. Widening checkout to
+        // call setUserData made this reachable for every donor who types
+        // their details, not just DonationDialog's narrower path.
         if (u.gender)           ga4.gender           = u.gender;
         if (u.date_of_birth)    ga4.date_of_birth    = u.date_of_birth;
         if (u.city)             ga4.city             = u.city;
