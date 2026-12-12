@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { miaPath } from "@/lib/minbar/routes";
 import { Button, StatMetric } from "@/components/minbar/ds";
@@ -163,6 +163,15 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
 
   const [selectedDay, setSelectedDay] = useState(() => today ?? 1);
   const selectedDoor = doors.find((d) => d.day === selectedDay) ?? null;
+  // On a narrow screen the detail card sits ABOVE the door grid (the two-column
+  // layout collapses to one column there, see .rl-doors-grid below). Tapping a
+  // door near the bottom of the grid then updates a card that has already
+  // scrolled off the top of the screen, invisible to whoever just tapped it
+  // (caught by an automated reviewer on this PR, 2026-12-12). Scrolling the
+  // detail card into view on every pick fixes that on mobile and is a no-op on
+  // desktop, where the card is already visible (sticky, beside the grid).
+  const doorDetailRef = useRef<HTMLDivElement>(null);
+  const pickDoor = (day: number) => { setSelectedDay(day); doorDetailRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
 
   const [qadrOn, setQadrOn] = useState(false);
   const [qadrAmount, setQadrAmount] = useState(quickAmounts[0] ?? 25);
@@ -264,7 +273,7 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
               toast that vanishes  matching the handoff PDF's "الباب 7" card
               (2026-12-12, per the owner: "ربط كل مشروع بيوم رمضان"). */}
           <div className="rl-doors-grid" style={{ display: "grid", gridTemplateColumns: "260px minmax(0,1fr)", gap: 20, alignItems: "start" }}>
-            <div style={{ position: "sticky", top: 16 }}>
+            <div ref={doorDetailRef} style={{ position: "sticky", top: 16, scrollMarginTop: 16 }}>
               <span style={{ display: "block", marginBottom: 8, fontSize: 13, fontWeight: 800, color: MUTED }}>{t("doorLabel", { day: selectedDay })}</span>
               {selectedDoor?.project ? (
                 <ProjectCard
@@ -284,7 +293,7 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
               {doors.map((door) => {
                 const isToday = today === door.day, last10 = door.day >= 21, isSelected = selectedDay === door.day;
                 return (
-                  <button key={door.day} type="button" aria-pressed={isSelected} onClick={() => setSelectedDay(door.day)}
+                  <button key={door.day} type="button" aria-pressed={isSelected} onClick={() => pickDoor(door.day)}
                     style={{ display: "grid", gap: 2, placeItems: "center", height: 70, borderRadius: 14, cursor: "pointer", fontFamily: "inherit",
                       background: isToday ? RED : last10 ? "#FBEEDC" : "#fff", color: isToday ? "#fff" : NAVY,
                       border: isSelected ? `2px solid ${GOLD}` : isToday ? `2px solid ${RED}` : last10 ? `1px solid rgba(211,154,39,.5)` : `1px solid ${LINE}`,
