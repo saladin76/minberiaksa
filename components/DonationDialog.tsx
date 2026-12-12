@@ -2163,6 +2163,12 @@ const DonationDialog = ({
               locale,
               savedCardId: selectedCardId ?? undefined,
               cardLast4: newPan.length >= 4 ? newPan.slice(-4) : undefined,
+              // Owner, 2026-12-12: 3D Secure is the site-wide default for one-time Albaraka
+              // card payments now (PR #382's policy). The server ignores this for a
+              // recurring/monthly donation and always forces 2D there regardless
+              // (albarakaCheckoutMode in lib/donations/albaraka-checkout-mode.ts), so it's
+              // safe to send unconditionally rather than branch on donationType here.
+              ...(useAlbaraka ? { securityMode: "3D" } : {}),
               ...(useAlbaraka && useOwnCardForm
                 ? {
                     card: {

@@ -720,7 +720,7 @@
     "verificationSecureHelp": "Kod mungkin diminta",
     "verificationRequired": "Pilih satu kaedah pembayaran untuk meneruskan.",
     "verificationSecureOptIn": "Saya mahu pengesahan bank (3D Secure)",
-    "verificationOptionalHelp": "Pembayaran terus ialah pilihan lalai. Pilih pilihan ini untuk pengesahan melalui bank.",
+    "verificationOptionalHelp": "Pengesahan bank (3D Secure) kini menjadi pilihan lalai. Nyahtanda pilihan ini untuk membayar terus tanpa pengesahan.",
     "autofilledFromAccount": "Diisi daripada akaun anda"
   },
   "certificates": {

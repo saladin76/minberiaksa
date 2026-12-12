@@ -18,10 +18,15 @@ export function AlbarakaVerificationChoice({ value, onChange, disabled, fixed = 
     </label>
     <style>{`
       .ab-verification{min-width:0;border:0;padding:0;margin:0}
-      .ab-verification-option{position:relative;display:flex;gap:9px;align-items:flex-start;cursor:pointer;padding:9px 11px;border:1px solid var(--border);border-radius:9px;background:var(--white,#fff);isolation:isolate}
+      .ab-verification-option{position:relative;display:flex;gap:9px;align-items:flex-start;cursor:pointer;padding:9px 11px;border:1px solid var(--border);border-radius:9px;background:var(--white,#fff);isolation:isolate;overflow:hidden}
       /* Owner, 2026-12-12: a red light travelling around the frame, to draw the eye
          to the verification choice (3D Secure is now the default). Pure CSS: a
-         rotating conic gradient behind the box, masked down to a thin ring. */
+         rotating conic gradient behind the box, masked down to a thin ring.
+         overflow:hidden above clips the rotated ::before to the box's own
+         rounded-rect bounds (caught in review on PR #382: without it, the ring
+         painted far outside the box at 90/270deg and swept across neighboring
+         form fields). The ring now reads as travelling along the inside edge
+         of the box instead of glowing outside it. */
       .ab-verification-option::before{
         content:"";position:absolute;inset:-2px;border-radius:11px;z-index:-1;pointer-events:none;
         background:conic-gradient(from 0deg, transparent 0%, #e11d2e 8%, transparent 20%);
