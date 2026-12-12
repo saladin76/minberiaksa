@@ -16,5 +16,9 @@ export default async function NoIndexLayout({ children, params }: { children: Re
   const locale = isValidLocale(requested) ? requested : "ar";
   // Keep account-only copy out of every public page's message payload.
   const cardCopy = (await import(`@/i18n/profile-card-update/${locale}.json`)).default;
-  return <IntlProviderClient locale={locale} messages={{...pickNamespaces(locale, [...SHELL_NAMESPACES, ...LEGACY_NAMESPACES, "cart", "account", "transferReceipt"]), ProfileCardUpdate: cardCopy}}><Suspense>{children}</Suspense></IntlProviderClient>;
+  // "ramadan" is needed here too: the donations/subscriptions tabs label a Ramadan
+  // recurring plan via useTranslations("ramadan").t("title") (app/[locale]/profile/page.tsx).
+  // Without it in this page's namespace list, next-intl has no messages for that
+  // namespace on this route and renders the raw key "ramadan.title" (2026-12-12 fix).
+  return <IntlProviderClient locale={locale} messages={{...pickNamespaces(locale, [...SHELL_NAMESPACES, ...LEGACY_NAMESPACES, "cart", "account", "transferReceipt", "ramadan"]), ProfileCardUpdate: cardCopy}}><Suspense>{children}</Suspense></IntlProviderClient>;
 }
