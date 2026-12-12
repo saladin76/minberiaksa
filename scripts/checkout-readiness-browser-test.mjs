@@ -271,7 +271,7 @@ try {
   if(query.includes("payfor")) {
    await page.locator("#checkout-cardNumber").waitFor();assert.equal(await page.locator("#albaraka-3d").isChecked(),true);assert.equal(await page.locator("#albaraka-3d").isDisabled(),true);assert.equal(await page.locator("#albaraka-2d").count(),0);
   } else {
-   await page.locator("#albaraka-3d").waitFor();assert.equal(await page.locator("#albaraka-3d").isChecked(),false);await page.locator("#checkout-cardNumber").waitFor();await page.locator("#albaraka-3d").check();assert.equal(await page.locator("#checkout-cardNumber").count(),0);await page.locator("#albaraka-3d").uncheck();await page.locator("#checkout-cardNumber").waitFor();
+   await page.locator("#albaraka-3d").waitFor();assert.equal(await page.locator("#albaraka-3d").isChecked(),true,"3D Secure is now the default");assert.equal(await page.locator("#checkout-cardNumber").count(),0);await page.locator("#albaraka-3d").uncheck();await page.locator("#checkout-cardNumber").waitFor();await page.locator("#albaraka-3d").check();assert.equal(await page.locator("#checkout-cardNumber").count(),0);
   }
   checks++;await page.close();
  }
