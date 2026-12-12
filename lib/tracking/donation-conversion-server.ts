@@ -125,7 +125,14 @@ export async function sendDonationServerConversions(donationId: string, options:
     const contentName = primaryContentName(row);
     const { ids, contents } = buildContents(row);
     const eventId = metaDonationEventId(row.id, "success");
-    const custom_data: MetaCustomData = { value: amount, currency, content_type: "donation", content_name: contentName, content_category: row.subscriptionId ? (row.subscription?.frequency ?? "MONTHLY").toLowerCase() : "donation", content_ids: ids, contents, num_items: contents.reduce((s, c) => s + (c.quantity ?? 1), 0), order_id: row.id, transaction_id: row.id, status: "paid", success: true, payment_info_available: 1, donation_type: row.subscriptionId ? (row.subscription?.frequency ?? "MONTHLY") : "ONE_TIME", recurring: !!row.subscriptionId, payment_method: (row.paymentMethod ?? "CARD").toLowerCase() };
+    // Meta's CAPI only accepts "product"/"product_group" for content_type
+    // (content_category is a separate free-form label and keeps "donation").
+    // This used to read "donation" for the "Donate" event, which is why Meta's
+    // own diagnostics logged "Invalid parameter format for content_type" on
+    // every paid donation  the browser half had the same bug (see
+    // components/SuccessFinalConversionTracker.tsx), so both sides of the
+    // deduped Donate/Purchase pair are fixed together.
+    const custom_data: MetaCustomData = { value: amount, currency, content_type: "product", content_name: contentName, content_category: row.subscriptionId ? (row.subscription?.frequency ?? "MONTHLY").toLowerCase() : "donation", content_ids: ids, contents, num_items: contents.reduce((s, c) => s + (c.quantity ?? 1), 0), order_id: row.id, transaction_id: row.id, status: "paid", success: true, payment_info_available: 1, donation_type: row.subscriptionId ? (row.subscription?.frequency ?? "MONTHLY") : "ONE_TIME", recurring: !!row.subscriptionId, payment_method: (row.paymentMethod ?? "CARD").toLowerCase() };
 
     const results: MetaCapiResult[] = [];
     for (const eventName of ["Donate", "Purchase"] as const) {
@@ -136,7 +143,7 @@ export async function sendDonationServerConversions(donationId: string, options:
         results.push({ ok: false, skipped: true, reason: "conversion already sent or in progress", event_name: eventName, event_id: id });
         continue;
       }
-      const customData = { ...custom_data, content_type: eventName === "Purchase" ? "product" : custom_data.content_type };
+      const customData = custom_data;
       const audit = auditMetaPayload(row, id, customData, eventName);
       await writeConversionAudit({ donationId: row.id, eventId: id, stage: options.force ? "meta_capi_retry_attempt" : "meta_capi_attempt", message: `Meta CAPI ${eventName} send attempted`, metadata: audit });
       let result: MetaCapiResult;

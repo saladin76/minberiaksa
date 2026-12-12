@@ -73,7 +73,10 @@ function fireMetaBrowserDonate(payload: DonateTrackingPayload, eventName: "Donat
     window.fbq("track", eventName, {
       value: payload.value,
       currency: payload.currency,
-      content_type: eventName === "Purchase" ? "product" : "donation",
+      // Meta only accepts "product"/"product_group" here; "donation" was an
+      // invalid value and is what Events Manager's diagnostics flagged as
+      // "Invalid parameter format for content_type" on every real Donate fire.
+      content_type: "product",
       content_name: payload.contentName,
       content_category: payload.contentCategory ?? (payload.donationType && payload.donationType !== "ONE_TIME" ? payload.donationType.toLowerCase() : "donation"),
       content_ids: payload.contentIds,

@@ -63,6 +63,7 @@ import { CardPreview } from "./CardPreview";
 import SearchablePhoneInput from "@/components/SearchablePhoneInput";
 
 import { withLatn } from "@/lib/i18n/latn";
+import { useTracking } from "@/components/TrackingPixels";
 /**
  * Donor details and payment  ported from `Minbar/بيانات الدفع.dc.html`.
  *
@@ -127,6 +128,7 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
   const [phone, setPhone] = useState(donor?.phone ?? "");
   const [bankId, setBankId] = useState(banks[0]?.id ?? "");
   const [copied, setCopied] = useState<string | null>(null);
+  const tracking = useTracking();
 
   const [cardNumber, setCardNumber] = useState("");
   const [cardExpiry, setCardExpiry] = useState("");
@@ -428,6 +430,30 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
 
     const methodForServer: CheckoutMethod =
       method === "bank" ? "BANK_TRANSFER" : method === "paypal" ? "PAYPAL" : "CARD";
+    const firstItem = items[0];
+    /* Synced once, right before the submit events fire  not on every
+       keystroke (as an earlier version of this did, which also leaked a
+       bare "+90" dial code as a "phone" and spammed half-typed emails to
+       every intervening pixel/GA4 event). A bare dial code is the empty
+       field, the same check the phone-save block above already uses. */
+    const trimmedEmail = email.trim();
+    const validPhone = phone.replace(/\D/g, "").length >= 7 ? phone.trim() : undefined;
+    if (trimmedEmail || validPhone || firstName.trim() || lastName.trim()) {
+      tracking?.setUserData({
+        email: trimmedEmail || undefined,
+        phone: validPhone,
+        first_name: firstName.trim() || undefined,
+        last_name: lastName.trim() || undefined,
+      });
+    }
+    tracking?.trackPaymentSubmit({
+      value: payableDisplayTotal,
+      currency,
+      causeId: firstItem?.projectId ?? firstItem?.categoryId,
+      causeName: firstItem ? resolveTitle(firstItem) : undefined,
+      donationType: planFrequency ? "MONTHLY" : "ONE_TIME",
+      gateway: gateway.toLowerCase(),
+    });
 
     /* A signed-in donor's number goes on their account, so the next checkout
        starts with it filled in. Best effort: the order does not wait on it. */
@@ -501,6 +527,17 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
         const result = await handle.confirmPayment(charge.clientSecret);
         if (result.error) {
           setError(result.error.message ?? tSystem("techErrorLead"));
+          // This returns before the outer catch, so payment_failed must be
+          // fired here explicitly  otherwise a declined Stripe card sends
+          // payment_submit with no matching payment_failed for the funnel.
+          tracking?.trackPaymentFailed({
+            value: payableDisplayTotal,
+            currency,
+            causeId: firstItem?.projectId ?? firstItem?.categoryId,
+            gateway: gateway.toLowerCase(),
+            reason: result.error.message ?? "stripe-declined",
+            donationId: donation.id,
+          });
           submitLock.current = false;
           setSubmitting(false);
           return;
@@ -582,6 +619,13 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
       } else {
         setError(tSystem("techErrorLead"));
       }
+      tracking?.trackPaymentFailed({
+        value: payableDisplayTotal,
+        currency,
+        causeId: firstItem?.projectId ?? firstItem?.categoryId,
+        gateway: gateway.toLowerCase(),
+        reason: cause instanceof Error ? cause.message : "unknown",
+      });
       setActiveBankPayment(null);
       submitLock.current = false;
       setSubmitting(false);

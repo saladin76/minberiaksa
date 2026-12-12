@@ -404,6 +404,21 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
         }(window,document,"ttq");
       `;
       document.head.appendChild(script);
+      /* The stub queue above makes `ttq.identify` callable the instant this
+         script runs, well before events.js finishes loading over the
+         network  but `setUserData` only calls it if the donor typed their
+         details AFTER this effect ran. A donor who types their email while
+         this fetch/script injection is still pending (marketing-gate delay,
+         slow network) had that identify() call silently skipped and never
+         retried, so TikTok never got Advanced Matching data for them. */
+      const pending = userDataRef.current;
+      if (pending.email || pending.phone || pending.external_id) {
+        window.ttq?.identify?.({
+          external_id: pending.external_id,
+          email: pending.email,
+          phone_number: pending.phone,
+        });
+      }
     }
 
     // X (Twitter) Pixel
@@ -566,11 +581,19 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
       const tiktokEventName = TIKTOK_EVENT_MAP[event.event];
       if (c?.tiktokPixelId && window.ttq && tiktokEventName) {
         const d = event.donation ?? {};
+        // Advanced matching (email/phone) is a separate channel from this
+        // event call  TikTok reads it from ttq.identify(), not from
+        // properties passed to track(). See setUserData and the TikTok
+        // script-injection effect above, which both call identify().
         window.ttq.track(tiktokEventName, {
           value:        d.amount ?? d.amount_usd,
           currency:     d.currency,
-          content_id:   event.items?.[0]?.item_id ?? d.cause_id,
-          content_name: d.cause_name,
+          // TikTok logs "Missing content_id parameter" whenever this is
+          // undefined (no items array and no cause_id yet, e.g. page_view
+          // fired before a project is picked). A stable fallback keeps every
+          // event matchable instead of silently dropping the parameter.
+          content_id:   event.items?.[0]?.item_id ?? d.cause_id ?? "donation",
+          content_name: d.cause_name ?? "Donation",
           content_type: "product",
           event_id:     event.event_id,  // TikTok dedup key
         });
@@ -595,11 +618,13 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
             quantity:      i.quantity ?? 1,
           }));
         }
-        // User / customer info  for GTM enhanced matching and Meta CAPI via GTM
-        if (u.email)            ga4.email            = u.email;
-        if (u.phone)            ga4.phone            = u.phone;
-        if (u.first_name)       ga4.first_name       = u.first_name;
-        if (u.last_name)        ga4.last_name        = u.last_name;
+        // User / customer info  for GTM enhanced matching and Meta CAPI via GTM.
+        // Raw email/phone/name are deliberately excluded: this branch can send
+        // straight into GA4's own Measurement Protocol (not only GTM's
+        // dataLayer) whenever a bare `gaMeasurementId` is configured without
+        // GTM, and GA4 prohibits PII in event parameters. Widening checkout to
+        // call setUserData made this reachable for every donor who types
+        // their details, not just DonationDialog's narrower path.
         if (u.gender)           ga4.gender           = u.gender;
         if (u.date_of_birth)    ga4.date_of_birth    = u.date_of_birth;
         if (u.city)             ga4.city             = u.city;
@@ -851,7 +876,10 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
     const data: Record<string, unknown> = {
       value: options.value,
       currency: options.currency,
-      content_type: "donation",
+      // Meta only accepts "product" or "product_group" here; "donation" is
+      // an invalid value and triggers "Invalid parameter format for
+      // content_type" in Meta's own pixel diagnostics on every Donate fire.
+      content_type: "product",
       content_ids: contentIds,
       contents,
       num_items: contents.reduce((s, c) => s + (c.quantity ?? 1), 0),
