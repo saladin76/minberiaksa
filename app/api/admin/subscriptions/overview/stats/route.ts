@@ -25,6 +25,28 @@ import {
   type FrequencyFilter,
 } from "@/lib/dashboard/recurring-frequency-filter";
 
+/**
+ * All-time paid-subscription revenue, ignoring every filter this route takes
+ * (period, campaign, category, frequency  see `globalSubPaidWhere` below): the
+ * same number for every request, yet it used to be recomputed from scratch on
+ * every single page load, including its unbounded `donationUsdSumFallback`
+ * fallback when the primary aggregate came back 0 (some legacy donations
+ * predate `amountUSD` backfilling). That made this one figure the slowest
+ * part of the page regardless of which period the visitor picked, and the
+ * likely cause of the 504s this route was timing out with (dashboard audit,
+ * 2026-12-13). Same 5-minute-TTL pattern as `registeredDonorsTotalCached` in
+ * app/api/users/route.ts  a slow-changing all-time total does not need to be
+ * exact to the second.
+ */
+let allTimeSubRevenueCache: { at: number; value: Promise<number> } | null = null;
+function allTimeSubRevenueCached(load: () => Promise<number>): Promise<number> {
+  if (!allTimeSubRevenueCache || Date.now() - allTimeSubRevenueCache.at > 5 * 60_000) {
+    const value = load().catch((error) => { allTimeSubRevenueCache = null; throw error; });
+    allTimeSubRevenueCache = { at: Date.now(), value };
+  }
+  return allTimeSubRevenueCache.value;
+}
+
 function getDateRange(period: string, startParam?: string | null, endParam?: string | null) {
   let endDate: Date;
   let startDate: Date;
@@ -531,13 +553,13 @@ export async function GET(request: NextRequest) {
 
     /** All successful subscription charges ever  ignores category/campaign/referral filters */
     const globalSubPaidWhere = { subscriptionId: { not: null }, ...recurringDonationWhere(null), ...PAID_CONTRIBUTING_FILTER };
-    let paidRevenueAllTimeUnfiltered =
-      (await prisma.donation.aggregate({ _sum: { amountUSD: true }, where: globalSubPaidWhere }))._sum
+    const paidRevenueAllTimeUnfiltered = await allTimeSubRevenueCached(async () => {
+      const sum = (await prisma.donation.aggregate({ _sum: { amountUSD: true }, where: globalSubPaidWhere }))._sum
         ?.amountUSD ?? 0;
-    if (paidRevenueAllTimeUnfiltered === 0) {
+      if (sum !== 0) return sum;
       const n = await prisma.donation.count({ where: globalSubPaidWhere });
-      if (n > 0) paidRevenueAllTimeUnfiltered = await donationUsdSumFallback(globalSubPaidWhere);
-    }
+      return n > 0 ? await donationUsdSumFallback(globalSubPaidWhere) : 0;
+    });
 
     return NextResponse.json({
       totalCampaigns,
