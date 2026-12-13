@@ -358,7 +358,10 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
     return () => abort.abort();
   }, [session?.user?.id, gateway, needsOwnCardForm]);
   const requiresVerificationChoice = method === "card" && gateway === "ALBARAKA" && !planFrequency;
-  useEffect(() => { setVerificationMode("2D"); }, [planFrequency]);
+  // Resets the one-time checkbox to the current default (3D Secure, since
+  // 2026-12-13) whenever the frequency selection changes, e.g. switching back
+  // from a recurring plan to a one-time donation.
+  useEffect(() => { setVerificationMode("3D"); }, [planFrequency]);
   const selectedBank = banks.find((b) => b.id === bankId) ?? banks[0];
 
   /* A transfer is one act by the donor; nothing can be charged again next
