@@ -8,7 +8,18 @@ import { SaxesParser } from "saxes";
 
 export type BankReply = { state: "SUCCEEDED" | "DECLINED" | "UNKNOWN"; code: string; reference?: string; data?: Record<string, unknown> };
 export function operationAlbarakaConfig(donation: BankDonation): AlbarakaConfig {
-  const sale = bankSale(donation), cfg = sale.recurring ? albarakaRecurringConfig() : sale.secure ? albarakaConfig() : albaraka2DConfig();
+  const sale = bankSale(donation);
+  // A new recurring signup's first instalment (`lib/donations/albaraka-new-signup-charge.ts`)
+  // is tagged a plain, non-recurring "Sale" so receipts/dashboard/renewal-evidence see it as
+  // the first payment it is  but its CVC-less, IsRecurring:"Y" body actually runs on
+  // `albarakaRecurringConfig()`'s terminal, which can genuinely differ from the 2D one when
+  // `ALBARAKA_RECURRING_TERMINAL_NO` is set. `sale.recurring`/`sale.secure` are both false for
+  // such a row, so the 2D config would be picked unconditionally and every refund/void/inquiry
+  // would hit TERMINAL_MISMATCH. Same fallback `reconcile-unconfirmed.ts` already uses: try the
+  // 2D terminal, and only fall back to the recurring one when the recorded terminal matches it.
+  const twoD = albaraka2DConfig(), recurring = albarakaRecurringConfig();
+  const terminalMatches = (candidate: AlbarakaConfig) => !sale.terminalNo || sale.terminalNo === candidate.terminalNo;
+  const cfg = sale.recurring ? recurring : sale.secure ? albarakaConfig() : terminalMatches(twoD) ? twoD : terminalMatches(recurring) ? recurring : twoD;
   if (!isAlbarakaConfigured(cfg)) throw new Error("BANK_NOT_CONFIGURED");
   if ((sale.terminalNo && sale.terminalNo !== cfg.terminalNo) || (sale.merchantNo && sale.merchantNo !== cfg.merchantNo)) throw new Error("TERMINAL_MISMATCH");
   return cfg;
