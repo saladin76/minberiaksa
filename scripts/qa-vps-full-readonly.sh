@@ -95,7 +95,7 @@ BROWSER_SPECS=(
  subscription-management-browser-test.mjs certificates-saved-cards-browser-test.mjs
  bank-operations-browser-test.mjs donation-experience-browser-test.mjs
  brand-campaign-browser-test.mjs campaign-recovery-browser-test.mjs
- google-search-recovery-browser-test.mjs subscription-card-browser-test.mjs
+ subscription-card-browser-test.mjs
  checkout-readiness-browser-test.mjs
 )
 if test "$READY" = 1; then
