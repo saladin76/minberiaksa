@@ -128,13 +128,30 @@ export async function chargeFirstInstalmentAfterNewSignupVerification(
     data: {
       provider: "ALBARAKA",
       providerOrderId: orderId,
-      providerTxnType: "RecurringSale",
+      // Tagged "Sale", not "RecurringSale": every reader that classifies a
+      // donation as a renewal keys off this field alone (receipts in
+      // `lib/events/payment-receipt-policy.ts`, the dashboard's renewal
+      // numbering in `lib/dashboard/subscription-payment-sequence.ts`, and
+      // `lib/donations/renewal-evidence.ts`), and this is the plan's FIRST
+      // instalment, not a renewal  the bank body sent below is CVC-less and
+      // `IsRecurring: "Y"` because that is what this stored card's contract
+      // requires, not because our own bookkeeping should call it a renewal.
+      providerTxnType: "Sale",
       providerTxnResult: "Processing",
       providerRaw: {
         ...(typeof donation.providerRaw === "object" && donation.providerRaw ? (donation.providerRaw as object) : {}),
+        // Kept under `albarakaRequest` (not `albarakaRecurring`) for the same
+        // reason: `lib/donations/bank-operations-core.ts`'s `bankSale` reads
+        // `albarakaRecurring` only for rows already tagged RecurringSale, and
+        // refund/void/inquiry on this first instalment must keep working.
+        // `terminalNo`/`merchantNo` here are `albarakaRecurringConfig()`'s,
+        // which can differ from `albaraka2DConfig()`'s when a dedicated
+        // `ALBARAKA_RECURRING_TERMINAL_NO` is set  recorded so
+        // `lib/donations/reconcile-unconfirmed.ts` can resolve the terminal
+        // this Sale actually went to instead of assuming the 2D one.
         albarakaRequest: {
           merchantNo: cfg.merchantNo, terminalNo: cfg.terminalNo, orderId, amount, currencyCode,
-          transactionType: "RecurringSale", mode: "2D", mailOrder: cfg.mailOrder === true ? "Y" : "N", recurring: "Y", createdAt: new Date().toISOString(),
+          transactionType: "Sale", mode: "2D", mailOrder: cfg.mailOrder === true ? "Y" : "N", recurring: "Y", createdAt: new Date().toISOString(),
         },
       },
     },
