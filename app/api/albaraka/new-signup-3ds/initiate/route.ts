@@ -140,7 +140,10 @@ export async function POST(req: NextRequest) {
       // the subscription yet: `completeSubscriptionCardVerification` only
       // links it once the bank has actually confirmed the 3DS authentication.
       const created = await prisma.creditCard.create({
-        data: { userId: session.user.id, cardNumber: encryptCard(number), cardType: detectCardType(number), expiryDate: `${expiryDigits.slice(2, 4)}/${expiryDigits.slice(0, 2)}`, cvc: "", cardholderName: holderName || null, nickname: "recurring" },
+        // Stored as MM/YY, matching every other card-creation path in the codebase
+        // (e.g. `/api/albaraka/3d/initiate`)  `expiryDigits` is MMYY as typed, so
+        // this is the straight slice, not the bank's reversed YYMM order used below.
+        data: { userId: session.user.id, cardNumber: encryptCard(number), cardType: detectCardType(number), expiryDate: `${expiryDigits.slice(0, 2)}/${expiryDigits.slice(2, 4)}`, cvc: "", cardholderName: holderName || null, nickname: "recurring" },
         select: { id: true },
       });
       cardId = created.id;

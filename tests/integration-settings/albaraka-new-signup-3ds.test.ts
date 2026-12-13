@@ -217,14 +217,19 @@ test("new-signup callback: a failed bank authentication never charges the card, 
   assert.match(f.state.calls.failReasons[0], /BANK_AUTHENTICATION_FAILED/);
 });
 
-test("new-signup callback: a verification for a different plan than the donation's own is refused, even if the bank approved it", async () => {
+test("new-signup callback: a verification for a different plan than the donation's own is refused, even if the bank approved it, without touching that donation at all", async () => {
   const f = callbackFixture();
   f.state.verificationSubscriptionId = "different-plan-id-000000";
   const response = await f.call();
   assert.match(response.headers.get("location") || "", /donation-failed/);
   assert.equal(f.state.calls.charge, 0, "a mismatched plan must never be charged");
-  assert.equal(f.state.calls.fail, 1);
-  assert.match(f.state.calls.failReasons[0], /MISMATCH/);
+  // The query-string `donationId` is unauthenticated until the verification's own
+  // `subscriptionId` (proven by the token hash) matches it. A mismatch here could
+  // just as well be a stranger's real donation id, so neither its access token nor
+  // a FAILED write may ever be produced for it  not even to report the mismatch.
+  assert.equal(f.state.calls.fail, 0, "a mismatched plan must never be written to, including marking it failed");
+  const location = new URL(response.headers.get("location")!);
+  assert.equal(location.searchParams.get("t"), null, "no access token may leak for an unproven donation/verification pairing");
 });
 
 test("new-signup callback: an uncertain Sale outcome sends the donor to the processing page, not to success or failure", async () => {

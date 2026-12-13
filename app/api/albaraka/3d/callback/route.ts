@@ -89,18 +89,29 @@ export async function POST(req: NextRequest) {
       const form = await req.formData();
       const raw = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string").map(([k, v]) => [k, String(v)]));
       const verification = await completeSubscriptionCardVerification(prisma, verificationId, token, raw, albarakaConfig());
+      // `verification.subscriptionId` is only ever non-null once the token hash
+      // matched (see `completeSubscriptionCardVerification`), i.e. the caller
+      // proved knowledge of this verification row's own secret token. Until
+      // that is true, `donationId` is just an unauthenticated query-string
+      // value  anyone could put a stranger's real donation id there  so we
+      // must not read its access token into the redirect, and must not touch
+      // (let alone fail) that donation at all.
+      if (!verification.subscriptionId) return NextResponse.redirect(target, 303);
       const donation = await prisma.donation.findUnique({ where: { id: newSignupDonationId }, select: { accessToken: true, subscriptionId: true } });
-      if (donation?.accessToken) target.searchParams.set("t", donation.accessToken);
       // The verification and the donation must point at the same plan: this
       // query string is the only link between them, so it is re-checked here
-      // rather than trusted.
-      if (!verification.ok || !donation || donation.subscriptionId !== verification.subscriptionId) {
-        if (verification.ok) await failAlbarakaDonation(newSignupDonationId, "NEW_SIGNUP_VERIFICATION_DONATION_MISMATCH");
-        else await failAlbarakaDonation(newSignupDonationId, `3DS authentication failed: ${verification.reason}`);
+      // rather than trusted. Only once this match holds do we expose the
+      // donation's access token or act on it.
+      if (!donation || !donation.accessToken || donation.subscriptionId !== verification.subscriptionId) {
+        return NextResponse.redirect(target, 303);
+      }
+      target.searchParams.set("t", donation.accessToken);
+      if (!verification.ok) {
+        await failAlbarakaDonation(newSignupDonationId, `3DS authentication failed: ${verification.reason}`);
         return NextResponse.redirect(target, 303);
       }
       const verificationRow = await prisma.subscriptionCardVerification.findUnique({ where: { id: verificationId }, select: { paymentCardId: true, donorId: true } });
-      if (!verificationRow) return NextResponse.redirect(target, 303);
+      if (!verificationRow || !verificationRow.paymentCardId) return NextResponse.redirect(target, 303);
       const outcome = await chargeFirstInstalmentAfterNewSignupVerification(newSignupDonationId, verificationRow.paymentCardId, verificationRow.donorId);
       if (outcome === "PAID") return NextResponse.redirect(new URL(withDonationToken(`/${locale}/success/${newSignupDonationId}`, donation.accessToken), origin), 303);
       if (outcome === "PENDING") return NextResponse.redirect(new URL(withDonationToken(`/${locale}/payment-processing?donationId=${encodeURIComponent(newSignupDonationId)}`, donation.accessToken), origin), 303);
