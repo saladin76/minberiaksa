@@ -44,7 +44,7 @@ export default async function Ramadan({ params }: Props) {
   const published = await listProjects(locale);
   const byId = new Map(published.map((p) => [p.id.toLowerCase(), p]));
   const projects: RamadanLandingProject[] = landing.projects
-    .map((link) => { const p = byId.get(link.projectId.toLowerCase()); return p ? { id: p.id, title: p.title, note: (p.text || "").slice(0, 110), region: link.region } : null; })
+    .map((link) => { const p = byId.get(link.projectId.toLowerCase()); return p ? { id: p.id, title: p.title, note: (p.text || "").slice(0, 110), region: link.region, image: p.image, raised: p.raised, goal: p.goal } : null; })
     .filter((p): p is RamadanLandingProject => Boolean(p));
 
   // A door may point at a project that is no longer published; fall back to the
