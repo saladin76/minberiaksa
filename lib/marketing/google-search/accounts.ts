@@ -1,3 +1,8 @@
+// Kept 2026-12-13 alongside client.ts when the rest of this folder (the
+// campaign builder) was removed: this is the Google Ads *account connection*
+// used by the "إدارة حسابات Google Ads" form on
+// /dashboard/platform-connections/tracking (conversion tracking  untouched),
+// not the removed campaign builder.
 import { createHash } from "node:crypto";
 import type { MarketingPlatformConnection } from "@prisma/client";
 import { credentialsReady, searchCredentials } from "./client";

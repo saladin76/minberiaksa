@@ -1,3 +1,7 @@
+// Kept 2026-12-13 when the rest of this folder (the "مساعد حملات البحث" /
+// Google Ads campaign builder) was removed: this is the low-level, read-only
+// GAQL client, and lib/marketing/sync/google-ads.ts (the Google Ads reporting
+// sync that feeds GoogleAdsInsights  untouched, per the owner) depends on it.
 import type { MarketingPlatformConnection } from "@prisma/client";
 import type { GoogleAdsCredentials } from "../google-ads-report";
 

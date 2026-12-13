@@ -3117,28 +3117,10 @@ model CommunicationContactFrequency {
   reservationToken String?
 }
 
-model GoogleSearchPlan {
-  workLeaseToken String?
-  workLeaseUntil DateTime?
-  id String @id @default(auto()) @map("_id") @db.ObjectId
-  connectionId String @db.ObjectId
-  title String
-  status String @default("DRAFT")
-  version Int @default(1)
-  request Json
-  proposal Json
-  evidence Json
-  resources Json?
-  lastError String?
-  automationEnabled Boolean @default(false)
-  automationPolicy Json?
-  lastReviewAt DateTime?
-  createdBy String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  @@index([connectionId, createdAt])
-  @@index([automationEnabled, lastReviewAt])
-}
+// GoogleSearchPlan (مساعد حملات البحث's own model) removed 2026-12-13 along
+// with the rest of that feature  see lib/dashboard/nav-config.ts. Its Mongo
+// collection is left in place (harmless, unused) since this session has no
+// database access to drop it.
 
 model VideoTranslation {
   id      String @id @default(auto()) @map("_id") @db.ObjectId

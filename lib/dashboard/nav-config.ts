@@ -136,7 +136,12 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
     get group() { return dt("التسويق"); },
     items: [
       { key: "platformConnections", get title() { return dt("تحليلات Google Analytics"); }, href: "/dashboard/google-analytics", icon: "barChart", keywords: ["google analytics", "analytics", "ga4", "visitors", "pages", "traffic", "تحليلات", "زوار", "إحصاءات"] },
-      { key: "platformConnections", get title() { return dt("إدارة Google Search"); }, href: "/dashboard/marketing/google-search", icon: "target", keywords: ["google ads", "search", "keywords", "جوجل", "كلمات", "حملات البحث"] },
+      // "إدارة Google Search" (مساعد حملات البحث) removed 2026-12-13: never had a
+      // connected Google Ads account, so it could not build or launch a
+      // campaign  owner's decision to drop the feature rather than finish
+      // wiring it. Google Ads *conversion tracking* (the pixel/attribution
+      // side, under /dashboard/platform-connections/tracking) is unrelated and
+      // untouched.
       // The overview, أداء الحملات and التوصيات pages were removed; what is left is the part of
       // التسويق that owns real, first-party data: our own links and our own tracking.
       { key: "referrals", get title() { return dt("الروابط والإسناد"); }, href: "/dashboard/marketing/attribution", icon: "link", keywords: ["attribution", "referrals", "links", "utm"] },

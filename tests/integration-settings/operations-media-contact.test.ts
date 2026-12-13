@@ -8,7 +8,6 @@ import { describeVideoSource, extractVideoInput } from '../../lib/content/video-
 import { facebookVideoUrl, resolveFacebookVideoUrl } from '../../lib/content/resolve-facebook-video';
 import * as videos from '../../lib/content/video-platform';
 import * as locales from '../../lib/locales';
-import { fromWallClock } from '../../lib/donations/recurring-schedule';
 function isolated(file: string, dependencies: Record<string, unknown>) {
   const loaded = { exports: {} as Record<string, (...args: never[]) => unknown> };
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -51,19 +50,9 @@ test('contact and concierge endpoints reject unauthenticated submission before p
     assert.equal(response.status, 401, file); assert.equal(writes, 0); assert.equal(parsed, false);
   }
 });
-test('Google revenue uses the exact account calendar period across a daylight-saving transition', () => {
-  const loaded = isolated('lib/marketing/google-search/revenue.ts', { '@/lib/prisma': { prisma: {} }, '@/lib/donations/recurring-schedule': { fromWallClock } });
-  const window = (loaded.searchReportWindow as unknown as (p: unknown, z: string) => {since:Date;until:Date})({startDate:'2026-10-24',endDate:'2026-10-25'}, 'Europe/Berlin');
-  assert.equal(window.since.toISOString(), '2026-10-23T22:00:00.000Z'); assert.equal(window.until.toISOString(), '2026-10-25T23:00:00.000Z');
-});
-
-test('Search paid revenue scopes Mongo to this plan and aggregates without a lifetime scan cap', async () => {
-  const queries:Record<string,unknown>[]=[],id='a'.repeat(24);
-  const loaded=isolated('lib/marketing/google-search/revenue.ts',{'@/lib/prisma':{prisma:{donation:{aggregateRaw:async(query:Record<string,unknown>)=>{queries.push(query);return [{paid:3,missingFx:1,cents:500}]}}}},'@/lib/donations/recurring-schedule':{fromWallClock}});
-  const window={since:new Date('2026-10-01'),until:new Date('2026-10-28')};
-  const result=await (loaded.searchPlanRevenue as unknown as (id:string,window:unknown)=>Promise<{paid:number;revenueUSD:number;missingFx:number;complete:boolean}>)(id,window);
-  assert.equal(result.paid,3);assert.equal(result.revenueUSD,5);assert.equal(result.missingFx,1);assert.equal(result.complete,true);
-  const pipeline=queries[0].pipeline as Array<Record<string,Record<string,unknown>>>;
-  assert.equal(pipeline[0].$match.status,'PAID');assert.equal(pipeline[0].$match['attribution.utm_campaign'],'gs-'+id);assert.deepEqual(JSON.parse(JSON.stringify(pipeline[0].$match.paidAt)),{$gte:{$date:window.since.toISOString()},$lt:{$date:window.until.toISOString()}});
-  assert.equal((queries[0].options as {maxTimeMS:number}).maxTimeMS,15000);assert.ok(!JSON.stringify(queries).includes('$limit'));
-});
+// The two tests that lived here ("Google revenue uses the exact account
+// calendar period...", "Search paid revenue scopes Mongo to this plan...")
+// covered lib/marketing/google-search/revenue.ts, which belonged only to
+// the "مساعد حملات البحث" campaign builder removed 2026-12-13 (see
+// lib/dashboard/nav-config.ts). Removed alongside it  nothing in the kept
+// Google Ads reporting/tracking feature (client.ts, accounts.ts) used this file.
