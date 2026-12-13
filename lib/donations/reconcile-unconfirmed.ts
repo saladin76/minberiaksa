@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { randomUUID } from "node:crypto";
-import { albarakaConfig, albaraka2DConfig, albarakaInquireSale, isAlbarakaConfigured } from "@/lib/albaraka";
+import { albarakaConfig, albaraka2DConfig, albarakaRecurringConfig, albarakaInquireSale, isAlbarakaConfigured } from "@/lib/albaraka";
 import { settleAlbarakaDonation } from "./albaraka-settlement";
 import { donationFieldEmpty, donationWhereAll } from "./mongo-null";
 import { PAYFOR_UNVERIFIED_APPROVAL } from "@/lib/payfor";
@@ -190,7 +190,19 @@ export async function reconcileUnconfirmedDonations(options: ReconcileOptions = 
       const request = raw.albarakaRequest && typeof raw.albarakaRequest === "object" ? raw.albarakaRequest as Record<string, unknown> : {};
       // Later recurring cycles belong to their own cycle/lease settlement.
       if (raw.albarakaRecurring) { summary.leftAlone++; continue; }
-      const cfg = request.mode === "3D" ? albarakaConfig() : albaraka2DConfig();
+      // A non-3D first charge almost always ran on `albaraka2DConfig()`'s
+      // terminal, but a new recurring signup's first instalment (see
+      // `lib/donations/albaraka-new-signup-charge.ts`) is CVC-less and runs
+      // on `albarakaRecurringConfig()`'s terminal instead, which can be a
+      // genuinely different one when `ALBARAKA_RECURRING_TERMINAL_NO` is set.
+      // Picking the 2D config unconditionally would see a terminal mismatch
+      // that was never a real "the bank changed our terminal" situation and
+      // flag it for review without ever asking the bank  so when the 2D
+      // terminal doesn't match what was actually recorded, the recurring
+      // terminal is tried too before concluding the terminal really changed.
+      const twoD = albaraka2DConfig(), recurring = albarakaRecurringConfig();
+      const terminalMatches = (candidate: typeof twoD) => !request.terminalNo || request.terminalNo === candidate.terminalNo;
+      const cfg = request.mode === "3D" ? albarakaConfig() : terminalMatches(twoD) ? twoD : terminalMatches(recurring) ? recurring : twoD;
       if (!isAlbarakaConfigured(cfg) || !donation.providerOrderId || request.orderId !== donation.providerOrderId) { summary.leftAlone++; continue; }
       if ((request.terminalNo && request.terminalNo !== cfg.terminalNo) || (request.merchantNo && request.merchantNo !== cfg.merchantNo)) { summary.errors.push({ donationId: donation.id, error: "BANK_TERMINAL_CHANGED_REQUIRES_REVIEW" }); continue; }
       const answer = await albarakaInquireSale(donation.providerOrderId, cfg);

@@ -21,6 +21,7 @@ import {
 import { failAlbarakaDonation, settleAlbarakaDonation } from "@/lib/donations/albaraka-settlement";
 import { withDonationToken } from "@/lib/donations/access-token";
 import { completeSubscriptionCardVerification } from "@/lib/donations/subscription-card-verification";
+import { chargeFirstInstalmentAfterNewSignupVerification } from "@/lib/donations/albaraka-new-signup-charge";
 
 // Calls Albaraka's /Sale, which only accepts the project's Static IPs (sin1).
 export const preferredRegion = "sin1";
@@ -69,6 +70,57 @@ export async function POST(req: NextRequest) {
   const donationId = searchParams.get("donationId") || "";
   const requestedLocale = (searchParams.get("locale") || "en").toLowerCase();
   const locale = isValidLocale(requestedLocale) ? requestedLocale : "en";
+
+  // Test-only, owner-account-gated (`lib/donations/albaraka-new-signup-3ds-test.ts`):
+  // a brand NEW recurring signup's first-card 3DS authentication. Unlike the
+  // `cardVerificationId` branch below (which never charges anything), a
+  // successful authentication here is immediately followed by the plan's
+  // first 2D `/Sale`  the same charge every other new signup already gets,
+  // just placed after this extra authentication step instead of before it.
+  if (searchParams.has("newSignupVerificationId")) {
+    const verificationId = searchParams.get("newSignupVerificationId") || "";
+    const token = searchParams.get("token") || "";
+    const newSignupDonationId = searchParams.get("donationId") || "";
+    const target = new URL(`/${locale}/donation-failed${newSignupDonationId ? `?donationId=${encodeURIComponent(newSignupDonationId)}` : ""}`, origin);
+    if (!/^[a-f0-9]{24}$/i.test(verificationId) || !/^[A-Za-z0-9_-]{43}$/.test(token) || !/^[a-f0-9]{24}$/i.test(newSignupDonationId)) {
+      return NextResponse.redirect(target, 303);
+    }
+    try {
+      const form = await req.formData();
+      const raw = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string").map(([k, v]) => [k, String(v)]));
+      const verification = await completeSubscriptionCardVerification(prisma, verificationId, token, raw, albarakaConfig());
+      // `verification.subscriptionId` is only ever non-null once the token hash
+      // matched (see `completeSubscriptionCardVerification`), i.e. the caller
+      // proved knowledge of this verification row's own secret token. Until
+      // that is true, `donationId` is just an unauthenticated query-string
+      // value  anyone could put a stranger's real donation id there  so we
+      // must not read its access token into the redirect, and must not touch
+      // (let alone fail) that donation at all.
+      if (!verification.subscriptionId) return NextResponse.redirect(target, 303);
+      const donation = await prisma.donation.findUnique({ where: { id: newSignupDonationId }, select: { accessToken: true, subscriptionId: true } });
+      // The verification and the donation must point at the same plan: this
+      // query string is the only link between them, so it is re-checked here
+      // rather than trusted. Only once this match holds do we expose the
+      // donation's access token or act on it.
+      if (!donation || !donation.accessToken || donation.subscriptionId !== verification.subscriptionId) {
+        return NextResponse.redirect(target, 303);
+      }
+      target.searchParams.set("t", donation.accessToken);
+      if (!verification.ok) {
+        await failAlbarakaDonation(newSignupDonationId, `3DS authentication failed: ${verification.reason}`);
+        return NextResponse.redirect(target, 303);
+      }
+      const verificationRow = await prisma.subscriptionCardVerification.findUnique({ where: { id: verificationId }, select: { paymentCardId: true, donorId: true } });
+      if (!verificationRow || !verificationRow.paymentCardId) return NextResponse.redirect(target, 303);
+      const outcome = await chargeFirstInstalmentAfterNewSignupVerification(newSignupDonationId, verificationRow.paymentCardId, verificationRow.donorId);
+      if (outcome === "PAID") return NextResponse.redirect(new URL(withDonationToken(`/${locale}/success/${newSignupDonationId}`, donation.accessToken), origin), 303);
+      if (outcome === "PENDING") return NextResponse.redirect(new URL(withDonationToken(`/${locale}/payment-processing?donationId=${encodeURIComponent(newSignupDonationId)}`, donation.accessToken), origin), 303);
+      return NextResponse.redirect(target, 303);
+    } catch {
+      console.error("New-signup 3DS callback could not complete; private response details suppressed.");
+      return NextResponse.redirect(target, 303);
+    }
+  }
 
   // A distinct, nonce-bound authentication-only flow for future subscription
   // cards. It never falls through to the donation Sale/capture branch below.

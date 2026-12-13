@@ -93,6 +93,12 @@ function fixture(options: { cardVerification?: boolean; fresh?: boolean; recurri
       async settleAlbarakaDonation() { calls.settles++; if (options.settlementFails) throw new Error("simulated database failure"); state.paidAt = new Date(); state.providerTxnResult = "Success"; return true; },
       async failAlbarakaDonation(_id: string, _reason: string, _extra: unknown, _orderId: string, code?: string) { calls.failures++; calls.failureCode = code || ""; state.status = "FAILED"; state.providerTxnResult = "Failed"; },
     },
+    // The test-only new-signup 3DS branch (see albaraka-new-signup-3ds.test.ts)
+    // dispatches here only for a `newSignupVerificationId` callback, which no
+    // test in this file sends  so a call would itself be a bug.
+    "@/lib/donations/albaraka-new-signup-charge": {
+      async chargeFirstInstalmentAfterNewSignupVerification() { throw new Error("unexpected new-signup first charge"); },
+    },
   };
   function load(name: "initiate" | "callback") {
     const source = readFileSync(`app/api/albaraka/3d/${name}/route.ts`, "utf8");
