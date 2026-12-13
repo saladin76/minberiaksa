@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import Image from "next/image";
+import ProjectImage from "@/components/minbar/projects/ProjectImage";
 import { useTranslations } from "next-intl";
 import { miaPath } from "@/lib/minbar/routes";
 import { Button, StatMetric } from "@/components/minbar/ds";
@@ -42,6 +42,8 @@ export type RamadanLandingProject = {
   /** The campaign's real cover photo, when it has one — the PDF handoff
    * draws a dome-shaped photo panel here; falls back to the drawn icon. */
   image: string | null;
+  /** Alternate same-campaign images used only when the cover URL fails. */
+  coverFallbacks?: string[];
   /** USD. `goal` null means an open-ended campaign: no bar, no percentage. */
   raised: number;
   goal: number | null;
@@ -175,7 +177,7 @@ const ProjectRegionIcon = ({ region }: { region: "quds" | "gaza" | "both" }) => 
 // the first pass. Shared by the door-detail reveal and the projects grid so
 // both read as the same visual language (2026-12-12 redesign, per the handoff
 // PDF and the owner's "شكل الكروت/الشبكة يتغير").
-function ProjectCard({ project, t, tc, onDonate, compact, format }: { project: RamadanLandingProject; t: (key: string) => string; tc: (key: string) => string; onDonate: () => void; compact?: boolean; format: (amount: number) => string }) {
+function ProjectCard({ project, t, tc, onDonate, compact, format, formatPct }: { project: RamadanLandingProject; t: (key: string) => string; tc: (key: string) => string; onDonate: () => void; compact?: boolean; format: (amount: number) => string; formatPct: (value: number) => string }) {
   const regionLabel = project.region === "both" ? t("regionBoth") : project.region === "gaza" ? t("regionGaza") : t("regionQuds");
   const regionColor = project.region === "gaza" ? "#1F7A4D" : RED;
   // Open-ended campaigns (no `goal`) show no bar or percentage, same rule the
@@ -190,7 +192,7 @@ function ProjectCard({ project, t, tc, onDonate, compact, format }: { project: R
             // The PDF handoff's own panel: the project's real cover photo inside
             // the same dome-cut shape the placeholder used, so a project with no
             // photo yet still reads as "this card's panel", not a broken image.
-            <Image unoptimized fill sizes="(max-width: 768px) 92vw, 340px" src={project.image} alt="" className="object-cover" />
+            <ProjectImage sources={[project.image, ...(project.coverFallbacks ?? [])]} alt="" width={360} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
           ) : (
             <>
               <IslamicPattern id={`rl-card-pat-${project.id}`} color={NAVY} opacity={0.07} />
@@ -212,7 +214,7 @@ function ProjectCard({ project, t, tc, onDonate, compact, format }: { project: R
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, color: MUTED }}>
               <span><b style={{ color: NAVY }}>{format(project.raised ?? 0)}</b> {tc("raised")}</span>
-              <span>{pct}٪ {tc("goal")} {format(project.goal as number)}</span>
+              <span>{formatPct(pct as number)} {tc("goal")} {format(project.goal as number)}</span>
             </div>
           </div>
         ) : null}
@@ -231,6 +233,9 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
   // new currency's symbol with no conversion, which would misprice every
   // amount on this page the moment a visitor picks a non-USD currency.
   const { format } = useMinbarMoney();
+  // Each locale gets its own percent sign (and digit shapes) instead of the
+  // hard-coded Arabic ٪, which read oddly on non-Arabic pages.
+  const formatPct = (value: number) => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(value / 100);
   const rtl = locale === "ar" || locale === "ur";
   const today = useMemo(() => ramadanDayToday(startDate), [startDate]);
 
@@ -371,6 +376,7 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
                   t={t}
                   tc={tc}
                   format={format}
+                  formatPct={formatPct}
                   compact
                   onDonate={() => showNote(t("doorNote", { day: selectedDay, project: selectedDoor.project!.title }))}
                 />
@@ -424,7 +430,7 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
           {filteredProjects.length ? (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 20 }}>
               {filteredProjects.map((project) => (
-                <ProjectCard key={project.id} project={project} t={t} tc={tc} format={format} onDonate={() => showNote(t("projectDonateNote", { project: project.title }))} />
+                <ProjectCard key={project.id} project={project} t={t} tc={tc} format={format} formatPct={formatPct} onDonate={() => showNote(t("projectDonateNote", { project: project.title }))} />
               ))}
             </div>
           ) : <p style={{ color: MUTED }}>{t("projectsEmpty")}</p>}
