@@ -1826,8 +1826,8 @@
     "verificationSecure": "Banka doğrulaması",
     "verificationSecureHelp": "Kod istenebilir",
     "verificationRequired": "Devam etmek için bir ödeme seçeneği seçin.",
-    "verificationSecureOptIn": "Banka doğrulaması kullan (3D Secure)",
-    "verificationOptionalHelp": "Varsayılan yöntem doğrudan ödemedir. Banka doğrulaması için bu seçeneği işaretleyin.",
+    "verificationSecureOptIn": "Ek doğrulama olmadan doğrudan öde",
+    "verificationOptionalHelp": "Banka doğrulaması (3D Secure) sizi korumak için varsayılan yöntemdir. Ek adım olmadan doğrudan ödemeyi tercih ederseniz bu seçeneği işaretleyin.",
     "autofilledFromAccount": "Bilgileriniz hesabınızdan dolduruldu"
   },
   "certificates": {

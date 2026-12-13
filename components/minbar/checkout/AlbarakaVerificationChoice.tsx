@@ -2,7 +2,10 @@
 import { useTranslations } from "next-intl";
 import type { AlbarakaCheckoutMode } from "@/lib/donations/albaraka-checkout-mode";
 
-/** One-time Albaraka payments are direct unless the donor opts into 3D. */
+/**
+ * One-time Albaraka payments use 3D Secure by default (2026-12-13, owner
+ * decision); the donor can opt out to a faster direct (2D) payment instead.
+ */
 export function AlbarakaVerificationChoice({ value, onChange, disabled, fixed = false }: { value: AlbarakaCheckoutMode | null; onChange: (value: AlbarakaCheckoutMode) => void; disabled?: boolean; invalid?: boolean; fixed?: boolean }) {
   const t = useTranslations("cart");
   if (fixed) return <fieldset disabled className="ab-verification ab-verification-fixed">
@@ -10,10 +13,10 @@ export function AlbarakaVerificationChoice({ value, onChange, disabled, fixed = 
     <label><input id={`albaraka-${value?.toLowerCase()}`} type="radio" name="albaraka-verification" value={value || ""} checked readOnly /><span>{t(value === "3D" ? "verificationSecure" : "verificationDirect")} <bdi>{value}</bdi></span></label>
     <style>{`.ab-verification-fixed{margin:0;padding:0;border:0;font-size:12px;color:var(--muted)}.ab-verification-fixed label{display:flex;align-items:center;gap:7px}.ab-verification-fixed input{width:15px;height:15px;margin:0;accent-color:var(--deep)}`}</style>
   </fieldset>;
-  return <fieldset disabled={disabled} className="ab-verification" data-choice={value || "2D"}>
+  return <fieldset disabled={disabled} className="ab-verification" data-choice={value || "3D"}>
     <legend className="sr-only">{t("verificationChoice")}</legend>
     <label className="ab-verification-option">
-      <input id="albaraka-3d" type="checkbox" name="albaraka-verification" checked={value === "3D"} onChange={event => onChange(event.target.checked ? "3D" : "2D")} aria-describedby="albaraka-verification-help" />
+      <input id="albaraka-2d" type="checkbox" name="albaraka-verification" checked={value === "2D"} onChange={event => onChange(event.target.checked ? "2D" : "3D")} aria-describedby="albaraka-verification-help" />
       <span><strong>{t("verificationSecureOptIn")}</strong><small id="albaraka-verification-help">{t("verificationOptionalHelp")}</small></span>
     </label>
     <style>{`

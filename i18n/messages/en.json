@@ -1826,8 +1826,8 @@
     "verificationSecure": "Bank verification",
     "verificationSecureHelp": "A code may be required",
     "verificationRequired": "Choose one payment option to continue.",
-    "verificationSecureOptIn": "Use bank verification (3D Secure)",
-    "verificationOptionalHelp": "Direct payment is the default. Select this option to verify through your bank.",
+    "verificationSecureOptIn": "Pay directly without extra verification",
+    "verificationOptionalHelp": "Bank verification (3D Secure) is the default for your protection. Select this option if you prefer a direct payment without the extra step.",
     "autofilledFromAccount": "Filled in from your account"
   },
   "certificates": {

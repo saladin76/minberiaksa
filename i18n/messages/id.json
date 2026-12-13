@@ -1826,8 +1826,8 @@
     "verificationSecure": "Verifikasi bank",
     "verificationSecureHelp": "Kode mungkin diminta",
     "verificationRequired": "Pilih satu opsi pembayaran untuk melanjutkan.",
-    "verificationSecureOptIn": "Saya ingin verifikasi bank (3D Secure)",
-    "verificationOptionalHelp": "Pembayaran langsung digunakan secara default. Pilih opsi ini untuk verifikasi melalui bank.",
+    "verificationSecureOptIn": "Bayar langsung tanpa verifikasi tambahan",
+    "verificationOptionalHelp": "Verifikasi bank (3D Secure) adalah opsi default demi keamanan Anda. Pilih opsi ini jika Anda lebih suka pembayaran langsung tanpa langkah tambahan.",
     "autofilledFromAccount": "Diisi dari akun Anda"
   },
   "certificates": {

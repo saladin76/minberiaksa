@@ -719,8 +719,8 @@
     "verificationSecure": "Bankbekreftelse",
     "verificationSecureHelp": "En kode kan kreves",
     "verificationRequired": "Velg en betalingsmåte for å fortsette.",
-    "verificationSecureOptIn": "Jeg ønsker bankbekreftelse (3D Secure)",
-    "verificationOptionalHelp": "Direkte betaling er standard. Velg dette alternativet for bekreftelse gjennom banken.",
+    "verificationSecureOptIn": "Betal direkte uten ekstra bekreftelse",
+    "verificationOptionalHelp": "Bankbekreftelse (3D Secure) er standard for din beskyttelse. Velg dette alternativet hvis du foretrekker direkte betaling uten det ekstra trinnet.",
     "autofilledFromAccount": "Fylt ut fra kontoen din"
   },
   "certificates": {

@@ -141,8 +141,11 @@ test("an unknown authentication inquiry stays pending, without a decline, revers
   assert.equal(f.calls.sales, 1); assert.equal(f.calls.settles, 0); assert.equal(f.calls.failures, 0);
 });
 
-test("one-time 3D initiation returns a signed bank form without a Sale or storing card data", async () => {
-  const f = fixture({ fresh: true }); const response = await f.initiate("3D"); const form = await response.json();
+// 2026-12-13: one-time donations now default to 3D Secure (owner decision)
+// an omitted securityMode behaves exactly like an explicit "3D" request.
+// See albaraka-checkout-mode.ts; "2D" below is now the explicit opt-out only.
+for (const mode of [undefined, "3D"]) test(`one-time 3D initiation returns a signed bank form without a Sale or storing card data (${String(mode)})`, async () => {
+  const f = fixture({ fresh: true }); const response = await f.initiate(mode); const form = await response.json();
   assert.equal(response.status, 200); assert.equal(form.actionUrl, cfg.tdsUrl);
   assert.match(form.fields.OrderId, /^[A-F0-9]{20}$/);
   assert.equal(form.fields.Amount, "125000"); assert.equal(form.fields.CurrencyCode, "TL");
@@ -152,8 +155,8 @@ test("one-time 3D initiation returns a signed bank form without a Sale or storin
   assert.ok(!JSON.stringify(f.state).includes(pan)); assert.equal(response.headers.get("cache-control"), "no-store");
 });
 
-for (const mode of [undefined, "2D"]) test(`2D initiation preserves the existing terminal, sale contract and settlement (${String(mode)})`, async () => {
-  const f = fixture({ fresh: true }); const response = await f.initiate(mode); const result = await response.json();
+test("2D initiation (explicit opt-out) preserves the existing terminal, sale contract and settlement", async () => {
+  const f = fixture({ fresh: true }); const response = await f.initiate("2D"); const result = await response.json();
   assert.equal(result.method, "GET", "settled 2D checkout navigates to the local result with GET");
   assert.deepEqual((f.state.providerRaw as unknown as { cardSummary: unknown }).cardSummary, { last4: "4242", brand: "visa" });
   assert.equal(response.status, 200); assert.match(result.actionUrl, /\/api\/albaraka\/2d\/result/);
