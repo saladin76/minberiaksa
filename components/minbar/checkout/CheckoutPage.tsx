@@ -216,19 +216,23 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
       .then((settings) => {
         if (!live || !settings) return;
         setTeamSupportEnabled(settings.teamSupportEnabled);
+        // Older/mocked callers of fetchGlobalSettings() may not return this
+        // field at all; never let a missing value collapse the donor's
+        // one-time checkbox to an unset/falsy mode.
+        const defaultMode: AlbarakaCheckoutMode = settings.albarakaDefaultVerificationMode === "2D" ? "2D" : "3D";
         setGatewayConfig({
           mainGateway: settings.mainGateway,
           payforEnabled: settings.payforEnabled,
           payforSaudiRoutingEnabled: settings.payforSaudiRoutingEnabled === true,
           albarakaUseOOS: settings.albarakaUseOOS,
-          albarakaDefaultVerificationMode: settings.albarakaDefaultVerificationMode,
+          albarakaDefaultVerificationMode: defaultMode,
           albarakaConfigured: settings.albarakaConfigured,
           albarakaRecurringReady: settings.albarakaRecurringReady === true,
         });
         // The checkbox already rendered with the hardcoded "3D" fallback; once
         // the real admin-configured default arrives, apply it  but only if
         // the donor hasn't already picked something themselves.
-        if (!verificationModeDirty.current) setVerificationMode(settings.albarakaDefaultVerificationMode);
+        if (!verificationModeDirty.current) setVerificationMode(defaultMode);
       })
       .catch(() => {
         /* The order can still be created; the rail resolves to the default. */
