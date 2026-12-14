@@ -25,6 +25,11 @@ function load<T>(file: string, dependencies: Record<string, unknown>) {
   return loaded.exports;
 }
 
+/** The real brake module (pure, no I/O) so `authorize` runs its limits in the sandbox. */
+function authLimits() {
+  return load("lib/security/auth-limits.ts", { "@/lib/ai/concierge/rate-limit": load("lib/ai/concierge/rate-limit.ts", {}) });
+}
+
 const parser = () => load<{ parseWebhookPayload: (body: unknown) => NormalizedWebhookEvent[] }>("lib/communication/providers/meta-whatsapp/webhooks.ts", {
   "node:crypto": {}, "../../runtime-config": {}, "./errors": metaErrors,
 });
@@ -162,7 +167,7 @@ test("verified Google One Tap records explicit membership for new and returning 
       "@auth/prisma-adapter": { PrismaAdapter: () => ({}) },
       "next-auth/providers/google": { default: (value: unknown) => value }, "next-auth/providers/facebook": { default: (value: unknown) => value },
       "next-auth/providers/credentials": { default: (value: unknown) => value }, "bcryptjs": {},
-      "next/headers": { cookies: async () => ({ get: () => ({ value: "ar" }) }) }, "@/lib/otp": {}, "@/lib/locales": locales,
+      "next/headers": { cookies: async () => ({ get: () => ({ value: "ar" }) }) }, "@/lib/otp": {}, "@/lib/security/auth-limits": authLimits(), "@/lib/locales": locales,
       "google-auth-library": { OAuth2Client: class { async verifyIdToken() { return { getPayload: () => ({ email: "fixture@example.test", email_verified: true, sub: "google-user" }) }; } } },
       "@/lib/users/account-claim": { completionData: () => ({}), findUserByEmail: async () => existing ? { id: "user", email: "fixture@example.test", emailVerified: new Date(), role: "DONOR" } : null },
       "@/lib/auth/donor-login-service": { verifiedGoogleIdentity: async () => {} },
@@ -277,7 +282,7 @@ test("a closed or missing account cannot reuse a previously issued JWT session",
   for (const account of [null, {role:"DONOR", email:"deleted+fixture@deleted.invalid", dashboardPermissions:[]}]) {
     const loaded = load<{authOptions:{callbacks:{session:(input:unknown)=>Promise<{user?:unknown}>}}}>("app/api/auth/[...nextauth]/options.ts", {
       "@auth/prisma-adapter":{PrismaAdapter:()=>({})}, "next-auth/providers/google":{default:(input:unknown)=>input}, "next-auth/providers/facebook":{default:(input:unknown)=>input}, "next-auth/providers/credentials":{default:(input:unknown)=>input},
-      "bcryptjs":{}, "next/headers":{}, "@/lib/otp":{}, "@/lib/locales":locales, "google-auth-library":{OAuth2Client:class{}}, "@/lib/users/account-claim":{}, "@/lib/prisma":{prisma:{user:{findUnique:async()=>account}}},
+      "bcryptjs":{}, "next/headers":{}, "@/lib/otp":{}, "@/lib/security/auth-limits":authLimits(), "@/lib/locales":locales, "google-auth-library":{OAuth2Client:class{}}, "@/lib/users/account-claim":{}, "@/lib/prisma":{prisma:{user:{findUnique:async()=>account}}},
       "@/lib/auth/donor-login-service":{},
     });
     const result = await loaded.authOptions.callbacks.session({session:{user:{id:"old-id",role:"ADMIN"}},token:{sub:"old-id",role:"ADMIN"}});

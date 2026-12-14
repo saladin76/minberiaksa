@@ -23,6 +23,7 @@ import {
   type MetaCustomData,
 } from "@/lib/tracking/meta-capi";
 import { getRawTrackingSettings, trackingString } from "@/lib/tracking/tracking-settings";
+import { AUTH_LIMITS, checkIpBrake, tooManyResponse } from "@/lib/security/auth-limits";
 
 const TIKTOK_EVENTS_URL = "https://business-api.tiktok.com/open_api/v1.3/event/track/";
 
@@ -107,6 +108,8 @@ function attributionParams(event: CanonicalEvent): Record<string, unknown> {
 }
 
 export async function POST(req: NextRequest) {
+  const brake = checkIpBrake(req.headers, "track-ip", AUTH_LIMITS.trackingPerIp);
+  if (!brake.ok) return tooManyResponse(brake.retryAfterSeconds, { ok: false, reason: "rate limited" });
   try {
     const event = (await req.json()) as CanonicalEvent;
     if (!event?.event) {

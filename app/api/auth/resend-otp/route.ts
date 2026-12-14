@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { canResendToken, createVerificationToken } from "@/lib/otp";
 import { sendVerificationEmailViaRuntime } from "@/lib/communication/system-email";
+import { AUTH_LIMITS, checkIpBrake, tooManyResponse } from "@/lib/security/auth-limits";
 
 export async function POST(req: NextRequest) {
+  const brake = checkIpBrake(req.headers, "resend-ip", AUTH_LIMITS.resendPerIp);
+  if (!brake.ok) return tooManyResponse(brake.retryAfterSeconds);
   try {
     const { email, purpose = "VERIFY_EMAIL", locale = "en", callbackUrl } = await req.json();
     if (!email) return NextResponse.json({ error: "MISSING_FIELDS" }, { status: 400 });

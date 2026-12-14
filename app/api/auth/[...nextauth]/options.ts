@@ -11,6 +11,7 @@ import { verifyToken } from "@/lib/otp";
 import { isValidLocale, DEFAULT_LOCALE, type SupportedLocale } from "@/lib/locales";
 import { completionData, findUserByEmail } from "@/lib/users/account-claim";
 import { verifyDonorLogin, verifyDonorInvitation, verifiedGoogleIdentity } from "@/lib/auth/donor-login-service";
+import { AUTH_LIMITS, checkBrake, checkIpBrake, clearBrake, headersFromAuthRequest } from "@/lib/security/auth-limits";
 
 const googleAuthClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -155,10 +156,15 @@ providers.push(
       password:        { label: "Password",        type: "password" },
       autoSignInToken: { label: "Auto Sign-In Token", type: "text" },
     },
-    async authorize(credentials) {
+    async authorize(credentials, req) {
       if (!credentials?.email) return null;
 
       const email = credentials.email.toLowerCase().trim();
+
+      // Guessing brakes: per account and per address. Locked out looks the same
+      // as a wrong password, so the response never confirms an account exists.
+      if (!checkBrake("login-email", email, AUTH_LIMITS.loginPerEmail).ok) return null;
+      if (!checkIpBrake(headersFromAuthRequest(req), "login-ip", AUTH_LIMITS.loginPerIp).ok) return null;
 
       // ── Auto-sign-in path (post email verification) ──────────────────────
       if (credentials.autoSignInToken) {
@@ -185,6 +191,7 @@ providers.push(
 
       const valid = await bcrypt.compare(credentials.password, user.password);
       if (!valid) return null;
+      clearBrake("login-email", email);
       if (!user.verifiedAt) await prisma.user.update({ where: { id: user.id }, data: { verifiedAt: new Date() } });
 
       return { id: user.id, email: user.email, name: user.name, role: user.role };

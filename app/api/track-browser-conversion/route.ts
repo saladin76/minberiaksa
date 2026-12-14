@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { AUTH_LIMITS, checkIpBrake, tooManyResponse } from "@/lib/security/auth-limits";
 import { recordConversionEvent, type ConversionChannel, type ConversionPlatform } from "@/lib/tracking/conversion-event-log";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,21 @@ function statusFrom(value: unknown) {
   return "PENDING";
 }
 
+/** Largest browser-supplied `response` we keep, in JSON characters. */
+const MAX_RESPONSE_CHARS = 2000;
+
+function boundedResponse(value: unknown): unknown {
+  if (value == null) return null;
+  try {
+    return JSON.stringify(value).length <= MAX_RESPONSE_CHARS ? value : { truncated: true };
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(request: NextRequest) {
+  const brake = checkIpBrake(request.headers, "browser-conversion-ip", AUTH_LIMITS.trackingPerIp);
+  if (!brake.ok) return tooManyResponse(brake.retryAfterSeconds, { ok: false });
   const body = await request.json().catch(() => null) as null | {
     donationId?: string;
     eventId?: string;
@@ -38,26 +53,29 @@ export async function POST(request: NextRequest) {
     response?: unknown;
   };
 
-  const donationId = body?.donationId?.trim();
-  const eventId = body?.eventId?.trim();
+  const donationId = typeof body?.donationId === "string" ? body.donationId.trim() : "";
+  const eventId = typeof body?.eventId === "string" ? body.eventId.trim() : "";
   if (!donationId || !eventId) {
     return NextResponse.json({ ok: false, error: "missing donationId or eventId" }, { status: 400 });
+  }
+  if (!/^[a-f0-9]{24}$/i.test(donationId) || eventId.length > 128) {
+    return NextResponse.json({ ok: false, error: "invalid donationId or eventId" }, { status: 400 });
   }
 
   await recordConversionEvent({
     donationId,
     eventId,
-    eventName: body?.eventName || "Donate",
+    eventName: typeof body?.eventName === "string" && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(body.eventName) ? body.eventName : "Donate",
     platform: platformFrom(body?.platform),
     channel: channelFrom(body?.channel),
     status: statusFrom(body?.status),
     value: typeof body?.value === "number" ? body.value : undefined,
-    currency: body?.currency,
+    currency: typeof body?.currency === "string" && /^[A-Za-z]{3}$/.test(body.currency) ? body.currency.toUpperCase() : undefined,
     /* `attempts` is not part of RecordConversionEventInput  the log increments it itself with `$inc`,
        so this was silently dropped. */
-    error: body?.error || null,
+    error: typeof body?.error === "string" ? body.error.slice(0, 800) : null,
     request: { source: "browser", userAgent: request.headers.get("user-agent") },
-    response: body?.response ?? null,
+    response: boundedResponse(body?.response),
   });
 
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });

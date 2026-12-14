@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRawTrackingSettings, trackingString } from "@/lib/tracking/tracking-settings";
 import { getTrackingClientIp } from "@/lib/tracking/client-ip";
+import { AUTH_LIMITS, checkIpBrake, tooManyResponse } from "@/lib/security/auth-limits";
 
 const FB_API_VERSION = "v21.0";
 
 // POST /api/tracking/facebook-capi  server-side Conversion API (no auth; validate server-side only)
 export async function POST(request: NextRequest) {
+  const brake = checkIpBrake(request.headers, "capi-ip", AUTH_LIMITS.trackingPerIp);
+  if (!brake.ok) return tooManyResponse(brake.retryAfterSeconds, { ok: false, reason: "rate limited" });
   try {
     const body = await request.json();
     const {
@@ -36,7 +39,7 @@ export async function POST(request: NextRequest) {
       contents?: { id: string; quantity?: number }[];
     };
 
-    if (!event_name) {
+    if (typeof event_name !== "string" || !/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(event_name)) {
       return NextResponse.json({ error: "event_name required" }, { status: 400 });
     }
     // Only verified payment settlement may own success/failure conversions.
@@ -63,10 +66,10 @@ export async function POST(request: NextRequest) {
     const custom_data: Record<string, unknown> = {};
     if (value != null) custom_data.value = Number(value);
     if (currency) custom_data.currency = currency;
-    if (content_ids?.length) custom_data.content_ids = content_ids;
+    if (Array.isArray(content_ids) && content_ids.length) custom_data.content_ids = content_ids.slice(0, 50).map((v) => String(v).slice(0, 100));
     if (content_type) custom_data.content_type = content_type;
     if (num_items != null) custom_data.num_items = num_items;
-    if (contents?.length) custom_data.contents = contents;
+    if (Array.isArray(contents) && contents.length) custom_data.contents = contents.slice(0, 50);
 
     const payload = {
       data: [
@@ -88,6 +91,7 @@ export async function POST(request: NextRequest) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10_000),
       }
     );
 
