@@ -158,8 +158,26 @@ export async function reconcileUnconfirmedDonations(options: ReconcileOptions = 
     if (Date.now() - started > 240_000) break;
     const ageHours = hoursSince(donation.createdAt);
     /* A PayFor approval whose bank signature did not verify waits for a person to
-       check it against the bank report; ageing it out would hide a possible charge. */
-    if (ageHours < minAgeHours || donation.providerErrorMessage === PAYFOR_UNVERIFIED_APPROVAL) {
+       check it against the bank report; ageing it out would hide a possible charge.
+       Unlike the minAgeHours skip below (which resolves itself within one cron cycle),
+       this one never ages out on its own  it waits on a human, which can be days. With
+       the reconciliationCheckedAt ordering, a row this permanently-skipped never gets a
+       check time, so it would sit at the front of every run forever and could eventually
+       crowd out every other donation the sweep needs to reach (claude[bot] review,
+       2026-12-14). Stamp it like a normal check (outside a dry run, which must not write
+       anything) so it still rotates to the back of the queue and gets revisited later,
+       without ever being auto-resolved. */
+    if (donation.providerErrorMessage === PAYFOR_UNVERIFIED_APPROVAL) {
+      summary.leftAlone++;
+      if (!dryRun) {
+        await prisma.donation.updateMany({
+          where: { id: donation.id },
+          data: { reconciliationCheckedAt: now, reconciliationNextAt: new Date(now.getTime() + 1_800_000) },
+        });
+      }
+      continue;
+    }
+    if (ageHours < minAgeHours) {
       summary.leftAlone++;
       continue;
     }

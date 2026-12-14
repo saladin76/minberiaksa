@@ -18,6 +18,20 @@ test("the unconfirmed-donation sweep rotates by last-checked time, not creation 
   assert.doesNotMatch(source, /orderBy:\s*\{\s*createdAt:/);
 });
 
+test("a permanently-skipped PayFor row still gets a check time, so it rotates out of the queue's front", () => {
+  const source = readFileSync("lib/donations/reconcile-unconfirmed.ts", "utf8");
+  // PAYFOR_UNVERIFIED_APPROVAL waits on a human and never ages out on its own; under
+  // reconciliationCheckedAt ordering a row that never gets stamped sits at the front of
+  // every run forever. It must be stamped (outside dry runs) even though it's left alone.
+  const match = source.match(
+    /if \(donation\.providerErrorMessage === PAYFOR_UNVERIFIED_APPROVAL\) \{[\s\S]{0,400}?\n {4}\}/,
+  );
+  assert.ok(match, "PAYFOR_UNVERIFIED_APPROVAL must be handled in its own branch, separate from the minAgeHours skip");
+  const block = match[0];
+  assert.match(block, /if \(!dryRun\)/);
+  assert.match(block, /reconciliationCheckedAt:\s*now/);
+});
+
 test("rows the sweep could not resolve this run are reported when stale, excluding whatever it just settled", () => {
   const source = readFileSync("lib/donations/reconcile-unconfirmed.ts", "utf8");
   assert.match(source, /STALE_UNCONFIRMED_DAYS\s*=\s*5/);
