@@ -445,7 +445,7 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
               return <button key={p.id} type="button" role="checkbox" aria-checked={on} onClick={() => { const next = on ? draft.projectIds.filter((x) => x !== p.id) : [...draft.projectIds, p.id]; set({ projectIds: next.length ? next : [p.id] }); }}
                 style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, aspectRatio: "1 / 1", padding: "14px", borderRadius: 14, font: "inherit", textAlign: "start", cursor: "pointer", background: "#fff", color: INK, border: `2px solid ${on ? RED : "#EEE6D8"}` }}>
                 <span aria-hidden="true" style={{ flex: "0 0 auto", width: 22, height: 22, borderRadius: 6, boxSizing: "border-box", border: `2px solid ${on ? RED : "#CFC4B1"}`, background: on ? RED : "#fff", boxShadow: on ? "inset 0 0 0 3px #fff" : "none" }} />
-                <span style={{ display: "flex", flexDirection: "column", gap: 2, overflow: "hidden" }}><b style={{ fontSize: 14.5, lineHeight: 1.4 }}>{p.title}</b>{p.note ? <span style={{ fontSize: 12, color: MUTED, lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{p.note}</span> : null}</span>
+                <span style={{ alignSelf: "stretch", width: "100%", minWidth: 0, display: "flex", flexDirection: "column", gap: 2, overflow: "hidden" }}><b style={{ fontSize: 14.5, lineHeight: 1.4, overflowWrap: "anywhere" }}>{p.title}</b>{p.note ? <span style={{ fontSize: 12, color: MUTED, lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{p.note}</span> : null}</span>
               </button>;
             })}
           </div>
