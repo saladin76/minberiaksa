@@ -86,14 +86,22 @@ export function describeVideoSource(input: {
   }
 
   if (youtubeId) {
-    const query = start ? `?start=${start}` : "";
-    const isShort = parsed?.pathname.split("/").filter(Boolean)[0] === "shorts";
+    // Players reopen a video by re-running this function on the *embedUrl* they
+    // were handed (not the original watch/shorts link), so once a Short's path
+    // is rewritten to /embed/<id> the "shorts" segment is gone and orientation
+    // would be lost. Stamp a marker onto the embed URL itself so it survives
+    // that round trip, and recognize it here alongside the path check.
+    const isShort = parsed?.pathname.split("/").filter(Boolean)[0] === "shorts" || parsed?.searchParams.get("vertical") === "1";
+    const query = new URLSearchParams();
+    if (start) query.set("start", String(start));
+    if (isShort) query.set("vertical", "1");
+    const queryString = query.toString();
     return {
       provider: "youtube",
       providerLabel: "YouTube",
       sourceUrl: parsed?.toString() ?? `https://www.youtube.com/watch?v=${youtubeId}`,
       watchUrl: `https://www.youtube.com/watch?v=${youtubeId}${start ? `&t=${start}s` : ""}`,
-      embedUrl: `https://www.youtube-nocookie.com/embed/${youtubeId}${query}`,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${youtubeId}${queryString ? `?${queryString}` : ""}`,
       directVideo: false,
       youtubeId,
       isVertical: isShort,

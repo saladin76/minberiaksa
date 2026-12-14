@@ -23,7 +23,12 @@ export default function VideoModal({ embed, onClose }: { embed: string | null; o
   const t = useTranslations("common");
   const media = describeVideoSource({ url: embed });
   const player = media.embedUrl && !media.directVideo ? new URL(media.embedUrl) : null;
-  if (player) player.searchParams.set("autoplay", "1");
+  if (player) {
+    player.searchParams.set("autoplay", "1");
+    // Internal marker describeVideoSource stamps on a Short's embed URL so
+    // orientation survives being reopened from that URL; not a real player param.
+    player.searchParams.delete("vertical");
+  }
 
   /* A Facebook Reel or YouTube Short is filmed portrait. Forcing it into a 16:9
      frame (sized for ordinary landscape video) leaves black bars either side of

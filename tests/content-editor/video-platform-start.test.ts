@@ -43,6 +43,18 @@ test("a Facebook Reel and a YouTube Short are flagged portrait so the player doe
   assert.equal(describeVideoSource({ url: "https://vimeo.com/76979871" }).isVertical, false);
 });
 
+test("reopening a Short from its already-resolved embedUrl (home/category/project cards pass embedUrl, not the original link) still reports portrait", () => {
+  const first = describeVideoSource({ url: "https://www.youtube.com/shorts/dQw4w9WgXcQ" });
+  assert.match(first.embedUrl || "", /vertical=1/);
+  const reopened = describeVideoSource({ url: first.embedUrl });
+  assert.equal(reopened.isVertical, true);
+  assert.equal(reopened.youtubeId, "dQw4w9WgXcQ");
+  // A plain (non-Short) embed URL must not be misread as vertical.
+  const plain = describeVideoSource({ youtubeId: "dQw4w9WgXcQ" });
+  assert.doesNotMatch(plain.embedUrl || "", /vertical/);
+  assert.equal(describeVideoSource({ url: plain.embedUrl }).isVertical, false);
+});
+
 test('numeric Facebook titled permalinks work and lookalike hosts never resolve through the share alias', () => {
   assert.equal(describeVideoSource({ url: 'https://www.facebook.com/MinberAqsa/videos/restoration-in-jerusalem/1762295867563749/' }).provider, 'facebook');
   assert.equal(describeVideoSource({ url: 'https://facebook.com.evil.invalid/share/v/1AsqfoELTb/' }).embedUrl, null);
