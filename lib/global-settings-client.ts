@@ -33,6 +33,12 @@ export type GlobalSettings = {
    * have to be posted to our server to be signed.
    */
   albarakaUseOOS: boolean;
+  /**
+   * One-time Albaraka checkout only (2026-12-14): "3D" (default) or "2D",
+   * the security mode offered before the donor opts out via the checkbox.
+   * Recurring/monthly Albaraka plans always use "2D" regardless of this.
+   */
+  albarakaDefaultVerificationMode: "2D" | "3D";
   /** False when ALBARAKA_ENC_KEY is missing, i.e. the gateway can't sign anything. */
   albarakaConfigured: boolean;
   albarakaRecurringReady?: boolean;
@@ -79,6 +85,7 @@ export async function fetchGlobalSettings(
             payforSaudiRoutingEnabled?: unknown;
             mainGateway?: unknown;
             albarakaUseOOS?: unknown;
+            albarakaDefaultVerificationMode?: unknown;
             albarakaConfigured?: unknown;
             albarakaRecurringReady?: unknown;
             allowAnyAmount?: unknown;
@@ -97,6 +104,7 @@ export async function fetchGlobalSettings(
         // Anything unrecognised falls back to Stripe  the rail that always works.
         mainGateway: parseMainGateway(data?.mainGateway),
         albarakaUseOOS: data?.albarakaUseOOS === true,
+        albarakaDefaultVerificationMode: data?.albarakaDefaultVerificationMode === "2D" ? "2D" : "3D",
         albarakaConfigured: data?.albarakaConfigured === true,
         albarakaRecurringReady: data?.albarakaRecurringReady === true,
         allowAnyAmount: data?.allowAnyAmount === true,

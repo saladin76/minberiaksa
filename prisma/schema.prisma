@@ -2086,6 +2086,11 @@ model GlobalSettings {
   /// Main card gateway: "STRIPE" or "ALBARAKA". Handles every case PayFor doesn't
   /// take, except monthly subscriptions which always run on Stripe.
   mainGateway          String   @default("STRIPE")
+  /// One-time Albaraka checkout only (2026-12-14): "3D" or "2D", the default
+  /// security mode offered to the donor before they opt out via the
+  /// checkbox. Recurring/monthly Albaraka plans always use "2D" and ignore
+  /// this field entirely (see lib/donations/albaraka-checkout-mode.ts).
+  albarakaDefaultVerificationMode String @default("3D")
   /// Donation amounts. Off (default): every donation line is worth at least
   /// one US dollar  the basket and checkout refuse less, and so does the
   /// order API. On: any positive amount in the donor's own currency is taken

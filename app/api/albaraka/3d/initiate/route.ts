@@ -182,11 +182,12 @@ export async function POST(req: NextRequest) {
     // main gateway is (`railForFrequency`), provided the scheduler is switched on.
     const settings = await prisma.globalSettings.findFirst({
       orderBy: { createdAt: "asc" },
-      select: { mainGateway: true },
+      select: { mainGateway: true, albarakaDefaultVerificationMode: true },
     });
     const plan = donation.subscription;
+    const defaultMode: "2D" | "3D" = settings?.albarakaDefaultVerificationMode === "2D" ? "2D" : "3D";
     let mode: "2D" | "3D";
-    try { mode = albarakaCheckoutMode(body.securityMode, Boolean(plan), isMixedRecurringCheckout(donation.attribution)); }
+    try { mode = albarakaCheckoutMode(body.securityMode, Boolean(plan), isMixedRecurringCheckout(donation.attribution), defaultMode); }
     catch { return NextResponse.json({ error: "Invalid payment verification mode", code: "INVALID_PAYMENT_MODE" }, { status: 400 }); }
     const cfg = mode === "3D" ? albarakaConfig() : albaraka2DConfig();
     if (!isAlbarakaConfigured(cfg)) return NextResponse.json({ error: "Albaraka is not configured on server" }, { status: 503 });
