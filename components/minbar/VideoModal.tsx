@@ -25,6 +25,15 @@ export default function VideoModal({ embed, onClose }: { embed: string | null; o
   const player = media.embedUrl && !media.directVideo ? new URL(media.embedUrl) : null;
   if (player) player.searchParams.set("autoplay", "1");
 
+  /* A Facebook Reel or YouTube Short is filmed portrait. Forcing it into a 16:9
+     frame (sized for ordinary landscape video) leaves black bars either side of
+     the actual picture, which reads as "the player has a black background". A
+     directly-hosted clip's orientation isn't known up front, so it's measured
+     once the browser loads its metadata. */
+  const [directIsVertical, setDirectIsVertical] = useState(false);
+  useEffect(() => setDirectIsVertical(false), [embed]);
+  const isVertical = media.directVideo ? directIsVertical : media.isVertical;
+
   /* Escape closes, and the page behind is locked so a scroll gesture over the
      overlay does not move the article underneath it. */
   useEffect(() => {
@@ -62,9 +71,15 @@ export default function VideoModal({ embed, onClose }: { embed: string | null; o
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        // Width is capped by the viewport height as well, so a 16:9 player never
-        // overflows vertically on a short window.
-        style={{ position: "relative", width: "min(1400px, 100%, calc((100vh - 120px) * 16 / 9))" }}
+        // Width is capped by the viewport height as well, so the player never
+        // overflows vertically on a short window — using each orientation's own
+        // ratio, so a portrait Reel/Short is capped by height, not stretched wide.
+        style={{
+          position: "relative",
+          width: isVertical
+            ? "min(500px, 100%, calc((100vh - 120px) * 9 / 16))"
+            : "min(1400px, 100%, calc((100vh - 120px) * 16 / 9))",
+        }}
       >
         <button
           type="button"
@@ -95,7 +110,7 @@ export default function VideoModal({ embed, onClose }: { embed: string | null; o
           style={{
             position: "relative",
             width: "100%",
-            aspectRatio: "16/9",
+            aspectRatio: isVertical ? "9/16" : "16/9",
             borderRadius: 12,
             overflow: "hidden",
             boxShadow: "0 30px 80px rgba(0,0,0,.5)",
@@ -108,6 +123,10 @@ export default function VideoModal({ embed, onClose }: { embed: string | null; o
               controls
               autoPlay
               playsInline
+              onLoadedMetadata={(e) => {
+                const v = e.currentTarget;
+                if (v.videoWidth && v.videoHeight) setDirectIsVertical(v.videoHeight > v.videoWidth);
+              }}
               style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, background: "#000" }}
             />
           ) : player ? (

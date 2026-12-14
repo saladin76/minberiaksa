@@ -35,6 +35,14 @@ test('the historical restoration share URL and stored iframe resolve to the veri
     assert.equal(new URL(media.embedUrl!).searchParams.get('href'), canonical);
   }
 });
+test("a Facebook Reel and a YouTube Short are flagged portrait so the player doesn't pillarbox them", () => {
+  assert.equal(describeVideoSource({ url: "https://www.facebook.com/reel/1094041763486694/" }).isVertical, true);
+  assert.equal(describeVideoSource({ url: "https://www.facebook.com/MinberAqsa/videos/1762295867563749/" }).isVertical, false);
+  assert.equal(describeVideoSource({ url: "https://www.youtube.com/shorts/dQw4w9WgXcQ" }).isVertical, true);
+  assert.equal(describeVideoSource({ youtubeId: "dQw4w9WgXcQ" }).isVertical, false);
+  assert.equal(describeVideoSource({ url: "https://vimeo.com/76979871" }).isVertical, false);
+});
+
 test('numeric Facebook titled permalinks work and lookalike hosts never resolve through the share alias', () => {
   assert.equal(describeVideoSource({ url: 'https://www.facebook.com/MinberAqsa/videos/restoration-in-jerusalem/1762295867563749/' }).provider, 'facebook');
   assert.equal(describeVideoSource({ url: 'https://facebook.com.evil.invalid/share/v/1AsqfoELTb/' }).embedUrl, null);

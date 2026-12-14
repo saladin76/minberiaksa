@@ -8,6 +8,10 @@ export interface VideoPresentation {
   embedUrl: string | null;
   directVideo: boolean;
   youtubeId: string | null;
+  /** A Facebook Reel or YouTube Short: the source is filmed portrait (9:16), not
+   *  landscape. Forcing these into a 16:9 player leaves black bars on both sides
+   *  (pillarboxing), so players should switch to a portrait frame instead. */
+  isVertical: boolean;
 }
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -78,11 +82,12 @@ export function describeVideoSource(input: {
     return { provider: "youtube", providerLabel: "YouTube", sourceUrl: parsed.toString(),
       watchUrl: "https://www.youtube.com/playlist?list=" + playlist,
       embedUrl: "https://www.youtube-nocookie.com/embed/videoseries?" + query.toString(),
-      directVideo: false, youtubeId: null };
+      directVideo: false, youtubeId: null, isVertical: false };
   }
 
   if (youtubeId) {
     const query = start ? `?start=${start}` : "";
+    const isShort = parsed?.pathname.split("/").filter(Boolean)[0] === "shorts";
     return {
       provider: "youtube",
       providerLabel: "YouTube",
@@ -91,11 +96,12 @@ export function describeVideoSource(input: {
       embedUrl: `https://www.youtube-nocookie.com/embed/${youtubeId}${query}`,
       directVideo: false,
       youtubeId,
+      isVertical: isShort,
     };
   }
 
   if (!parsed) {
-    return { provider: "invalid", providerLabel: "غير معروف", sourceUrl: raw, watchUrl: null, embedUrl: null, directVideo: false, youtubeId: null };
+    return { provider: "invalid", providerLabel: "غير معروف", sourceUrl: raw, watchUrl: null, embedUrl: null, directVideo: false, youtubeId: null, isVertical: false };
   }
 
   const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
@@ -112,9 +118,10 @@ export function describeVideoSource(input: {
       const embed = new URL("https://www.facebook.com/plugins/video.php");
       embed.searchParams.set("href", source.toString());
       embed.searchParams.set("show_text", "false");
-      return { provider: "facebook", providerLabel: "Facebook", sourceUrl: source.toString(), watchUrl: source.toString(), embedUrl: embed.toString(), directVideo: false, youtubeId: null };
+      const isReel = /\/reel\/\d+\/?$/.test(source.pathname);
+      return { provider: "facebook", providerLabel: "Facebook", sourceUrl: source.toString(), watchUrl: source.toString(), embedUrl: embed.toString(), directVideo: false, youtubeId: null, isVertical: isReel };
     }
-    return { provider: "invalid", providerLabel: "Facebook", sourceUrl: raw, watchUrl: null, embedUrl: null, directVideo: false, youtubeId: null };
+    return { provider: "invalid", providerLabel: "Facebook", sourceUrl: raw, watchUrl: null, embedUrl: null, directVideo: false, youtubeId: null, isVertical: false };
   }
   if (host === "vimeo.com" || host === "player.vimeo.com") {
     const candidate = parsed.pathname.split("/").filter(Boolean).at(-1) ?? "";
@@ -127,15 +134,16 @@ export function describeVideoSource(input: {
         embedUrl: `https://player.vimeo.com/video/${candidate}${start ? `#t=${start}s` : ""}`,
         directVideo: false,
         youtubeId: null,
+        isVertical: false,
       };
     }
   }
 
   if (DIRECT_MEDIA.test(`${parsed.pathname}${parsed.search}`)) {
-    return { provider: "direct", providerLabel: "فيديو مباشر", sourceUrl: parsed.toString(), watchUrl: parsed.toString(), embedUrl: parsed.toString(), directVideo: true, youtubeId: null };
+    return { provider: "direct", providerLabel: "فيديو مباشر", sourceUrl: parsed.toString(), watchUrl: parsed.toString(), embedUrl: parsed.toString(), directVideo: true, youtubeId: null, isVertical: false };
   }
 
-  return { provider: "external", providerLabel: host, sourceUrl: parsed.toString(), watchUrl: parsed.toString(), embedUrl: null, directVideo: false, youtubeId: null };
+  return { provider: "external", providerLabel: host, sourceUrl: parsed.toString(), watchUrl: parsed.toString(), embedUrl: null, directVideo: false, youtubeId: null, isVertical: false };
 }
 
 /** Returns a safe source to persist without trusting a client-supplied embed URL. */
