@@ -19,6 +19,22 @@ const noStore = { "Cache-Control": "no-store, private" };
 const RAMADAN_VERIFICATION_USD = 1;
 
 /**
+ * Whether a recently settled plan's own saved days/total are the same submission as what the
+ * donor just confirmed again (a double-tap or a retried request), as opposed to a genuinely
+ * different plan that happens to have settled within the debounce window (review, 2026-12-14).
+ * Amounts are compared in cents to avoid floating-point noise.
+ */
+function sameRamadanSubmission(storedSnapshot: unknown, submittedDays: { day: number; amount: number }[], submittedTotal: number): boolean {
+  const snapshot = storedSnapshot as { total?: unknown; days?: unknown } | null;
+  if (!snapshot || !Array.isArray(snapshot.days)) return false;
+  const normalize = (days: { day: number; amount: number }[]) => days.map((d) => `${d.day}:${Math.round(d.amount * 100)}`).sort().join(",");
+  const stored = snapshot.days as { day?: unknown; amount?: unknown }[];
+  if (stored.some((d) => typeof d.day !== "number" || typeof d.amount !== "number")) return false;
+  if (normalize(stored as { day: number; amount: number }[]) !== normalize(submittedDays)) return false;
+  return typeof snapshot.total === "number" && Math.round(snapshot.total * 100) === Math.round(submittedTotal * 100);
+}
+
+/**
  * The signed-in donor's own confirmed Ramadan plan, if any  so the page can show their real
  * total instead of the calendar's default pre-filled amounts (owner, 2026-12-11: a donor whose
  * real plan was $800 was seeing the page's $2,000 default). `lastBillingDate` is null until the
@@ -77,9 +93,16 @@ export async function POST(req: NextRequest) {
     if (!card || isStoredCardExpired(card.expiryDate)) return NextResponse.json({ error: "CARD_UNAVAILABLE" }, { status: 400, headers: noStore });
     // A repeated confirmation never creates (and charges) a second schedule  this is the donor's
     // own submission settling moments ago, most likely a double-tap or a retried request, so the
-    // client treats it as the same success rather than an error.
-    const recent = await prisma.subscription.findFirst({ where: { donorId: session.user.id, frequency: "RAMADAN", status: "ACTIVE", lastBillingDate: { gt: new Date(0) }, createdAt: { gt: new Date(Date.now() - 1_800_000) } }, select: { id: true } });
-    if (recent) return NextResponse.json({ error: "RAMADAN_PLAN_EXISTS", planId: recent.id }, { status: 409, headers: noStore });
+    // client treats it as the same success rather than an error. Review, 2026-12-14 (claude[bot]):
+    // age alone used to qualify as "the same submission", so a donor who deliberately confirmed a
+    // genuinely different plan within 30 minutes of an earlier one settling got this branch too,
+    // and the client showed success for a draft that was never saved. Now this only fires when the
+    // recent plan's own saved days/total actually match what was just submitted; anything else
+    // falls through to the unconditional existingSettled stop below.
+    const recent = await prisma.subscription.findFirst({ where: { donorId: session.user.id, frequency: "RAMADAN", status: "ACTIVE", lastBillingDate: { gt: new Date(0) }, createdAt: { gt: new Date(Date.now() - 1_800_000) } }, select: { id: true, consentSnapshot: true } });
+    if (recent && sameRamadanSubmission(recent.consentSnapshot, plan.rule.days, plan.total)) {
+      return NextResponse.json({ error: "RAMADAN_PLAN_EXISTS", planId: recent.id }, { status: 409, headers: noStore });
+    }
     // Review, 2026-12-14: the page no longer fully blocks a donor who already has a settled plan
     // from reaching and finishing this wizard (RamadanPage.tsx now shows only a dismissible
     // banner), so this is now the only guard against a genuinely new, unrelated confirmation
