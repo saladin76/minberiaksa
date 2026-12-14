@@ -19,18 +19,23 @@ const noStore = { "Cache-Control": "no-store, private" };
 const RAMADAN_VERIFICATION_USD = 1;
 
 /**
- * Whether a recently settled plan's own saved days/total are the same submission as what the
- * donor just confirmed again (a double-tap or a retried request), as opposed to a genuinely
- * different plan that happens to have settled within the debounce window (review, 2026-12-14).
+ * Whether a recently settled plan's own saved days/total/projects are the same submission as
+ * what the donor just confirmed again (a double-tap or a retried request), as opposed to a
+ * genuinely different plan that happens to have settled within the debounce window (review,
+ * 2026-12-14; project selection added after vercel[bot] found the same gap for projectIds: same
+ * days and amount but different chosen projects was still being treated as a harmless repeat).
  * Amounts are compared in cents to avoid floating-point noise.
  */
-function sameRamadanSubmission(storedSnapshot: unknown, submittedDays: { day: number; amount: number }[], submittedTotal: number): boolean {
-  const snapshot = storedSnapshot as { total?: unknown; days?: unknown } | null;
+function sameRamadanSubmission(storedSnapshot: unknown, submittedDays: { day: number; amount: number }[], submittedTotal: number, submittedProjectIds: string[]): boolean {
+  const snapshot = storedSnapshot as { total?: unknown; days?: unknown; projectIds?: unknown } | null;
   if (!snapshot || !Array.isArray(snapshot.days)) return false;
   const normalize = (days: { day: number; amount: number }[]) => days.map((d) => `${d.day}:${Math.round(d.amount * 100)}`).sort().join(",");
   const stored = snapshot.days as { day?: unknown; amount?: unknown }[];
   if (stored.some((d) => typeof d.day !== "number" || typeof d.amount !== "number")) return false;
   if (normalize(stored as { day: number; amount: number }[]) !== normalize(submittedDays)) return false;
+  if (!Array.isArray(snapshot.projectIds) || snapshot.projectIds.some((id) => typeof id !== "string")) return false;
+  const storedProjectIds = [...(snapshot.projectIds as string[])].sort().join(",");
+  if (storedProjectIds !== [...submittedProjectIds].sort().join(",")) return false;
   return typeof snapshot.total === "number" && Math.round(snapshot.total * 100) === Math.round(submittedTotal * 100);
 }
 
@@ -100,7 +105,7 @@ export async function POST(req: NextRequest) {
     // recent plan's own saved days/total actually match what was just submitted; anything else
     // falls through to the unconditional existingSettled stop below.
     const recent = await prisma.subscription.findFirst({ where: { donorId: session.user.id, frequency: "RAMADAN", status: "ACTIVE", lastBillingDate: { gt: new Date(0) }, createdAt: { gt: new Date(Date.now() - 1_800_000) } }, select: { id: true, consentSnapshot: true } });
-    if (recent && sameRamadanSubmission(recent.consentSnapshot, plan.rule.days, plan.total)) {
+    if (recent && sameRamadanSubmission(recent.consentSnapshot, plan.rule.days, plan.total, plan.rule.projectIds)) {
       return NextResponse.json({ error: "RAMADAN_PLAN_EXISTS", planId: recent.id }, { status: 409, headers: noStore });
     }
     // Review, 2026-12-14: the page no longer fully blocks a donor who already has a settled plan
