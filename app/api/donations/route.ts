@@ -47,7 +47,24 @@ import {
   donationWhereForIds,
   donationWhereForDonorSearch,
   userWhereForDonorSearch,
+  cardLast4SearchTerm,
 } from "@/lib/dashboard/donation-search";
+import { rawCommand, firstBatch } from "@/lib/prisma-raw-command";
+
+/** Donation ids whose stored `providerRaw.cardSummary.last4` matches the given 4 digits. Never the PAN itself. */
+async function donationIdsForCardLast4(last4: string): Promise<string[]> {
+  const rows = firstBatch(
+    await prisma.$runCommandRaw(
+      rawCommand({ find: "Donation", filter: { "providerRaw.cardSummary.last4": last4 }, projection: { _id: 1 }, limit: 500 }),
+    ),
+  );
+  return rows
+    .map((row) => {
+      const id = row._id as { $oid?: string } | string | undefined;
+      return typeof id === "string" ? id : id?.$oid;
+    })
+    .filter((id): id is string => Boolean(id));
+}
 import { resolveDonationRelationFilterIds } from "@/lib/dashboard/donation-relation-filters";
 import { accountingDateWhere, canUseAccountingDate } from "@/lib/dashboard/accounting-date-where";
 import { dashboardLocaleWhere, dashboardCountryWhere } from "@/lib/dashboard/donation-location-scope";
@@ -160,6 +177,7 @@ export async function GET(request: NextRequest) {
     // search fail on MongoDB.
     let searchWhere: Record<string, unknown> | null = null;
     if (search && isAdmin) {
+      const cardLast4 = cardLast4SearchTerm(search);
       const [
         matchingDonors,
         matchingDonations,
@@ -167,6 +185,7 @@ export async function GET(request: NextRequest) {
         matchingCampaignTranslations,
         matchingCategories,
         matchingCategoryTranslations,
+        cardLast4DonationIds,
       ] = await Promise.all([
         prisma.user.findMany({
           where: userWhereForDonorSearch(search),
@@ -192,6 +211,8 @@ export async function GET(request: NextRequest) {
           where: categoryTranslationWhereForDonationSearch(search),
           select: { categoryId: true },
         }),
+        // Four digits and nothing else: match the card's last 4 digits, never the PAN itself.
+        cardLast4 ? donationIdsForCardLast4(cardLast4) : Promise.resolve<string[]>([]),
       ]);
       const donorIds = matchingDonors.map(({ id }) => id);
       const campaignIds = [...new Set([
@@ -221,6 +242,7 @@ export async function GET(request: NextRequest) {
           ...matchingDonations.map(({ id }) => id),
           ...campaignDonationLinks.map(({ donationId }) => donationId),
           ...categoryDonationLinks.map(({ donationId }) => donationId),
+          ...cardLast4DonationIds,
           ...(/^[a-f0-9]{24}$/i.test(search) ? [search] : []),
         ]),
       ];

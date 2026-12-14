@@ -10,6 +10,7 @@ import {
   donationWhereForDonorSearch,
   uniqueDonationIds,
   userWhereForDonorSearch,
+  cardLast4SearchTerm,
 } from "../../lib/dashboard/donation-search";
 
 test("donation search matches donors by case-insensitive name, email or phone", () => {
@@ -84,7 +85,10 @@ test("donations API performs the donor lookup before applying its scalar filter"
   assert.match(searchBlock, /donorIds\.length === 0 && matchingDonationIds\.length === 0/);
   assert.match(searchBlock, /providerOrderId: \{ contains: search/);
   assert.match(searchBlock, /\^\[a-f0-9\]\{24\}\$\/i\.test\(search\)/);
+  assert.match(searchBlock, /cardLast4SearchTerm\(search\)/);
+  assert.match(searchBlock, /donationIdsForCardLast4\(cardLast4\)/);
   assert.match(helper, /phone: \{ contains: term/);
+  assert.match(source, /"providerRaw\.cardSummary\.last4": last4/);
   assert.doesNotMatch(searchBlock, /id:\s*\{\s*contains:/);
   assert.doesNotMatch(searchBlock, /donor:\s*\{/);
   assert.doesNotMatch(searchBlock, /items:\s*\{/);
@@ -130,6 +134,15 @@ test("donation-failed page has one hosted donation form instead of duplicate emb
   assert.equal((source.match(/<iframe\b/g) ?? []).length, 1);
   assert.match(source, /id="donate-again"/);
   assert.doesNotMatch(source, /CHARITY_GIVING_NOTICES/);
+});
+
+test("card last-4 search term is exactly 4 digits, nothing else", () => {
+  assert.equal(cardLast4SearchTerm("1234"), "1234");
+  assert.equal(cardLast4SearchTerm("  5678  "), "5678");
+  assert.equal(cardLast4SearchTerm("123"), null, "too short to be a card suffix");
+  assert.equal(cardLast4SearchTerm("12345"), null, "too long to be a card suffix");
+  assert.equal(cardLast4SearchTerm("ahmed"), null, "letters mean a name");
+  assert.equal(cardLast4SearchTerm("mohamed@example.com"), null);
 });
 
 test("a phone is found however it is typed", async () => {

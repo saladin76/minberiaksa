@@ -1914,6 +1914,7 @@ export default function DashboardPage() {
                   value={donationsSearch}
                   onCommit={setDonationsSearch}
                   loading={donationsLoading}
+                  placeholder={dt("بحث بالاسم أو الهاتف أو البريد أو آخر 4 أرقام من الكارت…")}
                 />
                 <Select
                   value={`${donationsSortBy}-${donationsSortOrder}`}

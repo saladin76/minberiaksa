@@ -1,6 +1,17 @@
 import type { Prisma } from "@prisma/client";
 
 /**
+ * Only the last 4 digits of the card used, never the PAN itself  `cardSummary.last4` on
+ * `providerRaw` is written at charge time (Albaraka/PayFor) and nothing longer is ever kept,
+ * matching the redaction this codebase already applies everywhere else to bank responses.
+ * A bare "search in exact digits" match: a donor typed four digits and nothing else.
+ */
+export function cardLast4SearchTerm(search: string): string | null {
+  const term = search.trim();
+  return /^\d{4}$/.test(term) ? term : null;
+}
+
+/**
  * A phone typed the way people type one: "+60 19 380 6479", "0090 532…", "٠٥٣٢…". Stored numbers are a
  * plus sign and digits, so the search compares digits only, with and without the international "00" and the
  * local leading zero. Measured on 2026-12-07: "60193806479" found the donor, "+60193806479" and the spaced
