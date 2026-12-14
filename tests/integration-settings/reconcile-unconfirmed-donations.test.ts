@@ -18,18 +18,30 @@ test("the unconfirmed-donation sweep rotates by last-checked time, not creation 
   assert.doesNotMatch(source, /orderBy:\s*\{\s*createdAt:/);
 });
 
-test("a permanently-skipped PayFor row still gets a check time, so it rotates out of the queue's front", () => {
+test("PayFor rows (including a PAYFOR_UNVERIFIED_APPROVAL approval) are asked of the bank via the same OrderInquiry framework Albaraka and the dashboard's manual Inquire button use, not left alone unconditionally", () => {
   const source = readFileSync("lib/donations/reconcile-unconfirmed.ts", "utf8");
-  // PAYFOR_UNVERIFIED_APPROVAL waits on a human and never ages out on its own; under
-  // reconciliationCheckedAt ordering a row that never gets stamped sits at the front of
-  // every run forever. It must be stamped (outside dry runs) even though it's left alone.
-  const match = source.match(
-    /if \(donation\.providerErrorMessage === PAYFOR_UNVERIFIED_APPROVAL\) \{[\s\S]{0,400}?\n {4}\}/,
-  );
-  assert.ok(match, "PAYFOR_UNVERIFIED_APPROVAL must be handled in its own branch, separate from the minAgeHours skip");
+  // No more unconditional early-exit for a hash-mismatch approval: it must fall through to a
+  // real recovery attempt like every other row, not wait on a human forever (2026-12-14,
+  // owner report: PayFor donations don't register, and PayFor had no automated recovery path).
+  assert.doesNotMatch(source, /if \(donation\.providerErrorMessage === PAYFOR_UNVERIFIED_APPROVAL\) \{/);
+  const match = source.match(/if \(donation\.provider === "PAYFOR"\) \{[\s\S]{0,2500}?\n {4}\}/);
+  assert.ok(match, "PAYFOR must have its own branch in the sweep, mirroring ALBARAKA's");
   const block = match[0];
-  assert.match(block, /if \(!dryRun\)/);
-  assert.match(block, /reconciliationCheckedAt:\s*now/);
+  // Gated the same way Albaraka's own `!isAlbarakaConfigured` check is: unconfigured banks are
+  // a no-op, not an error, until the owner sets the PayFor env vars.
+  assert.match(block, /bankOperationsReady\(/);
+  assert.match(block, /callBankOperation\(/);
+  assert.match(block, /"INQUIRE"/);
+  // A successful inquiry settles through the new shared PayFor settlement function, and its
+  // identity (amount) is re-checked before crediting anything, the same belt-and-suspenders
+  // the Albaraka branch above already applies to its own bank-inquiry answer.
+  assert.match(block, /settlePayForDonation\(/);
+  assert.match(block, /sale\.amountMinor/);
+  assert.match(block, /summary\.credited\.push/);
+  // A bank-confirmed decline (not just silence/ambiguity) is the only thing allowed to mark a
+  // PAID-but-unconfirmed PayFor row FAILED, and only once it's old enough to stop waiting.
+  assert.match(block, /reply\.state === "DECLINED"/);
+  assert.match(block, /ageHours >= staleAfterHours/);
 });
 
 test("rows the sweep could not resolve this run are reported when stale, excluding whatever it just settled", () => {

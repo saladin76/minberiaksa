@@ -2,8 +2,10 @@ import Stripe from "stripe";
 import { randomUUID } from "node:crypto";
 import { albarakaConfig, albaraka2DConfig, albarakaRecurringConfig, albarakaInquireSale, isAlbarakaConfigured } from "@/lib/albaraka";
 import { settleAlbarakaDonation } from "./albaraka-settlement";
+import { settlePayForDonation } from "./payfor-settlement";
+import { bankOperationsReady, callBankOperation, type BankReply } from "./bank-operations-provider";
+import { bankSale, type BankDonation } from "./bank-operations-core";
 import { donationFieldEmpty, donationWhereAll } from "./mongo-null";
-import { PAYFOR_UNVERIFIED_APPROVAL } from "@/lib/payfor";
 import { reconcilePayPalDonation } from "@/lib/donations/paypal-donation";
 import { prisma } from "@/lib/prisma";
 import { runAfterResponse } from "@/lib/events/after-response";
@@ -157,26 +159,18 @@ export async function reconcileUnconfirmedDonations(options: ReconcileOptions = 
   for (const donation of rows) {
     if (Date.now() - started > 240_000) break;
     const ageHours = hoursSince(donation.createdAt);
-    /* A PayFor approval whose bank signature did not verify waits for a person to
-       check it against the bank report; ageing it out would hide a possible charge.
-       Unlike the minAgeHours skip below (which resolves itself within one cron cycle),
-       this one never ages out on its own  it waits on a human, which can be days. With
-       the reconciliationCheckedAt ordering, a row this permanently-skipped never gets a
-       check time, so it would sit at the front of every run forever and could eventually
-       crowd out every other donation the sweep needs to reach (claude[bot] review,
-       2026-12-14). Stamp it like a normal check (outside a dry run, which must not write
-       anything) so it still rotates to the back of the queue and gets revisited later,
-       without ever being auto-resolved. */
-    if (donation.providerErrorMessage === PAYFOR_UNVERIFIED_APPROVAL) {
-      summary.leftAlone++;
-      if (!dryRun) {
-        await prisma.donation.updateMany({
-          where: { id: donation.id },
-          data: { reconciliationCheckedAt: now, reconciliationNextAt: new Date(now.getTime() + 1_800_000) },
-        });
-      }
-      continue;
-    }
+    /* A PayFor approval whose bank signature did not verify (PAYFOR_UNVERIFIED_APPROVAL) used to
+       be left alone here unconditionally, forever waiting on a human to check it by hand against
+       the bank report  there was no automated way to ask PayFor itself whether the sale actually
+       went through (2026-12-14, owner report: PayFor donations don't register, and a follow-up
+       review found Albaraka and PayPal both already had that recovery path, PayFor never did).
+       It now falls through to the normal lease-claim flow below like every other row, and the new
+       PAYFOR branch further down asks the bank via the same bank-confirmed OrderInquiry endpoint
+       `callBankOperation` already uses for Albaraka and for the dashboard's manual "Inquire"
+       button. If the bank isn't configured yet, or the inquiry comes back ambiguous, that branch
+       leaves it alone same as before  but it is no longer stuck unconditionally, and the shared
+       `finally` below stamps its check time either way, so it still rotates out of the front of
+       the queue instead of camping there forever. */
     if (ageHours < minAgeHours) {
       summary.leftAlone++;
       continue;
@@ -251,6 +245,45 @@ export async function reconcileUnconfirmedDonations(options: ReconcileOptions = 
         summary.credited.push({ donationId: donation.id, amountUSD: donation.amountUSD ?? 0, paidAt: now.toISOString() }); summary.creditedTotalUSD += donation.amountUSD ?? 0;
       } else if (donation.status === "PAID" && answer.state === "absent" && ageHours >= staleAfterHours && request.terminalNo === cfg.terminalNo && request.merchantNo === cfg.merchantNo) {
         const failed = await prisma.donation.updateMany({ where: donationWhereAll({ id: donation.id, status: "PAID" }, donationFieldEmpty("paidAt")), data: { status: "FAILED", providerTxnResult: "ConfirmationExpired", providerErrorMessage: "PAYMENT_CONFIRMATION_TIMED_OUT — Bank confirmed no sale after 24 hours" } });
+        if (failed.count) summary.markedFailed.push({ donationId: donation.id, amountUSD: donation.amountUSD ?? 0, ageDays: Math.round(ageHours / 24) });
+      } else summary.leftAlone++;
+      continue;
+    }
+
+    /* PayFor (Ziraat Katılım) rows  including a response whose signature failed to verify
+       (PAYFOR_UNVERIFIED_APPROVAL)  are asked of the bank through the same OrderInquiry
+       endpoint the dashboard's manual "Inquire" button already uses (`callBankOperation`,
+       `lib/donations/bank-operations-provider.ts`), gated the same way: if `PAYFOR_API_URL`
+       and its sibling env vars are not yet bank-confirmed/configured, `bankOperationsReady`
+       says so and this leaves the row alone exactly like Albaraka's own `!isAlbarakaConfigured`
+       branch above  no behavior change until the owner sets those variables. A
+       `bankOperationsReady` pass means `bankSale` already succeeded once inside it with this
+       same donation, so calling it again here cannot newly throw. */
+    if (donation.provider === "PAYFOR") {
+      const asBankDonation = donation as unknown as BankDonation;
+      const ready = bankOperationsReady(asBankDonation);
+      if (!ready.ready) { summary.leftAlone++; continue; }
+      const sale = bankSale(asBankDonation);
+      let reply: BankReply;
+      try {
+        reply = await callBankOperation(asBankDonation, "INQUIRE", `RCN${randomUUID().replaceAll("-", "").slice(0, 18)}`);
+      } catch (error) {
+        summary.errors.push({ donationId: donation.id, error: error instanceof Error ? error.message.slice(0, 160) : "PROVIDER_UNREACHABLE" });
+        continue;
+      }
+      if (reply.state === "SUCCEEDED") {
+        const safe = (reply.data ?? {}) as Record<string, unknown>;
+        // callBankOperation already checked OrderId identity for an INQUIRE reply; the amount
+        // is re-checked here too, the same belt-and-suspenders the Albaraka branch above applies.
+        if (safe.PurchAmount !== undefined && Number(safe.PurchAmount) !== sale.amountMinor / 100) {
+          summary.errors.push({ donationId: donation.id, error: "BANK_INQUIRY_IDENTITY_REQUIRES_REVIEW" }); continue;
+        }
+        const settled = await settlePayForDonation(donation.id, safe, { reconciliation: { checkedAt: now.toISOString(), source: "bank-inquiry" } });
+        // An unsuccessful transaction/late competing callback is NOT a credit.
+        if (!settled) { summary.errors.push({ donationId: donation.id, error: "BANK_APPROVAL_SETTLEMENT_NOT_COMMITTED" }); continue; }
+        summary.credited.push({ donationId: donation.id, amountUSD: donation.amountUSD ?? 0, paidAt: now.toISOString() }); summary.creditedTotalUSD += donation.amountUSD ?? 0;
+      } else if (donation.status === "PAID" && reply.state === "DECLINED" && ageHours >= staleAfterHours) {
+        const failed = await prisma.donation.updateMany({ where: donationWhereAll({ id: donation.id, status: "PAID" }, donationFieldEmpty("paidAt")), data: { status: "FAILED", providerTxnResult: "ConfirmationExpired", providerErrorMessage: "PAYMENT_CONFIRMATION_TIMED_OUT — Bank confirmed no sale (OrderInquiry decline)" } });
         if (failed.count) summary.markedFailed.push({ donationId: donation.id, amountUSD: donation.amountUSD ?? 0, ageDays: Math.round(ageHours / 24) });
       } else summary.leftAlone++;
       continue;

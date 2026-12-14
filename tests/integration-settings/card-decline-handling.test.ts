@@ -87,7 +87,17 @@ test("the OK callback marks a donation paid only after the hash verifies", () =>
 });
 
 test("unverified approvals are not aged out as abandoned", () => {
-  assert.match(read("lib/donations/reconcile-unconfirmed.ts"), /providerErrorMessage === PAYFOR_UNVERIFIED_APPROVAL/);
+  // 2026-12-14: a PayFor row (unverified-hash approval included) is now asked of the bank
+  // directly via its own PAYFOR branch before the sweep ever reaches the Stripe-only
+  // abandonment logic below, so it can no longer fall through into "Abandoned"  only a
+  // bank-confirmed decline can fail it, and only with the distinct "ConfirmationExpired"
+  // reason the ALBARAKA branch already uses for the same situation.
+  const source = read("lib/donations/reconcile-unconfirmed.ts");
+  const payforBranch = source.indexOf('if (donation.provider === "PAYFOR")');
+  const stripeFallback = source.indexOf("An unsupported provider is not an abandoned Stripe payment");
+  assert.ok(payforBranch > 0 && payforBranch < stripeFallback, "the PAYFOR branch must run, and continue, before the Stripe abandonment logic");
+  assert.match(source, /ConfirmationExpired/);
+  assert.doesNotMatch(source, /providerErrorMessage === PAYFOR_UNVERIFIED_APPROVAL/);
 });
 
 test("a card-rail retry restores the donor's basket instead of cloning an uncollectable order", () => {
