@@ -75,9 +75,20 @@ export async function POST(req: NextRequest) {
     if (!isAlbarakaConfigured(albarakaConfig()) || !isAlbarakaRecurringEnabled(albarakaRecurringConfig())) return NextResponse.json({ error: "BANK_AUTHENTICATION_UNAVAILABLE" }, { status: 503, headers: noStore });
     const card = await prisma.creditCard.findFirst({ where: { id: body.cardId, userId: session.user.id }, select: { id: true, expiryDate: true } });
     if (!card || isStoredCardExpired(card.expiryDate)) return NextResponse.json({ error: "CARD_UNAVAILABLE" }, { status: 400, headers: noStore });
-    // A repeated confirmation never creates (and charges) a second schedule.
+    // A repeated confirmation never creates (and charges) a second schedule  this is the donor's
+    // own submission settling moments ago, most likely a double-tap or a retried request, so the
+    // client treats it as the same success rather than an error.
     const recent = await prisma.subscription.findFirst({ where: { donorId: session.user.id, frequency: "RAMADAN", status: "ACTIVE", lastBillingDate: { gt: new Date(0) }, createdAt: { gt: new Date(Date.now() - 1_800_000) } }, select: { id: true } });
     if (recent) return NextResponse.json({ error: "RAMADAN_PLAN_EXISTS", planId: recent.id }, { status: 409, headers: noStore });
+    // Review, 2026-12-14: the page no longer fully blocks a donor who already has a settled plan
+    // from reaching and finishing this wizard (RamadanPage.tsx now shows only a dismissible
+    // banner), so this is now the only guard against a genuinely new, unrelated confirmation
+    // creating a SECOND active, paying schedule for the same donor  which would double-charge
+    // every day the two plans share. Unlike `recent` above, this has no age window: an old
+    // settled plan must still block a new one, and the client must show this as a real stop,
+    // never as a success.
+    const existingSettled = await prisma.subscription.findFirst({ where: { donorId: session.user.id, frequency: "RAMADAN", status: "ACTIVE", lastBillingDate: { not: null } }, select: { id: true } });
+    if (existingSettled) return NextResponse.json({ error: "RAMADAN_PLAN_ALREADY_ACTIVE", planId: existingSettled.id }, { status: 409, headers: noStore });
 
     /* Owner decision (2026-11-27): the card is proven by a real 1 USD 3D payment now, counted as a
        donation to the same projects, exactly as a Friday plan proves its card with its first

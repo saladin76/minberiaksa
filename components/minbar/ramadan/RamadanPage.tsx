@@ -113,8 +113,14 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
       const response = await fetch("/api/ramadan/plans", { method: "POST", signal: AbortSignal.timeout(25000), headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ days: sorted.map((n) => ({ day: n, amount: amountFor(n) })), slot: draft.slot, timezone: tz, projectIds: draft.projectIds, intent: draft.intent, onBehalf: draft.onBehalf, remind: draft.remind, cardId: id, cvc, consent: true, locale }) });
       const data = await response.json();
-      // This donor's schedule was already confirmed and paid moments ago (a repeated confirmation).
+      // This donor's schedule was already confirmed and paid moments ago (a repeated confirmation,
+      // e.g. a double-tap or a retried request)  the same success, not a new plan.
       if (response.status === 409 && data?.error === "RAMADAN_PLAN_EXISTS") { setCvc(""); setBusy(false); setDone("success"); window.scrollTo({ top: 0 }); return; }
+      // An older, unrelated plan this donor already confirmed and paid is still active (review,
+      // 2026-12-14): this draft was never saved, so it must never show the success screen  that
+      // would let a donor end up with two active, paying schedules and get charged twice on every
+      // day they share.
+      if (response.status === 409 && data?.error === "RAMADAN_PLAN_ALREADY_ACTIVE") { setCvc(""); setBusy(false); setBannerDismissed(false); setError(t("existingPlanTitle")); window.scrollTo({ top: 0 }); return; }
       if (!response.ok || typeof data.donationId !== "string") throw new Error(data?.error || "PLAN");
       // The plan's 1 USD first instalment, through the ordinary Albaraka checkout (3D + Sale).
       const pay = await fetch("/api/albaraka/3d/initiate", { method: "POST", signal: AbortSignal.timeout(25000), headers: { "Content-Type": "application/json" },
