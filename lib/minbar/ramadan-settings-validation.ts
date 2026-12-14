@@ -15,6 +15,7 @@ export const ramadanSettingsSchema = z.object({
   doubleLast10: z.boolean(),
   homeSection: z.boolean().default(false),
   campaignsBanner: z.boolean().default(false),
+  projectsHeroEnabled: z.boolean().default(true),
 }).strict().superRefine((value, context) => {
   if (value.enabled && !value.projectIds.length) context.addIssue({ code: z.ZodIssueCode.custom, path: ["projectIds"], message: "اختر مشروعًا منشورًا واحدًا على الأقل قبل تفعيل الخدمة" });
 });
