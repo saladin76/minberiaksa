@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cursorBatch, drainCursor } from "@/lib/mongo-cursor";
+import { cursorBatch, drainCursor } from "../../lib/mongo-cursor";
 
 test("cursorBatch reads firstBatch or nextBatch and the cursor id", () => {
   assert.deepEqual(cursorBatch({ cursor: { id: 0, firstBatch: [{ _id: "a" }] } }), { id: 0, rows: [{ _id: "a" }] });

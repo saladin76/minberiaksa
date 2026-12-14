@@ -238,7 +238,8 @@
    "tr"
   ],
   "sources": [
-   "app/(dashboard)/dashboard/gift/settings/page.tsx"
+   "app/(dashboard)/dashboard/gift/settings/page.tsx",
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
   ]
  },
  {
@@ -422,6 +423,328 @@
   ]
  },
  {
+  "ar": "كل يوم من رمضان: المجدوَل مقابل ما وصل فعلاً",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan/settings/RamadanResults.tsx"
+  ]
+ },
+ {
+  "ar": "مجدوَل",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan/settings/RamadanResults.tsx"
+  ]
+ },
+ {
+  "ar": "وصل فعلاً",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan/settings/RamadanResults.tsx"
+  ]
+ },
+ {
+  "ar": "المشاريع: المتوقع مقابل المحصَّل",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan/settings/RamadanResults.tsx"
+  ]
+ },
+ {
+  "ar": "إظهار بنر جدولة رمضان أعلى صفحة المشاريع",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "لا تظهر للزوار إلا والخدمة مفعّلة أيضًا.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "القدس وغزة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "تعذر تحميل إعدادات صفحة رمضان",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx",
+   "app/api/admin/ramadan-landing-settings/route.ts (api)"
+  ]
+ },
+ {
+  "ar": "تعذر حفظ إعدادات صفحة رمضان",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx",
+   "app/api/admin/ramadan-landing-settings/route.ts (api)"
+  ]
+ },
+ {
+  "ar": "إعدادات صفحة رمضان",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "صفحة \"رمضان\" العامة الجديدة: الأبواب الثلاثون، والتبرع السريع، وزكاة الفطر  منفصلة عن إعدادات جدولة رمضان.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "تفعيل صفحة رمضان للزوار على المسار /ramadan",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "لا دفع فعلي على هذه الصفحة بعد  كل أزرار التبرع عرض واجهة فقط، حسب تعليمات المالك.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "التبرع السريع وزكاة الفطر",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "المبالغ السريعة بالدولار (مفصولة بفاصلة)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "زكاة الفطر للفرد بالدولار (قبل تحديثها قرب رمضان)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "مشاريع صفحة رمضان",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "المشاريع التي تظهر في شبكة \"مشاريع رمضان\" وتُربط بالأبواب الثلاثين. صنّف كل مشروع بالقدس أو غزة لتصفيته في شريط \"الكل / القدس / غزة\".",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "المشاريع المختارة وتصنيفها",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "الأبواب الثلاثون",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "كل يوم من رمضان بابٌ على مشروع واحد. الفريق هو من يربطها؛ الزر التالي يعيد تعبئتها تلقائيًا وبالتساوي من المشاريع المختارة أعلاه.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "تعبئة تلقائية من المشاريع المختارة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "يوم {0}",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "العشر الأواخر",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "— بدون —",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "رمضان الماضي بعطائكم",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "أرقام القسم الختامي في الصفحة. تبقى الصفحة تعرضها بوسم \"سيتم التحقق منها\" حتى تفعّل خانة التحقق أدناه، فلا تُنشر أرقام غير مؤكدة كحقيقة.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "عدد وجبات الإفطار",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "عدد السلال الرمضانية",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "أسر وصلتها الزكاة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "مستفيدون من زكاة الفطر",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "هذه الأرقام نهائية ومُراجَعة  اعرضها كحقيقة بدل \"سيتم التحقق منها\"",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
   "ar": "تفعيل صفحة الإهداء",
   "missing": [
    "en",
@@ -449,6 +772,36 @@
   ],
   "sources": [
    "app/api/admin/gift-settings/route.ts (api)"
+  ]
+ },
+ {
+  "ar": "تفعيل صفحة رمضان",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/api/admin/ramadan-landing-settings/route.ts (api)"
+  ]
+ },
+ {
+  "ar": "إيقاف صفحة رمضان",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/api/admin/ramadan-landing-settings/route.ts (api)"
+  ]
+ },
+ {
+  "ar": "تحديث إعدادات صفحة رمضان",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/api/admin/ramadan-landing-settings/route.ts (api)"
   ]
  },
  {
@@ -589,6 +942,96 @@
   ],
   "sources": [
    "lib/templates/variable-catalog.ts (runtime)"
+  ]
+ },
+ {
+  "ar": "تعذر تحميل حالة بوابة الدفع",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "تم الحفظ. يسري على أول تبرع جديد بالبطاقة.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "سبب إلغاء التحويل",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "بوابة الدفع لهذا المتبرع",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "تحويل البوابة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "يسري على التبرعات الجديدة لمرة واحدة بالبطاقة فقط. البطاقات المحفوظة والاشتراكات الشهرية تبقى على بوابتها. عند الدفع عبر PayFor يرى المتبرع المبلغ المعادل بالليرة التركية.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "محوَّل إلى",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "على البوابة التلقائية (لا يوجد تحويل خاص بهذا المتبرع)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "إرجاع للبوابة التلقائية",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
   ]
  }
 ]

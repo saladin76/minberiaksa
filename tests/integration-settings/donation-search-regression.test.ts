@@ -149,6 +149,17 @@ test("card last-4 search term is exactly 4 digits, nothing else", () => {
   assert.equal(cardLast4SearchTerm("mohamed@example.com"), null);
 });
 
+test("card last-4 search accepts Eastern Arabic/Persian numerals and a masked-card prefix", () => {
+  // An Arabic-first dashboard: an admin typing "٤٢٤٢" must match the same way "4242" does
+  // (claude[bot] review, 2026-12-14) — phoneSearchTerms already normalizes these numerals.
+  assert.equal(cardLast4SearchTerm("٤٢٤٢"), "4242");
+  assert.equal(cardLast4SearchTerm("۴۲۴۲"), "4242");
+  // DonationDetailsDialog shows the stored suffix as "•••• 4242"; pasting that should still match.
+  assert.equal(cardLast4SearchTerm("•••• 4242"), "4242");
+  assert.equal(cardLast4SearchTerm("**** 4242"), "4242");
+  assert.equal(cardLast4SearchTerm("٤٢٤"), null, "still too short once normalized");
+});
+
 test("a phone is found however it is typed", async () => {
   const { phoneSearchTerms } = await import("../../lib/dashboard/donation-search");
   assert.deepEqual(phoneSearchTerms("+60193806479"), ["60193806479"]);

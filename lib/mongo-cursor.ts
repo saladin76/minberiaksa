@@ -34,8 +34,9 @@ export async function drainCursor(
   collection: string,
   maxDocs = 20_000,
 ): Promise<Record<string, unknown>[]> {
-  let { id, rows } = cursorBatch(firstReply);
-  const all = [...rows];
+  const first = cursorBatch(firstReply);
+  let id = first.id;
+  const all = [...first.rows];
   while (id && id !== 0 && id !== "0" && all.length < maxDocs) {
     const next = cursorBatch(await runCommandRaw({ getMore: id, collection } as unknown as Prisma.InputJsonObject));
     all.push(...next.rows);
