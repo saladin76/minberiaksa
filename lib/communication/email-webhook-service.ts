@@ -100,6 +100,11 @@ export async function processElasticEmailEvents(events: NormalizedEmailEvent[]):
     });
     if (!inserted) {
       summary.duplicates += 1;
+      // The event row is stored before the suppression is applied, so a duplicate may be the
+      // retry of an event whose suppression write failed the first time. Applying it again is
+      // idempotent (the strongest reason wins), and skipping it would lose an unsubscribe,
+      // complaint or hard bounce for good.
+      if (event.suppression !== "none") await suppressEmailRecipient(event.recipient, event.suppression).catch(() => null);
       continue;
     }
     summary.processed += 1;

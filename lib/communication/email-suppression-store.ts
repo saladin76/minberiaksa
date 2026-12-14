@@ -2,6 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/prisma";
 import type { CommunicationPurposeId } from "./communication-runtime-types";
+import { mergeSuppression } from "./email-suppression-merge";
 
 export type GlobalEmailSuppressionReason = "UNSUBSCRIBE" | "HARD_BOUNCE" | "COMPLAINT";
 export type GlobalEmailSuppressionScope = "MARKETING" | "ALL";
@@ -21,11 +22,19 @@ export async function recordEmailSuppression(input: {
   if (!email) return false;
   const scope: GlobalEmailSuppressionScope = input.reason === "UNSUBSCRIBE" ? "MARKETING" : "ALL";
   try {
-    const existing = await prisma.emailSuppression.findFirst({ where: { email }, select: { id: true } });
+    const existing = await prisma.emailSuppression.findFirst({ where: { email }, select: { id: true, reason: true, scope: true, source: true, userId: true } });
     if (existing) {
+      // A weaker later event never loosens a stronger earlier one (see email-suppression-merge.ts).
+      const merged = mergeSuppression(existing, { reason: input.reason, scope });
+      const stronger = merged.reason !== input.reason;
       await prisma.emailSuppression.update({
         where: { id: existing.id },
-        data: { reason: input.reason, scope, source: input.source ?? null, userId: input.userId ?? null },
+        data: {
+          reason: merged.reason,
+          scope: merged.scope,
+          source: stronger ? existing.source : (input.source ?? null),
+          userId: input.userId ?? existing.userId ?? null,
+        },
       });
     } else {
       await prisma.emailSuppression.create({
