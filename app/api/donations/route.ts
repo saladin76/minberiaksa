@@ -1,3 +1,4 @@
+import { validateOrderAmounts } from "@/lib/donations/order-amounts";
 import { subscriptionPaymentSequence } from "@/lib/dashboard/subscription-payment-sequence";
 import { loadDonationFinancialSummaries } from "@/lib/dashboard/donation-financial-summary";
 import type { Prisma } from "@prisma/client";
@@ -442,6 +443,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Amounts come from the browser: refuse anything that is not a finite positive line amount or a
+    // non-negative team support before a total is computed (see lib/donations/order-amounts.ts).
+    const amountProblem = validateOrderAmounts({ items, categoryItems, teamSupport });
+    if (amountProblem) {
+      return NextResponse.json({ error: amountProblem, code: "INVALID_AMOUNT" }, { status: 400 });
+    }
+
     const paymentRoute = await resolveNewCardPaymentRoute(request.headers, { method: paymentMethod, type: "ONE_TIME", currency: normalizeDonationCurrencyCode(currency), phone: body.routingPhone ?? guest?.phone, userId: session?.user?.id });
     if (paymentRoute && body.expectedGateway && body.expectedGateway !== paymentRoute.gateway) return NextResponse.json({ error: "Payment route changed. Please confirm the updated payment method.", code: "PAYMENT_ROUTING_CHANGED", gateway: paymentRoute.gateway }, { status: 409 });
     // Donation guard (observe-only in this release). Loaded lazily and fail-open, so a guard
@@ -686,6 +694,15 @@ export async function POST(request: NextRequest) {
     });
 
     void import("@/lib/site-security/donation-guard").then((m) => m.recordDonationGuardAttempt(donationGuard, [donation.id])).catch(() => undefined);
+    // A guest is matched to an existing donor record by email or phone on purpose (it keeps one
+    // history per donor), so the account the donation landed on may not be the guest's own. The
+    // checkout only needs the donation id and access token, so a guest never gets that account's
+    // name and email echoed back; a signed-in donor still sees their own.
+    if (!session?.user?.id) {
+      const { donor: _donor, ...forGuest } = donation;
+      void _donor;
+      return NextResponse.json({ success: true, donation: forGuest });
+    }
     return NextResponse.json({
       success: true,
       donation,

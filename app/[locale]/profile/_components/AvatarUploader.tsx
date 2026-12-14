@@ -55,6 +55,7 @@ export default function AvatarUploader({
     try {
       const form = new FormData();
       form.append("file", file);
+      form.append("purpose", "avatar");
       const uploadRes = await axios.post("/api/upload", form);
       const url = uploadRes.data?.url as string | undefined;
       if (!url) throw new Error("upload returned no url");
