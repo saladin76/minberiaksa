@@ -48,6 +48,10 @@ export type ReconcileOptions = {
   donationId?: string;
 };
 
+/** Past this, "still pending at the provider" has stopped being a plausible review time and
+ *  starts being a silent gap nobody is looking at  surfaced, never auto-resolved. */
+const STALE_UNCONFIRMED_DAYS = 5;
+
 export type ReconcileSummary = {
   dryRun: boolean;
   scanned: number;
@@ -55,6 +59,8 @@ export type ReconcileSummary = {
   markedFailed: Array<{ donationId: string; amountUSD: number; ageDays: number }>;
   /** Too young, pending at the provider, or not safely reconcilable. */
   leftAlone: number;
+  /** Of `leftAlone`: unresolved for more than STALE_UNCONFIRMED_DAYS  worth a human look. */
+  staleUnconfirmed: Array<{ donationId: string; provider: string | null; amountUSD: number; ageDays: number }>;
   creditedTotalUSD: number;
   errors: Array<{ donationId: string; error: string }>;
 };
@@ -123,7 +129,13 @@ export async function reconcileUnconfirmedDonations(options: ReconcileOptions = 
       ],
     },
     include: { items: true, categoryItems: true },
-    orderBy: { createdAt: donationId ? "asc" : "desc" },
+    /* Oldest first. A run processes at most MAX_PER_RUN rows within its time
+       budget; checking the newest unconfirmed donations first meant a backlog
+       bigger than that cap could starve the OLDEST stuck rows  exactly the
+       ones most overdue and most likely to need a human  forever, since
+       fresh arrivals kept winning every run (owner, 2026-12-14: PayPal rows
+       sitting unconfirmed for weeks while newer ones got checked first). */
+    orderBy: { createdAt: "asc" },
     take: donationId ? 1 : 200,
   });
 
@@ -133,6 +145,7 @@ export async function reconcileUnconfirmedDonations(options: ReconcileOptions = 
     credited: [],
     markedFailed: [],
     leftAlone: 0,
+    staleUnconfirmed: [],
     creditedTotalUSD: 0,
     errors: [],
   };
@@ -322,6 +335,18 @@ export async function reconcileUnconfirmedDonations(options: ReconcileOptions = 
       await prisma.donation.updateMany({ where: { id: donation.id, reconciliationLeaseToken: lease }, data: { reconciliationCheckedAt: now, reconciliationNextAt: new Date(now.getTime() + 1_800_000), reconciliationLeaseToken: null, reconciliationLeaseUntil: null } });
     }
   }
+
+  // Whatever this run resolved is no longer stuck; anything else that was
+  // already old when the run started still is, whatever branch left it alone.
+  const resolvedIds = new Set([...summary.credited, ...summary.markedFailed].map((r) => r.donationId));
+  summary.staleUnconfirmed = rows
+    .filter((donation) => !resolvedIds.has(donation.id) && hoursSince(donation.createdAt) / 24 >= STALE_UNCONFIRMED_DAYS)
+    .map((donation) => ({
+      donationId: donation.id,
+      provider: donation.provider ?? donation.paymentMethod ?? null,
+      amountUSD: donation.amountUSD ?? 0,
+      ageDays: Math.round(hoursSince(donation.createdAt) / 24),
+    }));
 
   return summary;
 }
