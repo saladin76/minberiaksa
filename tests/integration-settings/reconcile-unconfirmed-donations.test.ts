@@ -24,7 +24,7 @@ test("PayFor rows (including a PAYFOR_UNVERIFIED_APPROVAL approval) are asked of
   // real recovery attempt like every other row, not wait on a human forever (2026-12-14,
   // owner report: PayFor donations don't register, and PayFor had no automated recovery path).
   assert.doesNotMatch(source, /if \(donation\.providerErrorMessage === PAYFOR_UNVERIFIED_APPROVAL\) \{/);
-  const match = source.match(/if \(donation\.provider === "PAYFOR"\) \{[\s\S]{0,2500}?\n {4}\}/);
+  const match = source.match(/if \(donation\.provider === "PAYFOR"\) \{[\s\S]{0,3000}?\n {4}\}/);
   assert.ok(match, "PAYFOR must have its own branch in the sweep, mirroring ALBARAKA's");
   const block = match[0];
   // Gated the same way Albaraka's own `!isAlbarakaConfigured` check is: unconfigured banks are
@@ -33,10 +33,16 @@ test("PayFor rows (including a PAYFOR_UNVERIFIED_APPROVAL approval) are asked of
   assert.match(block, /callBankOperation\(/);
   assert.match(block, /"INQUIRE"/);
   // A successful inquiry settles through the new shared PayFor settlement function, and its
-  // identity (amount) is re-checked before crediting anything, the same belt-and-suspenders
-  // the Albaraka branch above already applies to its own bank-inquiry answer.
+  // identity (amount AND currency) is re-checked before crediting anything, the same
+  // belt-and-suspenders the Albaraka branch above already applies to its own bank-inquiry
+  // answer. Neither field may be silently missing (vercel[bot] review, 2026-12-14: an absent
+  // PurchAmount or Currency used to fall through and credit the donation's full recorded
+  // value regardless of what the bank actually confirmed).
+  assert.match(block, /!safe\.PurchAmount/);
+  assert.match(block, /!safe\.Currency/);
   assert.match(block, /settlePayForDonation\(/);
   assert.match(block, /sale\.amountMinor/);
+  assert.match(block, /sale\.currencyCode/);
   assert.match(block, /summary\.credited\.push/);
   // A bank-confirmed decline (not just silence/ambiguity) is the only thing allowed to mark a
   // PAID-but-unconfirmed PayFor row FAILED, and only once it's old enough to stop waiting.

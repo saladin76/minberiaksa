@@ -274,8 +274,13 @@ export async function reconcileUnconfirmedDonations(options: ReconcileOptions = 
       if (reply.state === "SUCCEEDED") {
         const safe = (reply.data ?? {}) as Record<string, unknown>;
         // callBankOperation already checked OrderId identity for an INQUIRE reply; the amount
-        // is re-checked here too, the same belt-and-suspenders the Albaraka branch above applies.
-        if (safe.PurchAmount !== undefined && Number(safe.PurchAmount) !== sale.amountMinor / 100) {
+        // and currency are re-checked here too, the same belt-and-suspenders the Albaraka
+        // branch above applies to its own bank-inquiry answer. Missing fields are NOT treated
+        // as a pass  a reply with no PurchAmount or Currency is not proof of this sale's
+        // amount, so it goes to review rather than crediting whatever this donation happened
+        // to be recorded for (vercel[bot] review, 2026-12-14: an absent PurchAmount or Currency
+        // used to fall through and credit the donation's full recorded value regardless).
+        if (!safe.PurchAmount || Number(safe.PurchAmount) !== sale.amountMinor / 100 || !safe.Currency || safe.Currency !== sale.currencyCode) {
           summary.errors.push({ donationId: donation.id, error: "BANK_INQUIRY_IDENTITY_REQUIRES_REVIEW" }); continue;
         }
         const settled = await settlePayForDonation(donation.id, safe, { reconciliation: { checkedAt: now.toISOString(), source: "bank-inquiry" } });
