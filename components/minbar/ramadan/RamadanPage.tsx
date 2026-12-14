@@ -32,6 +32,7 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
   // total already displayed as if it were theirs.
   const [draft, setDraft] = useState<Draft>({ step: 1, plans: [], picked: null, amount: settings.amounts[1] ?? settings.amounts[0] ?? 50, customAmount: "", doubleLast10: settings.doubleLast10, overrides: {}, projectIds: projects[0] ? [projects[0].id] : [], intent: "parents", onBehalf: "", slot: "maghrib", remind: true });
   const [existingPlan, setExistingPlan] = useState<{ total: number; daysCount: number } | null | undefined>(undefined);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
   const [sheet, setSheet] = useState<{ day: number; amount: number } | null>(null);
   const [cards, setCards] = useState<SavedCardOption[]>([]), [cardId, setCardId] = useState(""), [number, setNumber] = useState(""), [expiry, setExpiry] = useState(""), [holder, setHolder] = useState(""), [cvc, setCvc] = useState(""), [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [done, setDone] = useState<"success" | "failed" | null>(null);
@@ -185,20 +186,19 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
     </main>
   );
 
-  // A donor who already has a confirmed plan sees THEIR real total here, never the wizard's
-  // default calendar (owner, 2026-12-11). `undefined` means still checking  render nothing rather
-  // than flash the default wizard first.
+  // A donor who already has a confirmed plan no longer gets blocked from the page entirely
+  // (owner, 2026-12-14): they can still browse or restart the wizard, but a dismissible notice
+  // up top tells them a plan already exists and links straight to its section on their profile.
+  // `undefined` means still checking  render nothing rather than flash the notice late.
   if (existingPlan === undefined) return null;
-  if (existingPlan) return (
-    <main dir={locale === "ar" || locale === "ur" ? "rtl" : "ltr"} style={{ background: CREAM, minHeight: "70vh", padding: "48px 16px" }}>
-      <div style={{ ...card, maxWidth: 520, margin: "0 auto", textAlign: "center", padding: 28, display: "flex", flexDirection: "column", gap: 12 }}>
-        <svg width="56" height="56" viewBox="0 0 34 34" style={{ margin: "0 auto" }} aria-hidden="true"><path d="M21.5 9.5a8.5 8.5 0 1 0 3 12.6A7 7 0 1 1 21.5 9.5z" fill={GOLD} /></svg>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 900, color: RED }}>{t("existingPlanTitle")}</h1>
-        <p style={{ margin: 0, color: MUTED, lineHeight: 1.9 }}>{t("existingPlanBody", { total: money(existingPlan.total), days: existingPlan.daysCount })}</p>
-        <a href={`/${locale}/profile?tab=subscriptions`} style={{ marginTop: 8, display: "inline-flex", justifyContent: "center", alignItems: "center", minHeight: 52, borderRadius: 14, background: RED, color: "#fff", fontWeight: 800, textDecoration: "none" }}>{t("successCta")}</a>
-      </div>
-    </main>
-  );
+  const existingPlanBanner = existingPlan && !bannerDismissed ? (
+    <div role="status" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, padding: "14px 18px", background: "#FBEEDC", borderBottom: `1px solid ${LINE}`, color: "#4A3B1C" }}>
+      <svg width="20" height="20" viewBox="0 0 34 34" aria-hidden="true" style={{ flex: "0 0 auto" }}><path d="M21.5 9.5a8.5 8.5 0 1 0 3 12.6A7 7 0 1 1 21.5 9.5z" fill={GOLD} /></svg>
+      <span style={{ flex: "1 1 240px", fontSize: 13.5, lineHeight: 1.7 }}><b style={{ fontWeight: 800 }}>{t("existingPlanTitle")}</b>{" — "}{t("existingPlanBody", { total: money(existingPlan.total), days: existingPlan.daysCount })}</span>
+      <a href={`/${locale}/profile?tab=ramadan`} style={{ flex: "0 0 auto", fontWeight: 800, color: RED, textDecoration: "underline" }}>{t("successCta")}</a>
+      <button type="button" aria-label={t("close")} onClick={() => setBannerDismissed(true)} style={{ flex: "0 0 auto", border: 0, background: "transparent", cursor: "pointer", fontSize: 18, lineHeight: 1, color: "#8A7250" }}>×</button>
+    </div>
+  ) : null;
 
   // Wide screens: the approved desktop design — every section on one page, a summary that stays in view.
   if (wide) {
@@ -208,6 +208,7 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
     const max = Math.max(1, ...sorted.map(amountFor));
     return (
       <main dir={locale === "ar" || locale === "ur" ? "rtl" : "ltr"} style={{ background: CREAM, color: INK, minHeight: "100vh" }}>
+        {existingPlanBanner}
         <section style={{ background: `radial-gradient(120% 140% at 12% 0%, ${BRICK} 0%, ${RED} 60%)`, color: "#FFF6EA" }}>
           <div style={{ maxWidth: 1200, margin: "0 auto", padding: "64px 28px 72px", display: "flex", gap: 40, alignItems: "center" }}>
             <div style={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", gap: 18 }}>
@@ -352,6 +353,7 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
 
   return (
     <main dir={locale === "ar" || locale === "ur" ? "rtl" : "ltr"} style={{ background: CREAM, color: INK, minHeight: "100vh", paddingBottom: 110 }}>
+      {existingPlanBanner}
       <header style={{ background: `radial-gradient(130% 120% at 90% 0%, ${BRICK} 0%, ${RED} 70%)`, color: "#FFF6EA", padding: "40px 16px 16px" }}>
         <div style={{ maxWidth: 640, margin: "0 auto", display: "flex", flexDirection: "column", gap: 12 }}>
           {preview ? <span style={{ alignSelf: "flex-start", fontSize: 12, fontWeight: 800, padding: "4px 10px", borderRadius: 999, background: "#FFF6EA", color: RED }}>{t("previewBadge")}</span> : null}

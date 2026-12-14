@@ -67,6 +67,7 @@ import ImpactCard, { ImpactCompact } from "./_components/ImpactCard";
 import SupportForm from "./_components/SupportForm";
 
 import { withLatn } from "@/lib/i18n/latn";
+import { miaPath } from "@/lib/minbar/routes";
 const AccountOverview = React.lazy(() => import("@/components/minbar/account/AccountOverview"));
 
 interface DonationForProfile {
@@ -197,6 +198,7 @@ const ProfilePage = () => {
     { id: "account", label: t("nav.myinfo"), icon: User, description: t("nav.accountDesc") },
     { id: "donations", label: t("nav.donations"), icon: HandHeart, description: t("nav.donationsDesc") },
     { id: "subscriptions", label: t("nav.subscriptions"), icon: Repeat, description: t("subscriptions.settingsTableTitle") },
+    { id: "ramadan", label: tRamadan("title"), icon: Calendar, description: tRamadan("introTitle") },
     { id: "cards", label: cardCopy("cardsTitle"), icon: CreditCard, description: cardCopy("cardsNavDescription") },
     { id: "requests", label: subscriptionRequestNavigationCopy(locale).title, icon: ClipboardList, description: subscriptionRequestNavigationCopy(locale).description },
     { id: "settings", label: t("nav.settings"), icon: Settings, description: t("nav.settingsDesc") },
@@ -1027,6 +1029,56 @@ const ProfilePage = () => {
     );
   };
 
+  // Its own sidebar section, shown to every signed-in donor (owner, 2026-12-14): unlike the
+  // Ramadan block folded into "subscriptions" above, this one is reachable without already having
+  // a plan, and invites a donor with none to start one.
+  const renderRamadan = (u: UserProfile) => {
+    const ramadanRows = profileSubscriptionRows(u).filter((d) => d.frequency === "RAMADAN");
+    const active = ramadanRows.find((d) => d.status === "ACTIVE") ?? ramadanRows[0];
+    const formatBillingDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(withLatn(locale)) : t("subscriptions.noDate"));
+    const statusLabel = (d: DonationForProfile) => {
+      if (d.status === "ACTIVE") return t("subscriptions.active");
+      if (d.status === "PAUSED") return t("subscriptions.paused");
+      if (d.status === "PAYMENT_FAILED") return tRecurring("subscriptionPaymentFailed");
+      return t("subscriptions.cancelled");
+    };
+    return (
+      <section>
+        <h3 className="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
+          <Calendar className="w-5 h-5 text-[#A5243D]" />
+          {tRamadan("title")}
+        </h3>
+        <Card className="overflow-hidden p-6">
+          {active ? (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xl font-bold text-gray-900">{formatDonationAmount(active.planAmount ?? active.totalAmount, active.currency)}</p>
+                <Badge variant="outline" className={active.status === "ACTIVE" ? "border-green-300 bg-green-50 text-green-700" : active.status === "PAUSED" ? "border-amber-300 bg-amber-50 text-amber-700" : "border-gray-300 text-gray-600"}>
+                  {statusLabel(active)}
+                </Badge>
+              </div>
+              <p className="text-sm text-gray-600">{t("donations.nextBillingDate")}: <span className="text-gray-800">{formatBillingDate(active.nextBillingDate)}</span></p>
+              {active.items?.length ? <p className="text-sm text-gray-600 line-clamp-2">{active.items.map((item) => item.campaign?.title).filter(Boolean).join(" · ")}</p> : null}
+              <div className="flex flex-wrap gap-2 mt-2">
+                <Button variant="default" size="sm" className="bg-[#A5243D] hover:bg-[#7D1830]" onClick={() => handleTabChange("subscriptions")}>
+                  <Settings className="w-4 h-4 mr-1.5" />{t("subscriptions.manage")}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-3 text-center py-4">
+              <Calendar className="w-9 h-9 text-[#A5243D]" />
+              <p className="text-gray-700 max-w-md">{tRamadan("introBody")}</p>
+              <Button asChild className="bg-[#A5243D] hover:bg-[#7D1830]">
+                <a href={miaPath("ramadanSchedule", locale)}>{tRamadan("title")}</a>
+              </Button>
+            </div>
+          )}
+        </Card>
+      </section>
+    );
+  };
+
   // Subscription settings dialog (kept as inline render)
   const renderSubscriptionDialog = () => {
     const sub = subscriptionSettingsDonation;
@@ -1086,6 +1138,8 @@ const ProfilePage = () => {
         return renderDonations(currentUser);
       case "subscriptions":
         return <><SubscriptionCardChangeResult />{renderSubscriptions(currentUser)}</>;
+      case "ramadan":
+        return renderRamadan(currentUser);
       case "cards":
         return <PaymentCards locale={locale} />;
       case "requests":
