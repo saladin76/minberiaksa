@@ -30,6 +30,11 @@ const LOOK_BACK_MS = 6 * 24 * 60 * 60_000;
 const SETTLE_MS = 10 * 60_000;
 const MAX_PER_RUN = 25;
 const MAX_AGED_OUT_REPORTED = 200;
+/** Meta refuses events older than 7 days, so a donation that fell out of the 6-day retry window
+ *  stays actionable (receipt/correction by hand) for one more day; beyond that it is history.
+ *  Without this lower bound the report was dominated by every paid donation older than the
+ *  `conversionEventsSentAt` field itself (added 2026-11-27), whose value is null by construction. */
+const AGED_OUT_REPORT_MS = 24 * 60 * 60_000;
 
 export async function resumeMissingConversions(now = new Date()): Promise<{ found: number; sent: number; stillMissing: number; gaveUp: number; agedOut: Array<{ donationId: string; ageDays: number }> }> {
   const nowMs = now.getTime();
@@ -59,8 +64,8 @@ export async function resumeMissingConversions(now = new Date()): Promise<{ foun
   if (gaveUp) console.error("[conversion] donations left unreported after repeated retries", { count: gaveUp });
 
   const agedOutRows = await prisma.donation.findMany({
-    where: { AND: [{ status: "PAID", paidAt: { lt: new Date(nowMs - LOOK_BACK_MS) } }, donationFieldEmpty("conversionEventsSentAt")] },
-    orderBy: { paidAt: "asc" },
+    where: { AND: [{ status: "PAID", paidAt: { gte: new Date(nowMs - LOOK_BACK_MS - AGED_OUT_REPORT_MS), lt: new Date(nowMs - LOOK_BACK_MS) } }, donationFieldEmpty("conversionEventsSentAt")] },
+    orderBy: { paidAt: "desc" },
     take: MAX_AGED_OUT_REPORTED,
     select: { id: true, paidAt: true },
   });

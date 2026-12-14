@@ -4,6 +4,7 @@ import { resumeApprovedGifts } from "@/lib/donations/resume-approved-gifts";
 import { resumeStaleDispatches } from "@/lib/events/resume-stale-dispatches";
 import { resumeMissingConversions } from "@/lib/tracking/resume-missing-conversions";
 import { writeAuditLog } from "@/lib/audit-log";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +26,12 @@ export async function GET(request: NextRequest) {
     // retry window, will never be retried by this sweep again (background audit, 2026-12-14:
     // this used to be silent). Surfaced every run, same as reconcile-donations' staleUnconfirmed
     // alert, since nothing here ever resolves it automatically.
-    if (conversions && conversions.agedOut.length > 0) {
+    // At most one alert per 12 hours: the report covers the last 24 hours of aged-out donations, so
+    // every one is still listed in some alert, but a 5-minute cron no longer repeats it 288 times a day.
+    const alertedRecently = conversions && conversions.agedOut.length > 0
+      ? await prisma.auditLog.findFirst({ where: { action: "CONVERSIONS_PERMANENTLY_MISSED", createdAt: { gte: new Date(Date.now() - 12 * 60 * 60_000) } }, select: { id: true } }).catch(() => null)
+      : null;
+    if (conversions && conversions.agedOut.length > 0 && !alertedRecently) {
       const oldestDays = Math.max(...conversions.agedOut.map((row) => row.ageDays));
       await writeAuditLog({
         actorRole: "SYSTEM",
