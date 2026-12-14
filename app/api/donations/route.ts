@@ -49,17 +49,20 @@ import {
   userWhereForDonorSearch,
   cardLast4SearchTerm,
 } from "@/lib/dashboard/donation-search";
-import { rawCommand, firstBatch } from "@/lib/prisma-raw-command";
+import { rawCommand, drainCursor } from "@/lib/prisma-raw-command";
 
 /** Donation ids whose stored `providerRaw.cardSummary.last4` matches the given 4 digits. Never the PAN itself.
- *  `batchSize` must match `limit`: without it Mongo's default initial batch (~101 docs) silently
- *  truncates `cursor.firstBatch`, and `firstBatch()` never issues a `getMore` for the rest  caught
- *  in review, 2026-12-14. */
+ *  A fixed `limit` still silently drops any match past it (vercel[bot] review, 2026-12-14, after an
+ *  earlier fix only raised that ceiling from ~101 to 500), so this pages through every batch via
+ *  `getMore` instead of capping the result set at all  the 20,000-doc sanity cap in `drainCursor`
+ *  is far above anything a 4-digit card suffix could plausibly match. */
 async function donationIdsForCardLast4(last4: string): Promise<string[]> {
-  const rows = firstBatch(
+  const rows = await drainCursor(
+    (command) => prisma.$runCommandRaw(command),
     await prisma.$runCommandRaw(
-      rawCommand({ find: "Donation", filter: { "providerRaw.cardSummary.last4": last4 }, projection: { _id: 1 }, limit: 500, batchSize: 500 }),
+      rawCommand({ find: "Donation", filter: { "providerRaw.cardSummary.last4": last4 }, projection: { _id: 1 }, batchSize: 1000 }),
     ),
+    "Donation",
   );
   return rows
     .map((row) => {
