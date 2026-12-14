@@ -206,6 +206,10 @@ const ProfilePage = () => {
   ];
 
   const [user, setUser] = useState<UserProfile | null>(null);
+  // Whether the public Ramadan scheduling page is actually open to a non-admin donor right now
+  // (/api/ramadan/status): the "ramadan" tab's invite card must not link there while the service
+  // is off, since that page 404s for anyone but an admin (review, 2026-12-14).
+  const [ramadanEnabled, setRamadanEnabled] = useState<boolean | null>(null);
   const [activeTab, setActiveTab] = useState("donations");
   const [focusedSubscriptionId, setFocusedSubscriptionId] = useState("");
   const focusedSubscription = useRef("");
@@ -257,6 +261,16 @@ const ProfilePage = () => {
       cancelled = true;
     };
   }, [id, t]);
+
+  useEffect(() => {
+    if (activeTab !== "ramadan" || ramadanEnabled !== null) return;
+    const controller = new AbortController();
+    fetch("/api/ramadan/status", { signal: controller.signal, cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => { if (!controller.signal.aborted) setRamadanEnabled(Boolean(data?.enabled)); })
+      .catch(() => { if (!controller.signal.aborted) setRamadanEnabled(false); });
+    return () => controller.abort();
+  }, [activeTab, ramadanEnabled]);
 
   useEffect(() => {
     if (!user || activeTab !== "subscriptions" || !focusedSubscriptionId) { focusedSubscription.current = ""; return; }
@@ -1069,9 +1083,14 @@ const ProfilePage = () => {
             <div className="flex flex-col items-center gap-3 text-center py-4">
               <Calendar className="w-9 h-9 text-[#A5243D]" />
               <p className="text-gray-700 max-w-md">{tRamadan("introBody")}</p>
-              <Button asChild className="bg-[#A5243D] hover:bg-[#7D1830]">
-                <a href={miaPath("ramadanSchedule", locale)}>{tRamadan("title")}</a>
-              </Button>
+              {/* The scheduling page 404s for a non-admin donor while the service is off
+                  (app/[locale]/ramadan-schedule/page.tsx), so this card never links there until
+                  /api/ramadan/status confirms it's actually open (review, 2026-12-14). */}
+              {ramadanEnabled ? (
+                <Button asChild className="bg-[#A5243D] hover:bg-[#7D1830]">
+                  <a href={miaPath("ramadanSchedule", locale)}>{tRamadan("title")}</a>
+                </Button>
+              ) : null}
             </div>
           )}
         </Card>
