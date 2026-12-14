@@ -69,3 +69,16 @@ test("projects (bagislar) page: hero banner renders behind its own campaignsBann
   assert.doesNotMatch(page, /ramadan\.homeBanner/);
   assert.match(page, /<RamadanHomeBanner/);
 });
+
+test("saveRamadanSettings omits projectsHeroEnabled from the stored document while it's at its default", async () => {
+  // Regression test for the 2026-12-14 review finding: a build from before this
+  // field existed reads the stored document with a `.strict()` schema (see the
+  // two tests above). Writing the field unconditionally on every save would
+  // make such a build fail to read ANY document saved after this field shipped
+  // not only one where the admin actually touched the new switch. Until no
+  // build without this field can still be serving, the field must be left out
+  // of the stored document unless it diverges from its default.
+  const fs = await import("node:fs");
+  const service = fs.readFileSync("lib/minbar/ramadan-settings-service.ts", "utf8");
+  assert.match(service, /projectsHeroEnabled === DEFAULT_RAMADAN_SETTINGS\.projectsHeroEnabled \? rest : settings/);
+});

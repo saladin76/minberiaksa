@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { NOT_SOFT_DELETED } from "@/lib/campaign/soft-delete-filter";
-import type { RamadanSettings } from "./ramadan-settings";
+import { DEFAULT_RAMADAN_SETTINGS, type RamadanSettings } from "./ramadan-settings";
 import { parseRamadanSettings } from "./ramadan-settings-validation";
 
 const KEY = "ramadan";
@@ -78,7 +78,20 @@ export async function saveRamadanSettings(settings: RamadanSettings, revision: s
     const available = new Set((await ramadanProjectOptions()).map(project => project.id));
     if (settings.projectIds.some(id => !available.has(id))) throw new RamadanProjectUnavailable();
   }
-  const nextRevision = randomUUID(), configuration = settings as unknown as Prisma.InputJsonValue;
+  // 2026-12-14: `projectsHeroEnabled` is still read by a `.strict()` schema on
+  // any build from before this field existed (an older pod mid rolling
+  // deploy, or a rollback to one). Writing it unconditionally would make
+  // such a build's read of this very document throw RAMADAN_SETTINGS_INVALID
+  // the moment anyone saves these settings at all  not only when the admin
+  // actually touches this new switch. Omit it from the stored document while
+  // it's at its default, so a document stays readable by that older build
+  // until the admin deliberately changes it (the same trade the `homeBanner`
+  // removal above made, in reverse: there, a field already in old documents
+  // had to keep being tolerated; here, a brand new field is kept out of new
+  // documents until it is no longer "new" for every build that might read it).
+  const { projectsHeroEnabled, ...rest } = settings;
+  const toStore = projectsHeroEnabled === DEFAULT_RAMADAN_SETTINGS.projectsHeroEnabled ? rest : settings;
+  const nextRevision = randomUUID(), configuration = toStore as unknown as Prisma.InputJsonValue;
   if (revision === null) {
     try { await prisma.recurringPageSettings.create({ data: { id: KEY, configuration, revision: nextRevision } }); }
     catch (error) { if (error && typeof error === "object" && "code" in error && error.code === "P2002") throw new RamadanSettingsConflict(); throw error; }
