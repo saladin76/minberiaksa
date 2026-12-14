@@ -89,6 +89,8 @@ test("donations API performs the donor lookup before applying its scalar filter"
   assert.match(searchBlock, /donationIdsForCardLast4\(cardLast4\)/);
   assert.match(helper, /phone: \{ contains: term/);
   assert.match(source, /"providerRaw\.cardSummary\.last4": last4/);
+  // A raw find's default initial batch silently truncates past ~101 docs unless batchSize matches limit.
+  assert.match(source, /limit:\s*500,\s*batchSize:\s*500/);
   assert.doesNotMatch(searchBlock, /id:\s*\{\s*contains:/);
   assert.doesNotMatch(searchBlock, /donor:\s*\{/);
   assert.doesNotMatch(searchBlock, /items:\s*\{/);

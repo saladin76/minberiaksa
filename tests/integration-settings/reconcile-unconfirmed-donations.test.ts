@@ -10,10 +10,12 @@ import { readFileSync } from "node:fs";
  * for this codebase's other hard-to-mock DB-level logic.
  */
 
-test("the unconfirmed-donation sweep always processes oldest first", () => {
+test("the unconfirmed-donation sweep rotates by last-checked time, not creation date", () => {
   const source = readFileSync("lib/donations/reconcile-unconfirmed.ts", "utf8");
-  assert.match(source, /orderBy:\s*\{\s*createdAt:\s*"asc"\s*\}/, "no more newest-first branch that could starve the oldest stuck rows");
-  assert.doesNotMatch(source, /createdAt:\s*donationId\s*\?\s*"asc"\s*:\s*"desc"/);
+  // createdAt ordering (either direction) lets a backlog bigger than one run's
+  // cap permanently crowd out whichever end of the queue it doesn't favor.
+  assert.match(source, /orderBy:\s*\{\s*reconciliationCheckedAt:\s*"asc"\s*\}/);
+  assert.doesNotMatch(source, /orderBy:\s*\{\s*createdAt:/);
 });
 
 test("rows the sweep could not resolve this run are reported when stale, excluding whatever it just settled", () => {

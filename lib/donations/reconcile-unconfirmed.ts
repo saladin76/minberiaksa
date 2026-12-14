@@ -129,13 +129,15 @@ export async function reconcileUnconfirmedDonations(options: ReconcileOptions = 
       ],
     },
     include: { items: true, categoryItems: true },
-    /* Oldest first. A run processes at most MAX_PER_RUN rows within its time
-       budget; checking the newest unconfirmed donations first meant a backlog
-       bigger than that cap could starve the OLDEST stuck rows  exactly the
-       ones most overdue and most likely to need a human  forever, since
-       fresh arrivals kept winning every run (owner, 2026-12-14: PayPal rows
-       sitting unconfirmed for weeks while newer ones got checked first). */
-    orderBy: { createdAt: "asc" },
+    /* Least-recently-checked first (never-checked, i.e. null, sorts first).
+       `createdAt` ascending was tried and reverted: once an unresolved backlog
+       exceeds one run's cap, the same oldest-by-creation 200 rows are "due"
+       at the same moment every run forever and would crowd out everything
+       else just as badly as newest-first did (caught in review, 2026-12-14).
+       Ordering by last check time instead means every row gets a turn in
+       round-robin fashion  a row that was just checked (resolved or not)
+       moves to the back of the queue regardless of how old it is. */
+    orderBy: { reconciliationCheckedAt: "asc" },
     take: donationId ? 1 : 200,
   });
 

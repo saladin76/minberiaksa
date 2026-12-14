@@ -51,11 +51,14 @@ import {
 } from "@/lib/dashboard/donation-search";
 import { rawCommand, firstBatch } from "@/lib/prisma-raw-command";
 
-/** Donation ids whose stored `providerRaw.cardSummary.last4` matches the given 4 digits. Never the PAN itself. */
+/** Donation ids whose stored `providerRaw.cardSummary.last4` matches the given 4 digits. Never the PAN itself.
+ *  `batchSize` must match `limit`: without it Mongo's default initial batch (~101 docs) silently
+ *  truncates `cursor.firstBatch`, and `firstBatch()` never issues a `getMore` for the rest  caught
+ *  in review, 2026-12-14. */
 async function donationIdsForCardLast4(last4: string): Promise<string[]> {
   const rows = firstBatch(
     await prisma.$runCommandRaw(
-      rawCommand({ find: "Donation", filter: { "providerRaw.cardSummary.last4": last4 }, projection: { _id: 1 }, limit: 500 }),
+      rawCommand({ find: "Donation", filter: { "providerRaw.cardSummary.last4": last4 }, projection: { _id: 1 }, limit: 500, batchSize: 500 }),
     ),
   );
   return rows
