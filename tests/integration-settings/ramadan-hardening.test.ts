@@ -30,6 +30,18 @@ test("a stored homeBanner key from before its removal (2026-12-12) is dropped, n
   assert.equal(s.homeSection, true);
 });
 
+test("an unknown stored key (e.g. from a newer build, mid rolling-deploy or after a rollback) is dropped, not rejected", () => {
+  const s = parseRamadanSettings({ enabled: true, hijriYear: 1448, startDate: "2027-02-08", startConfirmed: false, amounts: [20], byCurrency: {}, projectIds: ["6aa2eb31817054fc3dd6b294"], doubleLast10: true, someFutureField: "whatever" });
+  assert.equal((s as Record<string, unknown>).someFutureField, undefined);
+  assert.equal(s.projectsHeroEnabled, true, "missing key still defaults, same as any other newly added field");
+});
+
+test("the admin PUT body schema still rejects an unknown key (it's almost certainly a client bug, unlike a stored document)", async () => {
+  const { ramadanSettingsSchema } = await import("../../lib/minbar/ramadan-settings-validation");
+  const result = ramadanSettingsSchema.safeParse({ enabled: true, hijriYear: 1448, startDate: "2027-02-08", startConfirmed: false, amounts: [20], byCurrency: {}, projectIds: ["6aa2eb31817054fc3dd6b294"], doubleLast10: true, homeSection: false, campaignsBanner: false, projectsHeroEnabled: true, notAField: 1 });
+  assert.equal(result.success, false);
+});
+
 test("homepage: section renders only behind its own switch, and the homepage banner toggle is gone", async () => {
   const fs = await import("node:fs");
   const page = fs.readFileSync("app/[locale]/page.tsx", "utf8");
