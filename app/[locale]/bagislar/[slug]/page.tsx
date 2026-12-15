@@ -17,6 +17,7 @@ import PageBanners from "@/components/minbar/banners/PageBanners";
 import { applyEditorialSeo,readPublicEditorialSeo,readPublicEditorialUrls } from '@/lib/content-editor/public-seo';
 import { EditorialFaq } from '@/components/content/EditorialFaq';
 import { withIncomingQuery, type IncomingSearchParams } from '@/lib/minbar/redirect-query';
+import { jsonLdString } from "@/lib/seo/json-ld";
 
 interface Props {
   params: Promise<{ locale: string; slug: string }>;
@@ -141,7 +142,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumb) }} />
       <MinbarMessages locale={locale} namespaces={NAMESPACES}>
         <PageBanners locale={locale} page="projectDetail" slot="top" />
         <ProjectDetail project={project} updates={updates} gallery={gallery} related={related} donorCount={donorCount} comments={comments} />

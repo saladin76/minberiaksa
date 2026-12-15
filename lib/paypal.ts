@@ -92,6 +92,9 @@ export function paypalAmountsMatch(a: string | undefined, b: string | undefined)
 
 // ── Transport ───────────────────────────────────────────────────────────────
 
+/** A hung PayPal call must not hold a checkout request open; create/capture are idempotent via PayPal-Request-Id, so a retry after a timeout is safe. */
+const PAYPAL_TIMEOUT_MS = 30_000;
+
 let cachedToken: { value: string; expiresAt: number; key: string } | null = null;
 
 async function accessToken(cfg: PayPalConfig): Promise<string> {
@@ -106,6 +109,7 @@ async function accessToken(cfg: PayPalConfig): Promise<string> {
     },
     body: "grant_type=client_credentials",
     cache: "no-store",
+    signal: AbortSignal.timeout(PAYPAL_TIMEOUT_MS),
   });
   const data = (await res.json().catch(() => null)) as { access_token?: string; expires_in?: number; error_description?: string } | null;
   if (!res.ok || !data?.access_token) {
@@ -153,6 +157,7 @@ async function call<T>(
     },
     ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
     cache: "no-store",
+    signal: AbortSignal.timeout(PAYPAL_TIMEOUT_MS),
   });
   const data = (await res.json().catch(() => null)) as T | null;
   if (!res.ok) {

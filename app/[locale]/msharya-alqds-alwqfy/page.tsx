@@ -8,6 +8,7 @@ import { slugFor } from "@/lib/minbar/routes";
 import MinbarMessages from "@/components/minbar/MinbarMessages";
 import WaqfPage from "@/components/minbar/waqf/WaqfPage";
 import PageBanners from "@/components/minbar/banners/PageBanners";
+import { jsonLdString } from "@/lib/seo/json-ld";
 
 interface Props {
   params: Promise<{ locale: string }>;
@@ -50,7 +51,7 @@ export default async function Waqf({ params }: Props) {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(faqSchema) }} />
       <MinbarMessages locale={locale} namespaces={NAMESPACES}>
         <PageBanners locale={locale} page="waqf" slot="top" />
         <WaqfPage donorName={session?.user?.name ?? null} />

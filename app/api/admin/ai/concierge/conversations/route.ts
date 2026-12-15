@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
+import { csvCellMinimal } from "@/lib/csv-safe";
 import { requireAdminOrDashboardPermission } from "@/lib/dashboard/api-auth";
 import { prisma } from "@/lib/prisma";
 import { parseConciergeRange } from "@/lib/ai/concierge/analytics";
@@ -20,10 +21,7 @@ export const dynamic = "force-dynamic";
  * they asked first, and the donation linked to the session if any.
  */
 
-function csvCell(v: unknown): string {
-  const s = v == null ? "" : String(v);
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
+const csvCell = csvCellMinimal;
 
 export async function GET(request: NextRequest) {
   // Column headers and labels in the dashboard's interface language.

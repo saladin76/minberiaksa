@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
 import { requireAdminOrDashboardPermission } from "@/lib/dashboard/api-auth";
+import { csvCell } from "@/lib/csv-safe";
 import {
   listCampaignLinks,
   parseCampaignLinkStatusFilter,
@@ -11,7 +12,7 @@ import {
 
 export const dynamic = "force-dynamic";
 function text(value: unknown) { return typeof value === "string" ? value : ""; }
-function cell(value: unknown) { return `"${String(value ?? "").replace(/"/g, '""')}"`; }
+const cell = csvCell;
 function matchesSearch(row: CampaignLinkRecord, search: string) {
   if (!search) return true;
   return [row.name, row.platform, row.channel, row.url, row.campaignId, row.adsetId, row.adGroupId, row.adId, row.utmCampaign, row.targetCountry, row.objective, row.internalNotes].map(text).join(" ").toLowerCase().includes(search);

@@ -201,6 +201,7 @@ export async function sendMetaCapiEvent(event: MetaCapiEvent, creds?: MetaCapiCr
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15_000),
     });
     const data = (await res.json().catch(() => ({}))) as { events_received?: number; fbtrace_id?: string; error?: { message?: string; type?: string; code?: number } };
     if (!res.ok || !(Number(data.events_received) > 0)) {

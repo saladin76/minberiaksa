@@ -106,6 +106,10 @@ export async function GET(request: NextRequest) {
     const session = await getServerSession(authOptions);
     const denied = requireAdminOrDashboardPermission(session, "bankTransfers");
     if (denied) return denied;
+    // Same second key every other data export asks for: seeing the bank-transfer desk is not
+    // the same as being allowed to download the whole ledger.
+    const exportDenied = requireAdminOrDashboardPermission(session, "reportsExport");
+    if (exportDenied) return exportDenied;
 
     const url = new URL(request.url);
     const status = url.searchParams.get("status") ?? "all";

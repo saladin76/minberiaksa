@@ -1,3 +1,4 @@
+import { csvCellMinimal } from "@/lib/csv-safe";
 import React, { useState, useCallback } from "react";
 import {
   ColumnDef,
@@ -200,7 +201,7 @@ export function DataTable<TData, TValue>({
     const filteredData = table.getFilteredRowModel().rows.map(row => row.original);
     const headers = columns.map(column => column.header);
     const csvContent = [
-      headers.join(","),
+      headers.map((h) => csvCellMinimal(typeof h === "string" ? h : "")).join(","),
       ...filteredData.map(row =>
         columns.map(column => {
           /* `accessorKey` exists only on the accessor variant of ColumnDef, so it is read through a
@@ -208,7 +209,7 @@ export function DataTable<TData, TValue>({
              instead of indexing the row with `undefined`. */
           const accessorKey = (column as { accessorKey?: unknown }).accessorKey;
           const value = typeof accessorKey === "string" ? row[accessorKey as keyof typeof row] : undefined;
-          return typeof value === "string" || typeof value === "number" ? value : "";
+          return typeof value === "string" || typeof value === "number" ? csvCellMinimal(value) : "";
         }).join(",")
       ),
     ].join("\n");
