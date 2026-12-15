@@ -5,6 +5,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import * as policy from "../../lib/tracking/google-script-policy";
 import * as clarityPolicy from "../../lib/tracking/clarity-config";
+import * as extraPixels from "../../lib/tracking/extra-pixels";
 
 function fixture() {
   let stored: Record<string, unknown> = { _id: { $oid: "a".repeat(24) }, gaMeasurementId: "G-FIXTURE", gaApiSecret: "private-fixture-secret" };
@@ -18,6 +19,7 @@ function fixture() {
     "@/lib/dashboard/api-auth": { requireAdminOrDashboardPermission: () => denied ? json({ error: "FORBIDDEN" }, { status: 403 }) : null },
     "@/lib/tracking/google-script-policy": policy,
     "@/lib/tracking/clarity-config": clarityPolicy,
+    "@/lib/tracking/extra-pixels": extraPixels,
     "@/lib/prisma-raw-command": { rawCommand: (value: unknown) => value },
     "@/lib/tracking/tracking-settings": { TRACKING_SETTINGS_COLLECTION: "TrackingSettings", getRawTrackingSettings: async () => stored },
     "@/lib/prisma": { prisma: { $runCommandRaw: async (command: Record<string, unknown>) => {
