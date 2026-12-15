@@ -9,6 +9,19 @@ import type { MessageObject } from "@/i18n/message-quality";
 import type { ProjectCategoryRef } from "./projects";
 import type { PrismaClient } from "@prisma/client";
 import { miaPath } from "./routes";
+import { memoTtl } from "./ttl-memo";
+
+type FilterDatabase = Pick<PrismaClient, "category" | "superCategory" | "globalSettings">;
+async function readFilterRows(locale: string, database: FilterDatabase) {
+  return Promise.all([
+    database.category.findMany({ where: CATEGORY_ACTIVE_OR_UNSET, select: { id: true, name: true, slug: true, previousSlugs: true, icon: true, order: true, translations: { where: translationLocaleWhere(locale), select: { locale: true, name: true, slug: true } } } }),
+    database.superCategory.findMany({ where: { isActive: true }, select: { id: true, title: true, slug: true, previousSlugs: true, order: true, translations: { where: translationLocaleWhere(locale), select: { locale: true, title: true, slug: true } }, items: { orderBy: [{ order: "asc" }, { id: "asc" }], select: { kind: true, refId: true } }, blocks: { select: { kind: true, isActive: true, maxItems: true } } } }),
+    database.globalSettings.findFirst({ orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, updatedAt: true, projectFilterOrder: true } }),
+  ]);
+}
+
+/** The public projects page reads the same rows on every visit; cached for a minute (see `memoTtl`). The dashboard always reads fresh. */
+const cachedFilterRows = memoTtl("project-filter-rows", 60_000, (locale: string) => readFilterRows(locale, prisma));
 
 /**
  * Only a project's id and active category ids ever get read below (`published`,
@@ -17,12 +30,12 @@ import { miaPath } from "./routes";
  * returns) satisfies this structurally, same as the full `MinbarProject` did
  * before; callers that still pass a full project list keep working unchanged.
  */
-export async function readProjectFilterRegistry(locale: string, projects: readonly ProjectCategoryRef[], database: Pick<PrismaClient, "category" | "superCategory" | "globalSettings"> = prisma) {
-  const [categories, programmes, settings] = await Promise.all([
-    database.category.findMany({ where: CATEGORY_ACTIVE_OR_UNSET, select: { id: true, name: true, slug: true, previousSlugs: true, icon: true, order: true, translations: { where: translationLocaleWhere(locale), select: { locale: true, name: true, slug: true } } } }),
-    database.superCategory.findMany({ where: { isActive: true }, select: { id: true, title: true, slug: true, previousSlugs: true, order: true, translations: { where: translationLocaleWhere(locale), select: { locale: true, title: true, slug: true } }, items: { orderBy: [{ order: "asc" }, { id: "asc" }], select: { kind: true, refId: true } }, blocks: { select: { kind: true, isActive: true, maxItems: true } } } }),
-    database.globalSettings.findFirst({ orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, updatedAt: true, projectFilterOrder: true } }),
-  ]);
+export async function readProjectFilterRegistry(locale: string, projects: readonly ProjectCategoryRef[], database: FilterDatabase = prisma) {
+  return buildFilterRegistry(locale, projects, await readFilterRows(locale, database));
+}
+
+function buildFilterRegistry(locale: string, projects: readonly ProjectCategoryRef[], rows: Awaited<ReturnType<typeof readFilterRows>>) {
+  const [categories, programmes, settings] = rows;
   const published = new Set(projects.map(project => project.id));
   const labels = (messagesFor(locale).projects as MessageObject).catalogueNavigation as CatalogueNavigationLabels;
   const items = buildCatalogueNavigation(locale, [
@@ -32,4 +45,4 @@ export async function readProjectFilterRegistry(locale: string, projects: readon
   return { items, settings };
 }
 
-export async function listProjectFilters(locale: string, projects: readonly ProjectCategoryRef[]) { return (await readProjectFilterRegistry(locale, projects)).items; }
+export async function listProjectFilters(locale: string, projects: readonly ProjectCategoryRef[]) { return buildFilterRegistry(locale, projects, await cachedFilterRows(locale)).items; }

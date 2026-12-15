@@ -49,6 +49,7 @@ function fixture(restoration = false) {
     },
   } };
   const deps: Record<string, unknown> = {
+    "./ttl-memo": { memoTtl: (_name: string, _ttl: number, read: unknown) => read },
     "@/lib/content/public-rich-text": { publicRichText },
     "next/server": { NextResponse: { json: Response.json } }, "@prisma/client": {}, "@/lib/prisma": { prisma: db }, "server-only": {},
     "next-auth": {}, "../auth/[...nextauth]/options": {}, "@/lib/dashboard/api-auth": {}, "@/lib/audit-log": {}, "@/lib/dashboard/write-error-message": {}, "@/lib/campaign/admin-create-core": {}, "@/lib/campaign/admin-create": {},

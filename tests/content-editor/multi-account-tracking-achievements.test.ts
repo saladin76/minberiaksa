@@ -217,6 +217,7 @@ test("public project achievements follow the linked video publication, language 
     },
     "@/lib/content/video-platform": videoPlatform,
     "@/lib/i18n/translation-fallback": translations,
+    "./ttl-memo": { memoTtl: (_name: string, _ttl: number, read: unknown) => read },
   };
   for (const match of fs
     .readFileSync("lib/minbar/projects.ts", "utf8")

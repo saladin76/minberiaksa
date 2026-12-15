@@ -23,6 +23,7 @@ import { getRestorationProgrammeProjectIds } from "./restoration-programme";
 import { selectProgrammeRelatedProjects } from "./project-filter-options";
 import type { CartFreqKey } from "@/lib/minbar/cart";
 import type { Prisma } from "@prisma/client";
+import { memoTtl } from "./ttl-memo";
 
 /**
  * Project data for the Minbar pages.
@@ -462,7 +463,7 @@ export type ProjectCategoryRef = { id: string; categories: Array<{ id: string }>
  * Every published project's id and active category ids, for filter-chip
  * counts (`lib/minbar/project-filters.ts`)  never the full card data.
  */
-export async function listProjectCategoryIndex(): Promise<ProjectCategoryRef[]> {
+async function readProjectCategoryIndex(): Promise<ProjectCategoryRef[]> {
   const rows = await prisma.campaign.findMany({
     where: { AND: [{ isActive: true }, NOT_SOFT_DELETED] },
     select: { id: true, categories: { select: { id: true, isActive: true } } },
@@ -473,6 +474,12 @@ export async function listProjectCategoryIndex(): Promise<ProjectCategoryRef[]> 
     // only `isActive === false` is excluded, null/undefined counts as active.
     categories: (row.categories ?? []).filter((c) => c.isActive !== false).map((c) => ({ id: c.id })),
   }));
+}
+
+const cachedProjectCategoryIndex = memoTtl("project-category-index", 60_000, readProjectCategoryIndex);
+/** Cached for a minute: the projects page reads it on every visit (see `memoTtl`). */
+export async function listProjectCategoryIndex(): Promise<ProjectCategoryRef[]> {
+  return cachedProjectCategoryIndex();
 }
 
 /**
@@ -730,7 +737,7 @@ export interface MinbarSlide {
   href: string;
 }
 
-export async function listSlides(locale: string): Promise<MinbarSlide[]> {
+async function readSlides(locale: string): Promise<MinbarSlide[]> {
   try {
     const rows = await prisma.slide.findMany({
       where: { isActive: true },
@@ -764,4 +771,10 @@ export async function listSlides(locale: string): Promise<MinbarSlide[]> {
     console.error("listSlides failed:", err);
     return [];
   }
+}
+
+const cachedSlides = memoTtl("slides", 60_000, readSlides);
+/** Cached for a minute (see `memoTtl`): the projects page reads it on every visit. */
+export async function listSlides(locale: string): Promise<MinbarSlide[]> {
+  return cachedSlides(locale);
 }
