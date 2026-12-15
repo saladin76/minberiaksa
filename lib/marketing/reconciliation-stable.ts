@@ -4,6 +4,8 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/options";
 import { requireAdminOrDashboardPermission } from "@/lib/dashboard/api-auth";
 import { prisma } from "@/lib/prisma";
 import { PAID_DONATION_FILTER, donationRowUsdApprox } from "@/lib/dashboard/donation-usd-revenue";
+import { getUsdBaseRatesForServer } from "@/lib/exchange/rates-service";
+import { adSnapshotAddsToBucket, snapshotUsdConverter } from "@/lib/marketing/snapshot-usd";
 
 export const dynamic = "force-dynamic";
 
@@ -320,21 +322,29 @@ export async function GET(request: NextRequest) {
     if (adCountry && donorCountry && adCountry !== donorCountry) countryMismatches.push({ donationId: donation.id, amount, currency: donation.currency, adCountry, donorCountry, source: bucket.source, campaign: bucket.campaignName ?? bucket.campaignId, adId: bucket.adId });
   }
 
+  // The platform reports in the ad account's currency; the site's revenue is USD. Convert both the
+  // spend and the reported value so ROAS and the gap compare like with like (see snapshot-usd.ts).
+  const rates = await getUsdBaseRatesForServer().catch(() => null);
+  const { toUsd, unconverted } = snapshotUsdConverter(rates);
+  const campaignsWithSnapshot = new Set(campaignSnapshots.map((snap) => snap.campaignId).filter((id): id is string => Boolean(id)));
+
   let platformSpend = 0;
   let platformConversions = 0;
   let platformValue = 0;
   for (const snap of campaignSnapshots) {
-    platformSpend += snap.spend || 0;
+    const spendUsd = toUsd(snap.spend, snap.currency);
+    const valueUsd = toUsd(snap.reportedConversionValue, snap.currency);
+    platformSpend += spendUsd;
     platformConversions += snap.reportedConversions || 0;
-    platformValue += snap.reportedConversionValue || 0;
+    platformValue += valueUsd;
     const { bucket, reason } = findBucketForPlatformSnapshot(buckets, nameIndex, { campaignId: snap.campaignId, campaignName: snap.campaignName }, `campaign:${snap.campaignId}`, snap.campaignName || snap.campaignId);
     bucket.platformTouched = true;
     bucket.matchReason ||= reason;
     bucket.campaignId ||= snap.campaignId;
     bucket.campaignName ||= snap.campaignName;
-    bucket.platformSpend += snap.spend || 0;
+    bucket.platformSpend += spendUsd;
     bucket.platformReportedConversions += snap.reportedConversions || 0;
-    bucket.platformReportedValue += snap.reportedConversionValue || 0;
+    bucket.platformReportedValue += valueUsd;
     indexName(nameIndex, bucket, bucket.label, bucket.campaignName, snap.campaignName);
   }
 
@@ -349,9 +359,13 @@ export async function GET(request: NextRequest) {
     bucket.campaignName ||= snap.campaignName;
     bucket.adsetId ||= snap.adGroupName ? null : snap.adGroupId;
     bucket.adsetName ||= snap.adGroupName || snap.adGroupId;
-    bucket.platformSpend += snap.spend || 0;
-    bucket.platformReportedConversions += snap.reportedConversions || 0;
-    bucket.platformReportedValue += snap.reportedConversionValue || 0;
+    // The campaign snapshots already added each campaign's spend to its bucket; an ad snapshot that
+    // landed in that same campaign-level bucket would add it a second time.
+    if (adSnapshotAddsToBucket(bucket.key, snap.campaignId, campaignsWithSnapshot)) {
+      bucket.platformSpend += toUsd(snap.spend, snap.currency);
+      bucket.platformReportedConversions += snap.reportedConversions || 0;
+      bucket.platformReportedValue += toUsd(snap.reportedConversionValue, snap.currency);
+    }
     indexName(nameIndex, bucket, bucket.label, bucket.campaignName, snap.campaignName, adName, snap.adGroupName);
   }
 
@@ -370,6 +384,7 @@ export async function GET(request: NextRequest) {
   const unmatchedPlatformRows = rows.filter((r) => r.matchStatus === "platform_only").length;
   const textRecommendations: string[] = [];
   if (platformSpend > 0 && siteRevenue === 0) textRecommendations.push("يوجد إنفاق منصات بدون تبرعات فعلية في الموقع خلال الفترة؛ راجع الحملات/الدول الأعلى إنفاقًا.");
+  if (unconverted.size > 0) textRecommendations.push(`لا يوجد سعر صرف للعملة ${[...unconverted].join("، ")}؛ إنفاق المنصة وقيمتها في هذا التقرير غير محوَّلين إلى الدولار فنسب العائد غير دقيقة.`);
   if (weak > 0) textRecommendations.push(`يوجد ${weak} تبرع بإسناد ضعيف؛ راجع روابط UTM و fbclid/fbc.`);
   if (unmatchedSiteRows > 0 || unmatchedPlatformRows > 0) textRecommendations.push(`توجد صفوف غير مطابقة: ${unmatchedSiteRows} من الموقع فقط و ${unmatchedPlatformRows} من المنصة فقط؛ راجع أسماء الحملات و UTM/IDs.`);
   if (countryMismatches.length > 0) textRecommendations.push(`يوجد ${countryMismatches.length} اختلاف دولة بين الإعلان/الرابط ودولة المتبرع؛ لا تعتبره خطأ مباشرًا لكن راجعه في الاستهداف والدفع.`);
@@ -387,6 +402,8 @@ export async function GET(request: NextRequest) {
       platformAttributedDonations,
       cApiMarkedSent,
       platformSpend,
+      platformFiguresCurrency: "USD",
+      unconvertedCurrencies: [...unconverted],
       platformReportedConversions: platformConversions,
       platformReportedValue: platformValue,
       actualRoas: platformSpend > 0 ? siteRevenue / platformSpend : null,

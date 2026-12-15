@@ -4,6 +4,7 @@ import { brevoWebhookTokenMatches } from "@/lib/integration-settings/brevo-webho
 import { getActiveBrevoWebhookSecret } from "@/lib/communication/runtime-config";
 import { shouldApplyDeliveryStatus } from "@/lib/communication/delivery-status-progress";
 import { isDeliveryStatus } from "@/lib/communication/communication-runtime-types";
+import { smsUnsubscribePatch } from "@/lib/communication/consent-source";
 
 /**
  * Brevo delivery events. Brevo is SMS-only in the final architecture (email moved to Elastic Email),
@@ -48,8 +49,23 @@ export async function POST(req: NextRequest) {
     }
 
     const delivery = await prisma.communicationDelivery
-      .findFirst({ where: { providerMessageId: messageId }, select: { id: true, status: true } })
+      .findFirst({ where: { providerMessageId: messageId }, select: { id: true, status: true, channel: true, recipientUserId: true } })
       .catch(() => null);
+
+    // An unsubscribe is the donor's choice, not a delivery detail: switch SMS off for them whatever
+    // state the delivery was in (an out-of-order event must not lose it), so the next campaign or
+    // automatic message does not text the same person again.
+    if (delivery && status === "UNSUBSCRIBED" && delivery.channel === "SMS" && delivery.recipientUserId) {
+      const profile = await prisma.donorCommunicationProfile
+        .findUnique({ where: { userId: delivery.recipientUserId }, select: { consentSource: true } })
+        .catch(() => null);
+      if (profile) {
+        await prisma.donorCommunicationProfile
+          .update({ where: { userId: delivery.recipientUserId }, data: { ...smsUnsubscribePatch(profile.consentSource), lastConsentAt: new Date() } })
+          .catch((error) => console.error("brevo sms unsubscribe: profile update failed", error));
+      }
+    }
+
     // Out-of-order events must not downgrade a delivery that already progressed further.
     if (!delivery || !shouldApplyDeliveryStatus(delivery.status, status)) {
       return NextResponse.json({ ok: true, processed: false }, { status: 200 });

@@ -72,13 +72,15 @@ export async function sendEmailMessage(input: EmailSendInput, runtime?: ElasticE
   let headers: Record<string, string> | undefined;
   if (marketing) {
     const unsubscribeUrl = await buildEmailUnsubscribeUrl(input.to, input.locale);
-    if (unsubscribeUrl) {
-      html = appendMarketingUnsubscribeFooter(html, unsubscribeUrl, input.locale);
-      headers = {
-        "List-Unsubscribe": `<${unsubscribeUrl}>`,
-        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-      };
-    }
+    // A marketing e-mail without its unsubscribe link and List-Unsubscribe header must not go out
+    // (the link is signed with a server secret; without one the URL cannot be built). Failing here
+    // is visible on the delivery; sending silently without it is a compliance breach.
+    if (!unsubscribeUrl) return { ok: false, reason: "UNSUBSCRIBE_URL_UNAVAILABLE" };
+    html = appendMarketingUnsubscribeFooter(html, unsubscribeUrl, input.locale);
+    headers = {
+      "List-Unsubscribe": `<${unsubscribeUrl}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    };
   }
 
   const res = await sendElasticEmail({

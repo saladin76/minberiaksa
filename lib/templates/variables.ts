@@ -349,7 +349,12 @@ function lookup(path: string, scope: Record<string, unknown>): unknown {
   return cur;
 }
 
-function renderInScope(template: string, scope: Record<string, unknown>): string {
+const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+export function escapeHtmlValue(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);
+}
+
+function renderInScope(template: string, scope: Record<string, unknown>, escape = false): string {
   // Expand sections (loops) first  recursively, so nested loops work.
   const expanded = template.replace(SECTION_RE, (_, path: string, inner: string) => {
     const target = lookup(path, scope);
@@ -360,19 +365,19 @@ function renderInScope(template: string, scope: Record<string, unknown>): string
           item != null && typeof item === "object"
             ? { ...scope, ...(item as Record<string, unknown>) }
             : { ...scope, item };
-        return renderInScope(inner, childScope);
+        return renderInScope(inner, childScope, escape);
       })
       .join("");
   });
   return expanded.replace(VAR_RE, (_, name: string) => {
     const v = lookup(name, scope);
-    return v == null ? "" : String(v);
+    if (v == null) return "";
+    return escape ? escapeHtmlValue(String(v)) : String(v);
   });
 }
 
-export function mergeText(template: string, ctx: TemplateContext): string {
-  if (!template) return template;
-  const scope: Record<string, unknown> = {
+function templateScope(ctx: TemplateContext): Record<string, unknown> {
+  return {
     user: ctx.user,
     totals: ctx.totals,
     donations: ctx.donations,
@@ -380,7 +385,17 @@ export function mergeText(template: string, ctx: TemplateContext): string {
     subscription: ctx.subscription,
     update: ctx.update,
   };
-  return renderInScope(template, scope);
+}
+
+export function mergeText(template: string, ctx: TemplateContext): string {
+  if (!template) return template;
+  return renderInScope(template, templateScope(ctx));
+}
+
+/** Like mergeText, but every merged VALUE is HTML-escaped: for text that lands in raw HTML. */
+function mergeHtml(template: string, ctx: TemplateContext): string {
+  if (!template) return template;
+  return renderInScope(template, templateScope(ctx), true);
 }
 
 /** Walks a TReaderDocument JSON tree and merges every string leaf. */
@@ -389,9 +404,20 @@ export function mergeDocument<T>(doc: T, ctx: TemplateContext): T {
   if (typeof doc === "string") return mergeText(doc, ctx) as unknown as T;
   if (Array.isArray(doc)) return doc.map((x) => mergeDocument(x, ctx)) as unknown as T;
   if (typeof doc === "object") {
+    const node = doc as Record<string, unknown>;
     const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(doc as Record<string, unknown>)) {
+    for (const [k, v] of Object.entries(node)) {
       out[k] = mergeDocument(v, ctx);
+    }
+    // A raw-HTML block is rendered as markup, so a donor's name or city (typed by them) must not be
+    // able to bring tags into every message built from the template: its values are escaped. The
+    // template's own HTML is untouched. Text and Heading blocks are escaped when they are rendered.
+    if (node.type === "Html") {
+      const props = (node.data as { props?: { contents?: unknown } } | undefined)?.props;
+      if (props && typeof props.contents === "string") {
+        const mergedData = out.data as { props: Record<string, unknown> };
+        mergedData.props = { ...mergedData.props, contents: mergeHtml(props.contents, ctx) };
+      }
     }
     return out as unknown as T;
   }

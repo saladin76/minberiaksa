@@ -85,6 +85,8 @@ function fixture(existingProfile: ProfileRow | null, user: Partial<{ email: stri
   }>("lib/communication/donor-communication-profile-service.ts", {
     "@/lib/prisma": { prisma },
     "@/lib/audit-log": { writeAuditLog: async () => {} },
+    // The real module (it has no dependencies of its own), not a stub: it decides what consentSource is stored.
+    "@/lib/communication/consent-source": load("lib/communication/consent-source.ts", {}),
     "@/lib/locales": { DEFAULT_LOCALE: "ar", isValidLocale: (v: unknown) => typeof v === "string" && ["ar", "en", "tr"].includes(v) },
     "@/lib/geo/country-to-locale": { localeForCountry: () => null },
     "@prisma/client": {},
