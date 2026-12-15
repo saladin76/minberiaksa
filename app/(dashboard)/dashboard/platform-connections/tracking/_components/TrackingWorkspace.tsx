@@ -2,7 +2,6 @@
 import { useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { dt } from "@/lib/dashboard/i18n";
-import { GoogleSearchAccounts } from "@/components/dashboard/GoogleSearchAccounts";
 const PixelSettings = dynamic(() => import("./TrackingSettingsManager"), {
   loading: () => <p>{dt("جار التحميل…")}</p>,
 });
@@ -21,7 +20,6 @@ export function TrackingWorkspace({
   const [tab, setTab] = useState("overview");
   const tabs = [
     ["overview", "نظرة عامة"],
-    ["accounts", "حسابات Google Ads"],
     ["pixels", "البكسلات والتحويلات"],
     ["ai", "الذكاء الاصطناعي"],
   ];
@@ -45,13 +43,8 @@ export function TrackingWorkspace({
       </nav>
       {tab === "overview" ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             {[
-              [
-                "accounts",
-                "حسابات إعلانية متعددة",
-                "ربط كل حساب Google Ads مستقلًا، مدفوعًا أو منحة.",
-              ],
               [
                 "pixels",
                 "أحداث التبرع والتحويل",
@@ -78,16 +71,6 @@ export function TrackingWorkspace({
           </div>
           {children}
         </>
-      ) : null}
-      {tab === "accounts" ? (
-        <div>
-          <GoogleSearchAccounts
-            initialOpen
-            canManage={canManage}
-            canTest={canTest}
-            onChanged={() => {}}
-          />
-        </div>
       ) : null}
       {tab === "pixels" ? (
         <PixelSettings canManage={canManage} canTest={canTest} />
