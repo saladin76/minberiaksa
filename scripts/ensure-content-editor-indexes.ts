@@ -72,6 +72,9 @@ const indexes = [
   { collection: "AuditLog", key: { stream: 1, createdAt: -1, _id: -1 }, unique: false },
   { collection: "AuditLog", key: { actorId: 1, action: 1, createdAt: -1 }, unique: false },
   { collection: "Donation", key: { createdAt: -1, _id: -1 }, unique: false },
+  // 2026-12-13: backs the all-time registered-donors count aggregate
+  // (app/api/users/route.ts), which otherwise does a cold collection scan.
+  { collection: "User", key: { role: 1, registeredAt: 1 }, unique: false },
   { collection: "AiSuggestionTask", key: { ownerId: 1, status: 1, deadlineAt: 1 }, unique: false },
   { collection: "AiSuggestionTask", key: { expiresAt: 1 }, unique: false, expireAfterSeconds: 0 },
   { collection: "CommunicationProviderEvent", key: { channel: 1, eventType: 1, receivedAt: -1 }, unique: false },

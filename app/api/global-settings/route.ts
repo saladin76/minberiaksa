@@ -10,6 +10,11 @@ import {
 } from "@/lib/campaign/suggested-team-support";
 import { Prisma } from "@prisma/client";
 import { isMainGateway, parseMainGateway } from "@/lib/payment-gateway";
+import type { AlbarakaCheckoutMode } from "@/lib/donations/albaraka-checkout-mode";
+
+function parseAlbarakaDefaultMode(value: unknown): AlbarakaCheckoutMode {
+  return value === "2D" ? "2D" : "3D";
+}
 import { albaraka2DConfig, isAlbarakaConfigured, isAlbarakaRecurringCheckoutReady } from "@/lib/albaraka";
 import { auditActorFromDashboardSession, writeAuditLog } from "@/lib/audit-log";
 import { parseCartUpsell, validateCartUpsellBody } from "@/lib/minbar/cart-upsell";
@@ -28,7 +33,7 @@ export async function GET() {
   try {
     const settings = await prisma.globalSettings.findFirst({
       orderBy: { createdAt: "asc" },
-      select: { suggestedTeamSupport: true, teamSupportEnabled: true, cartUpsell: true, payforEnabled: true, payforSaudiRoutingEnabled: true, mainGateway: true, allowAnyAmount: true, minDonation: true },
+      select: { suggestedTeamSupport: true, teamSupportEnabled: true, cartUpsell: true, payforEnabled: true, payforSaudiRoutingEnabled: true, mainGateway: true, allowAnyAmount: true, minDonation: true, albarakaDefaultVerificationMode: true },
     });
     const albaraka = albaraka2DConfig();
     return NextResponse.json({
@@ -51,6 +56,9 @@ export async function GET() {
       // Both selectable modes retain our card form. 3D adds bank verification
       // after submission; the bank-hosted card-entry (OOS) page is not used.
       albarakaUseOOS: false,
+      // One-time Albaraka checkout only; recurring plans always stay "2D"
+      // regardless of this setting (see lib/donations/albaraka-checkout-mode.ts).
+      albarakaDefaultVerificationMode: parseAlbarakaDefaultMode(settings?.albarakaDefaultVerificationMode),
       albarakaConfigured: isAlbarakaConfigured(albaraka),
       albarakaRecurringReady: isAlbarakaRecurringCheckoutReady(),
     });
@@ -93,7 +101,7 @@ export async function PUT(request: NextRequest) {
       const denied = requireAdminOrDashboardPermission(session, "campaigns");
       if (denied) return denied;
     }
-    if (body.payforEnabled !== undefined || body.payforSaudiRoutingEnabled !== undefined || body.mainGateway !== undefined || body.allowAnyAmount !== undefined || body.minDonation !== undefined) {
+    if (body.payforEnabled !== undefined || body.payforSaudiRoutingEnabled !== undefined || body.mainGateway !== undefined || body.allowAnyAmount !== undefined || body.minDonation !== undefined || body.albarakaDefaultVerificationMode !== undefined) {
       const denied = requireAdminOrDashboardPermission(session, "generalSettings");
       if (denied) return denied;
     }
@@ -187,11 +195,21 @@ export async function PUT(request: NextRequest) {
       updateData.mainGateway = body.mainGateway;
     }
 
+    if (body.albarakaDefaultVerificationMode !== undefined) {
+      if (body.albarakaDefaultVerificationMode !== "2D" && body.albarakaDefaultVerificationMode !== "3D") {
+        return NextResponse.json(
+          { error: 'albarakaDefaultVerificationMode must be "2D" or "3D"' },
+          { status: 400 }
+        );
+      }
+      updateData.albarakaDefaultVerificationMode = body.albarakaDefaultVerificationMode;
+    }
+
     const existing = await getOrCreateSettings();
     const saved = await prisma.globalSettings.update({
       where: { id: existing.id },
       data: updateData,
-      select: { suggestedTeamSupport: true, teamSupportEnabled: true, cartUpsell: true, payforEnabled: true, payforSaudiRoutingEnabled: true, mainGateway: true, allowAnyAmount: true, minDonation: true },
+      select: { suggestedTeamSupport: true, teamSupportEnabled: true, cartUpsell: true, payforEnabled: true, payforSaudiRoutingEnabled: true, mainGateway: true, allowAnyAmount: true, minDonation: true, albarakaDefaultVerificationMode: true },
     });
 
     // Gateway settings decide where every new donation's money goes, so each
@@ -203,7 +221,9 @@ export async function PUT(request: NextRequest) {
     const beforeAnyAmount = existing.allowAnyAmount === true;
     const afterAnyAmount = saved.allowAnyAmount === true;
     const beforeMin = JSON.stringify(parseMinDonation(existing.minDonation)), afterMin = JSON.stringify(parseMinDonation(saved.minDonation));
-    if (session && (beforeGateway !== afterGateway || beforePayfor !== afterPayfor || beforeAnyAmount !== afterAnyAmount || beforeMin !== afterMin || existing.payforSaudiRoutingEnabled !== saved.payforSaudiRoutingEnabled)) {
+    const beforeAlbarakaMode = parseAlbarakaDefaultMode(existing.albarakaDefaultVerificationMode);
+    const afterAlbarakaMode = parseAlbarakaDefaultMode(saved.albarakaDefaultVerificationMode);
+    if (session && (beforeGateway !== afterGateway || beforePayfor !== afterPayfor || beforeAnyAmount !== afterAnyAmount || beforeMin !== afterMin || existing.payforSaudiRoutingEnabled !== saved.payforSaudiRoutingEnabled || beforeAlbarakaMode !== afterAlbarakaMode)) {
       const actor = auditActorFromDashboardSession(session);
       const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) || null : null;
       const parts: string[] = [];
@@ -212,12 +232,13 @@ export async function PUT(request: NextRequest) {
       if (beforePayfor !== afterPayfor) parts.push(`PayFor ${afterPayfor ? "مفعّل" : "معطّل"} (كان ${beforePayfor ? "مفعّلًا" : "معطّلًا"})`);
       if (beforeMin !== afterMin) { const m = parseMinDonation(saved.minDonation); parts.push(`الحد الأدنى للتبرع: ${m.usd} USD${Object.keys(m.byCurrency).length ? " · " + Object.entries(m.byCurrency).map(([c, a]) => `${a} ${c}`).join("، ") : ""}`); }
       if (beforeAnyAmount !== afterAnyAmount) parts.push(`مبلغ التبرع: ${afterAnyAmount ? "أي مبلغ بعملة المتبرع" : "الحد الأدنى حسب الإعداد"}`);
+      if (beforeAlbarakaMode !== afterAlbarakaMode) parts.push(`افتراضي التحقق في بنك البركة (دفعة واحدة) من ${beforeAlbarakaMode} إلى ${afterAlbarakaMode}`);
       await writeAuditLog({
         ...actor,
         stream: "TEAM",
         action: "PAYMENT_GATEWAY_UPDATE",
         messageAr: `${actor.actorName ?? "مسؤول"} غيّر إعدادات الدفع: ${parts.join("، ")}${reason ? `  السبب: ${reason}` : ""}`,
-        messageEn: `${actor.actorName ?? "Admin"} changed payment settings: gateway ${beforeGateway} → ${afterGateway}, PayFor ${beforePayfor} → ${afterPayfor}, allow any amount ${beforeAnyAmount} → ${afterAnyAmount}`,
+        messageEn: `${actor.actorName ?? "Admin"} changed payment settings: gateway ${beforeGateway} → ${afterGateway}, PayFor ${beforePayfor} → ${afterPayfor}, allow any amount ${beforeAnyAmount} → ${afterAnyAmount}, Albaraka one-time default ${beforeAlbarakaMode} → ${afterAlbarakaMode}`,
         entityType: "GlobalSettings",
         entityId: existing.id,
         metadata: {
@@ -229,6 +250,8 @@ export async function PUT(request: NextRequest) {
           newPayforEnabled: afterPayfor,
           oldAllowAnyAmount: beforeAnyAmount,
           newAllowAnyAmount: afterAnyAmount,
+          oldAlbarakaDefaultVerificationMode: beforeAlbarakaMode,
+          newAlbarakaDefaultVerificationMode: afterAlbarakaMode,
           reason,
         },
       });
@@ -243,6 +266,7 @@ export async function PUT(request: NextRequest) {
       mainGateway: parseMainGateway(saved.mainGateway),
       allowAnyAmount: saved.allowAnyAmount === true,
       minDonation: parseMinDonation(saved.minDonation),
+      albarakaDefaultVerificationMode: afterAlbarakaMode,
     });
   } catch (e) {
     console.error("Error updating global settings:", e);

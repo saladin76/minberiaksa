@@ -719,8 +719,8 @@
     "verificationSecure": "银行验证",
     "verificationSecureHelp": "可能需要验证码",
     "verificationRequired": "请选择一种支付方式以继续。",
-    "verificationSecureOptIn": "我希望使用银行验证（3D Secure）",
-    "verificationOptionalHelp": "默认使用直接支付。选择此项可通过银行验证。",
+    "verificationSecureOptIn": "无需额外验证，直接支付",
+    "verificationOptionalHelp": "为保障您的安全，默认使用银行验证（3D Secure）。如果您更倾向于不经过额外步骤直接支付，请选择此项。",
     "autofilledFromAccount": "已根据您的账户填写"
   },
   "certificates": {

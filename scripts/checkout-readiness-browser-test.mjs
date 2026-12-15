@@ -98,12 +98,12 @@ try {
    await page.locator("#checkout-cardNumber").waitFor();
    const submit=page.locator(".pay-form button[type=submit]");
    const before=requests.length;
-   assert.equal(await page.locator('#albaraka-3d').isChecked(),false,"3D is an optional checkbox");
-   assert.equal(await page.locator('#albaraka-3d').getAttribute('type'),'checkbox');
+   assert.equal(await page.locator('#albaraka-2d').isChecked(),false,"2D is an optional opt-out checkbox; 3D is the default");
+   assert.equal(await page.locator('#albaraka-2d').getAttribute('type'),'checkbox');
    assert.equal(await submit.isDisabled(),false,"missing fields remain actionable so validation can explain them");
    assert.equal(requests.length,before);
    const mode=width===390?"2D":"3D";
-   if(mode==="3D") await page.locator('#albaraka-3d').check();
+   if(mode==="2D") await page.locator('#albaraka-2d').check();
    assert.equal(requests.length,before,"choosing a mode must not create an order or contact a bank");
    assert.equal(await page.locator('.ab-verification-option').count(),1);
    checks++;
@@ -260,7 +260,7 @@ try {
 
  // Imported signed-in accounts must still correct required contact data.
  const page=await browser.newPage();await page.route("https://**/*",route=>route.abort());await page.goto(origin+"/?lang=en&signed=1");await page.locator("#checkout-cardNumber").waitFor();
- await page.locator("#albaraka-3d").uncheck();await page.locator(".pay-form button[type=submit]").click();await page.locator('#checkout-email[aria-invalid="true"]').waitFor();assert.equal(await page.evaluate(()=>document.activeElement.id),"checkout-email");checks++;await page.close();
+ await page.locator("#albaraka-2d").uncheck();await page.locator(".pay-form button[type=submit]").click();await page.locator('#checkout-email[aria-invalid="true"]').waitFor();assert.equal(await page.evaluate(()=>document.activeElement.id),"checkout-email");checks++;await page.close();
  for(const frequency of ["daily","monthly","friday"]){
   const page=await browser.newPage();await page.route("https://**/*",route=>route.abort());await page.goto(origin+"/?lang=ar&frequency="+frequency);await page.locator("#checkout-cardNumber").waitFor();
   assert.equal(await page.locator('input[name="albaraka-verification"]').count(),1,"recurring checkout explains its fixed 2D route");assert.equal(await page.locator("#albaraka-2d").isChecked(),true);assert.equal(await page.locator("#albaraka-2d").isDisabled(),true);checks++;await page.close();
@@ -271,7 +271,7 @@ try {
   if(query.includes("payfor")) {
    await page.locator("#checkout-cardNumber").waitFor();assert.equal(await page.locator("#albaraka-3d").isChecked(),true);assert.equal(await page.locator("#albaraka-3d").isDisabled(),true);assert.equal(await page.locator("#albaraka-2d").count(),0);
   } else {
-   await page.locator("#albaraka-3d").waitFor();assert.equal(await page.locator("#albaraka-3d").isChecked(),false);await page.locator("#checkout-cardNumber").waitFor();await page.locator("#albaraka-3d").check();assert.equal(await page.locator("#checkout-cardNumber").count(),0);await page.locator("#albaraka-3d").uncheck();await page.locator("#checkout-cardNumber").waitFor();
+   await page.locator("#albaraka-2d").waitFor();assert.equal(await page.locator("#albaraka-2d").isChecked(),false);assert.equal(await page.locator("#checkout-cardNumber").count(),0);await page.locator("#albaraka-2d").check();await page.locator("#checkout-cardNumber").waitFor();await page.locator("#albaraka-2d").uncheck();assert.equal(await page.locator("#checkout-cardNumber").count(),0);
   }
   checks++;await page.close();
  }
@@ -302,7 +302,7 @@ try {
   await page.goto(origin+"/?lang=en&signed=1&prefilled=1");await page.locator("#checkout-cardNumber").waitFor();
    assert.equal((await page.locator("#checkout-phone").inputValue()).replace(/\D/g,""),"905550000000","saved donor phone prefill");
    assert.equal(await page.locator("#checkout-email").inputValue(),"saved@example.invalid","saved donor email prefill");
-  await page.locator("#albaraka-3d").uncheck();await page.locator("#checkout-email").fill("fixture@example.invalid");
+  await page.locator("#albaraka-2d").uncheck();await page.locator("#checkout-email").fill("fixture@example.invalid");
   const donorPhoneInput=page.locator("#checkout-phone");
   const phoneTrace=[["initial",await donorPhoneInput.inputValue()]];
   await donorPhoneInput.fill("+90");phoneTrace.push(["afterFill",await donorPhoneInput.inputValue()]);
@@ -365,7 +365,7 @@ try {
   await page.goto(origin+"/?lang=en&saudi=1&payfor=1");await page.locator("#checkout-cardNumber").waitFor();
   await page.locator("#checkout-firstName").fill("Fixture Donor");await page.locator("#checkout-email").fill("fixture@example.invalid");
   await page.locator("#checkout-phone").fill("+966");await page.locator("#checkout-phone").press("End");await page.locator("#checkout-phone").pressSequentially("501234567");await page.locator("#checkout-phone").blur();
-  if(correction)await page.locator("#albaraka-3d").uncheck();else await page.waitForFunction(()=>document.querySelector("#albaraka-3d")?.matches(":disabled"));
+  if(correction)await page.locator("#albaraka-2d").check();else await page.waitForFunction(()=>document.querySelector("#albaraka-3d")?.matches(":disabled"));
   await page.locator("#checkout-cardNumber").fill("4111111111111111");await page.locator("#checkout-cardExpiry").fill("1239");await page.locator("#checkout-cardCvc").fill("123");await page.locator('#card-fields input[autocomplete="cc-name"]').fill("Fixture Donor");
   await page.locator(".pay-form button[type=submit]").click();
   if(correction){await page.waitForFunction(()=>document.querySelector("#albaraka-3d")?.matches(":disabled"));assert.equal(orderAttempts,1);assert.equal(await page.evaluate(()=>window.fixtureSubmissions.length),0);await page.locator("#checkout-cardCvc").fill("123");await page.locator(".pay-form button[type=submit]").click();}

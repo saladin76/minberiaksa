@@ -29,6 +29,7 @@ type SettingsResponse = {
   albarakaConfigured?: boolean;
   albarakaRecurringReady?: boolean;
   albarakaUseOOS?: boolean;
+  albarakaDefaultVerificationMode?: "2D" | "3D";
   allowAnyAmount?: boolean;
 };
 
@@ -75,6 +76,8 @@ export default function PaymentGatewaysPage() {
   const [albarakaConfigured, setAlbarakaConfigured] = useState(true);
   const [albarakaRecurringReady, setAlbarakaRecurringReady] = useState(false);
   const [albarakaUseOOS, setAlbarakaUseOOS] = useState(false);
+  const [albarakaDefaultMode, setAlbarakaDefaultMode] = useState<"2D" | "3D">("3D");
+  const [savingAlbarakaDefaultMode, setSavingAlbarakaDefaultMode] = useState(false);
   const [allowAnyAmount, setAllowAnyAmount] = useState(false);
   const [savingAnyAmount, setSavingAnyAmount] = useState(false);
   // Minimum donation: a USD base and fixed figures for chosen currencies.
@@ -96,6 +99,7 @@ export default function PaymentGatewaysPage() {
         setAlbarakaConfigured(res.data?.albarakaConfigured === true);
         setAlbarakaRecurringReady(res.data?.albarakaRecurringReady === true);
         setAlbarakaUseOOS(res.data?.albarakaUseOOS === true);
+        setAlbarakaDefaultMode(res.data?.albarakaDefaultVerificationMode === "2D" ? "2D" : "3D");
         setAllowAnyAmount(res.data?.allowAnyAmount === true);
         const min = (res.data as { minDonation?: { usd?: number; byCurrency?: Record<string, number> } })?.minDonation;
         setMinUsd(String(min?.usd ?? 1));
@@ -173,6 +177,32 @@ export default function PaymentGatewaysPage() {
       toast.error(errorMessage(e, dt("تعذّر حفظ الإعداد")));
     } finally {
       setSavingPayfor(false);
+    }
+  };
+
+  const handleToggleAlbarakaDefaultMode = async (next: "2D" | "3D") => {
+    if (loading || loadError || savingAlbarakaDefaultMode || next === albarakaDefaultMode) return;
+    const reason = confirmPaymentChange(
+      next === "2D"
+        ? dt("افتراضي التحقق في بنك البركة لمرة واحدة: دفع مباشر (2D). سيظل بإمكان المتبرع اختيار التحقق البنكي (3D) من المربع.")
+        : dt("افتراضي التحقق في بنك البركة لمرة واحدة: التحقق البنكي (3D). سيظل بإمكان المتبرع اختيار الدفع المباشر (2D) من المربع.")
+    );
+    if (reason === null) return;
+    const prev = albarakaDefaultMode;
+    setAlbarakaDefaultMode(next);
+    setSavingAlbarakaDefaultMode(true);
+    try {
+      await axios.put("/api/global-settings", { albarakaDefaultVerificationMode: next, reason });
+      toast.success(
+        next === "2D"
+          ? dt("أصبح الدفع المباشر (2D) هو الافتراضي لبنك البركة")
+          : dt("أصبح التحقق البنكي (3D) هو الافتراضي لبنك البركة")
+      );
+    } catch (e) {
+      setAlbarakaDefaultMode(prev);
+      toast.error(errorMessage(e, dt("تعذّر حفظ الإعداد")));
+    } finally {
+      setSavingAlbarakaDefaultMode(false);
     }
   };
 
@@ -402,6 +432,36 @@ export default function PaymentGatewaysPage() {
                     checked={payforEnabled}
                     disabled={savingPayfor}
                     onCheckedChange={handleTogglePayfor}
+                  />
+                </div>
+              </div>
+            </Card>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold text-gray-900">{dt("افتراضي التحقق في بنك البركة (دفعة واحدة)")}</h2>
+            <Card className="p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <div className="rounded-full bg-amber-50 p-2 text-amber-700">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-gray-900">
+                      {dt("الدفع المباشر (2D) بدل التحقق البنكي (3D)")}</h3>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {dt("يتحكم فقط في الافتراضي الظاهر للمتبرع عند الدفع لمرة واحدة ببنك البركة؛ يظل بإمكانه تغييره بنفسه من المربع في صفحة الدفع. لا يؤثر على التبرعات الدورية (الشهرية) ولا على PayFor  زراعت كاتيليم، وتبقى كلاهما على حالتهما الحالية دائمًا.")}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {savingAlbarakaDefaultMode && (
+                    <Loader2 className="w-4 h-4 animate-spin text-gray-400" />
+                  )}
+                  <Switch
+                    aria-label={dt("الافتراضي: دفع مباشر (2D) بدل التحقق البنكي (3D)")}
+                    checked={albarakaDefaultMode === "2D"}
+                    disabled={savingAlbarakaDefaultMode}
+                    onCheckedChange={(on) => void handleToggleAlbarakaDefaultMode(on ? "2D" : "3D")}
                   />
                 </div>
               </div>

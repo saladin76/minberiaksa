@@ -268,6 +268,21 @@ model User {
   messages             Message[]
   creditCards          CreditCard[]
   communicationProfile DonorCommunicationProfile?
+
+  /// Speeds up the donors page's "registered account count" card
+  /// (`registeredDonorsTotalCached` in app/api/users/route.ts): a `role=DONOR
+  /// AND registeredAt set` scan was taking ~10s on a cold cache over ~24k
+  /// donor rows (dashboard audit, 2026-12-13). This covers the membership
+  /// check's fastest-to-evaluate branch (a real `registeredAt`); the password
+  /// and accounts-relation branches of `donorAccountWhere("MEMBER")` still
+  /// fall back to a collection scan for rows with no `registeredAt`, so this
+  /// is a partial, low-risk improvement, not a full fix  the complete fix is
+  /// a denormalized `isMemberDonor` flag set at write time, which needs its
+  /// own backfill migration and is left for a separate, supervised PR.
+  /// NOTE: adding this to the schema does not change production by itself;
+  /// it still needs `prisma db push` / a migration run against the live
+  /// database, which this session has no access to run.
+  @@index([role, registeredAt])
 }
 
 /**
@@ -2071,6 +2086,11 @@ model GlobalSettings {
   /// Main card gateway: "STRIPE" or "ALBARAKA". Handles every case PayFor doesn't
   /// take, except monthly subscriptions which always run on Stripe.
   mainGateway          String   @default("STRIPE")
+  /// One-time Albaraka checkout only (2026-12-14): "3D" or "2D", the default
+  /// security mode offered to the donor before they opt out via the
+  /// checkbox. Recurring/monthly Albaraka plans always use "2D" and ignore
+  /// this field entirely (see lib/donations/albaraka-checkout-mode.ts).
+  albarakaDefaultVerificationMode String @default("3D")
   /// Donation amounts. Off (default): every donation line is worth at least
   /// one US dollar  the basket and checkout refuse less, and so does the
   /// order API. On: any positive amount in the donor's own currency is taken
@@ -3102,28 +3122,10 @@ model CommunicationContactFrequency {
   reservationToken String?
 }
 
-model GoogleSearchPlan {
-  workLeaseToken String?
-  workLeaseUntil DateTime?
-  id String @id @default(auto()) @map("_id") @db.ObjectId
-  connectionId String @db.ObjectId
-  title String
-  status String @default("DRAFT")
-  version Int @default(1)
-  request Json
-  proposal Json
-  evidence Json
-  resources Json?
-  lastError String?
-  automationEnabled Boolean @default(false)
-  automationPolicy Json?
-  lastReviewAt DateTime?
-  createdBy String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  @@index([connectionId, createdAt])
-  @@index([automationEnabled, lastReviewAt])
-}
+// GoogleSearchPlan (مساعد حملات البحث's own model) removed 2026-12-13 along
+// with the rest of that feature  see lib/dashboard/nav-config.ts. Its Mongo
+// collection is left in place (harmless, unused) since this session has no
+// database access to drop it.
 
 model VideoTranslation {
   id      String @id @default(auto()) @map("_id") @db.ObjectId

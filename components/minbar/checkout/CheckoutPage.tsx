@@ -123,7 +123,10 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
   useHealLegacyRows(items, replace, hydrated);
 
   const [method, setMethod] = useState<PaymentMethod>("card");
-  const [verificationMode, setVerificationMode] = useState<AlbarakaCheckoutMode>("2D");
+  // 2026-12-13: one-time Albaraka donations now default to 3D Secure (owner
+  // decision); the donor can still opt out to 2D via AlbarakaVerificationChoice.
+  // Recurring plans are untouched  see albarakaSecurityMode below, still "2D".
+  const [verificationMode, setVerificationMode] = useState<AlbarakaCheckoutMode>("3D");
   const [firstName, setFirstName] = useState(donor?.firstName ?? "");
   const [lastName, setLastName] = useState(donor?.lastName ?? "");
   const [email, setEmail] = useState(donor?.email ?? "");
@@ -198,9 +201,14 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
     payforEnabled: boolean;
     payforSaudiRoutingEnabled: boolean;
     albarakaUseOOS: boolean;
+    albarakaDefaultVerificationMode: AlbarakaCheckoutMode;
     albarakaConfigured: boolean;
     albarakaRecurringReady: boolean;
   } | null>(null);
+  // Whether the donor has touched the one-time verification checkbox
+  // themselves  once true, the admin-configured default fetched below must
+  // not silently override their choice.
+  const verificationModeDirty = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -208,14 +216,23 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
       .then((settings) => {
         if (!live || !settings) return;
         setTeamSupportEnabled(settings.teamSupportEnabled);
+        // Older/mocked callers of fetchGlobalSettings() may not return this
+        // field at all; never let a missing value collapse the donor's
+        // one-time checkbox to an unset/falsy mode.
+        const defaultMode: AlbarakaCheckoutMode = settings.albarakaDefaultVerificationMode === "2D" ? "2D" : "3D";
         setGatewayConfig({
           mainGateway: settings.mainGateway,
           payforEnabled: settings.payforEnabled,
           payforSaudiRoutingEnabled: settings.payforSaudiRoutingEnabled === true,
           albarakaUseOOS: settings.albarakaUseOOS,
+          albarakaDefaultVerificationMode: defaultMode,
           albarakaConfigured: settings.albarakaConfigured,
           albarakaRecurringReady: settings.albarakaRecurringReady === true,
         });
+        // The checkbox already rendered with the hardcoded "3D" fallback; once
+        // the real admin-configured default arrives, apply it  but only if
+        // the donor hasn't already picked something themselves.
+        if (!verificationModeDirty.current) setVerificationMode(defaultMode);
       })
       .catch(() => {
         /* The order can still be created; the rail resolves to the default. */
@@ -355,7 +372,16 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
     return () => abort.abort();
   }, [session?.user?.id, gateway, needsOwnCardForm]);
   const requiresVerificationChoice = method === "card" && gateway === "ALBARAKA" && !planFrequency;
-  useEffect(() => { setVerificationMode("2D"); }, [planFrequency]);
+  // Resets the one-time checkbox to the admin-configured default (dashboard →
+  // General → Payment gateways; "3D" until that setting has loaded) whenever
+  // the frequency selection changes, e.g. switching back from a recurring
+  // plan to a one-time donation. Also clears the dirty flag, so the fetched
+  // setting (if it arrives after this reset) is allowed to apply again.
+  useEffect(() => {
+    verificationModeDirty.current = false;
+    setVerificationMode(gatewayConfig?.albarakaDefaultVerificationMode ?? "3D");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planFrequency]);
   const selectedBank = banks.find((b) => b.id === bankId) ?? banks[0];
 
   /* A transfer is one act by the donor; nothing can be charged again next
@@ -1085,7 +1111,7 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
               <div className="flex justify-between gap-3 border-t pt-3 text-lg font-bold"><span>{tCart("totalForCurrency", { currency })}</span><b dir="ltr">{pricingReady ? money.formatLocal(payableDisplayTotal, { maximumFractionDigits: 2 }) : tSystem("processing")}</b></div>
             </section>
             {method === "card" && (currency === "USD" || inLocal) ? <PaymentCurrencyNotice gateway={gateway} currency={currency} amount={payableDisplayTotal} phone={phone} /> : null}
-            {requiresVerificationChoice ? <AlbarakaVerificationChoice value={verificationMode} onChange={setVerificationMode} disabled={submitting} invalid={!verificationMode && error === t("verificationRequired")} /> : method === "card" && (gateway === "PAYFOR" || (gateway === "ALBARAKA" && planFrequency)) ? <AlbarakaVerificationChoice value={gateway === "PAYFOR" ? "3D" : albarakaSecurityMode} onChange={() => {}} fixed /> : null}
+            {requiresVerificationChoice ? <AlbarakaVerificationChoice value={verificationMode} onChange={(next) => { verificationModeDirty.current = true; setVerificationMode(next); }} disabled={submitting} invalid={!verificationMode && error === t("verificationRequired")} /> : method === "card" && (gateway === "PAYFOR" || (gateway === "ALBARAKA" && planFrequency)) ? <AlbarakaVerificationChoice value={gateway === "PAYFOR" ? "3D" : albarakaSecurityMode} onChange={() => {}} fixed /> : null}
 
             {belowMinimum ? (
               <div role="alert" style={{ display: "grid", gap: 6, fontSize: 13, lineHeight: 1.7, fontWeight: 800, color: "var(--red)", padding: "10px 12px", background: "rgba(169,52,40,.06)", border: "1px solid rgba(169,52,40,.3)", borderRadius: 8 }}>

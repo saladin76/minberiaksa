@@ -719,8 +719,8 @@
     "verificationSecure": "Bankverificatie",
     "verificationSecureHelp": "Een code kan nodig zijn",
     "verificationRequired": "Kies een betaaloptie om door te gaan.",
-    "verificationSecureOptIn": "Ik wil bankverificatie gebruiken (3D Secure)",
-    "verificationOptionalHelp": "Direct betalen is de standaard. Kies deze optie voor verificatie via de bank.",
+    "verificationSecureOptIn": "Rechtstreeks betalen zonder extra verificatie",
+    "verificationOptionalHelp": "Bankverificatie (3D Secure) is standaard voor uw bescherming. Kies deze optie als u liever rechtstreeks betaalt zonder de extra stap.",
     "autofilledFromAccount": "Ingevuld vanuit uw account"
   },
   "certificates": {

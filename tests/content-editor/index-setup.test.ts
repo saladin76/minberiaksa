@@ -62,7 +62,8 @@ async function runSetup(
 test("explicit production index setup runs on the VPS without Vercel variables", async () => {
   const result = await runSetup(["--production"]);
   assert.equal(result.clients, 1);
-  assert.equal(result.commands.filter((command) => "createIndexes" in command).length, 62);
+  // 2026-12-13: +1 for the new User(role, registeredAt) index (donors-count perf).
+  assert.equal(result.commands.filter((command) => "createIndexes" in command).length, 63);
   assert.equal(result.disconnects, 1);
   assert.equal(result.exitCode, undefined);
   const created = result.commands.filter(command => "createIndexes" in command);
@@ -81,7 +82,7 @@ test("production index setup skips Vercel previews without opening the database"
 
 test("production index setup still runs on Vercel production", async () => {
   const result = await runSetup(["--production"], { VERCEL: "1", VERCEL_ENV: "production" });
-  assert.equal(result.commands.filter((command) => "createIndexes" in command).length, 62);
+  assert.equal(result.commands.filter((command) => "createIndexes" in command).length, 63);
   assert.equal(result.disconnects, 1);
 });
 
