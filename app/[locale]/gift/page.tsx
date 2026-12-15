@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { buildManagedPageMetadata } from "@/lib/content-editor/page-seo";
 import { notFound } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { getTranslations } from "next-intl/server";
@@ -16,7 +17,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "giftPage" });
   const settings = await publicGiftSettings();
-  return { title: t("metaTitle"), description: t("metaDescription"), robots: settings.enabled ? undefined : { index: false, follow: false } };
+  const robots = settings.enabled ? undefined : { index: false, follow: false };
+  const meta = await buildManagedPageMetadata("gift", locale, { title: t("metaTitle"), description: t("metaDescription"), path: "/gift" });
+  return robots ? { ...meta, robots } : meta;
 }
 
 const pick = (text: { ar: string; en: string; tr: string }, locale: string) => (locale === "ar" ? text.ar : locale === "tr" ? text.tr || text.en || text.ar : text.en || text.ar);

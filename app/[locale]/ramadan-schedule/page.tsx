@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { buildManagedPageMetadata } from "@/lib/content-editor/page-seo";
+import { slugFor } from "@/lib/minbar/routes";
 import { notFound } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { getTranslations } from "next-intl/server";
@@ -15,7 +17,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "ramadan" });
   const settings = await publicRamadanSettings();
-  return { title: t("metaTitle"), description: t("metaDescription"), robots: settings.enabled ? undefined : { index: false, follow: false } };
+  const robots = settings.enabled ? undefined : { index: false, follow: false };
+  const meta = await buildManagedPageMetadata("ramadanSchedule", locale, { title: t("metaTitle"), description: t("metaDescription"), path: `/${slugFor("ramadanSchedule", locale)}` });
+  return robots ? { ...meta, robots } : meta;
 }
 
 /**

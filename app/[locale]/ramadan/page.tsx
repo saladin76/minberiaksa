@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { buildManagedPageMetadata } from "@/lib/content-editor/page-seo";
 import { notFound } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { getTranslations } from "next-intl/server";
@@ -19,7 +20,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "ramadanLanding" });
   const landing = await publicRamadanLandingSettings();
-  return { title: t("metaTitle"), description: t("metaDescription"), robots: landing.enabled ? undefined : { index: false, follow: false } };
+  const robots = landing.enabled ? undefined : { index: false, follow: false };
+  const meta = await buildManagedPageMetadata("ramadanLanding", locale, { title: t("metaTitle"), description: t("metaDescription"), path: "/ramadan" });
+  return robots ? { ...meta, robots } : meta;
 }
 
 /**
