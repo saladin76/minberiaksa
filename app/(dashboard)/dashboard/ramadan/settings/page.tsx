@@ -74,6 +74,8 @@ export default function RamadanSettingsPage() {
           <label className="flex items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={draft.homeSection} onChange={event => set("homeSection", event.target.checked)} />{dt("إظهار قسم جدولة رمضان في الصفحة الرئيسية")}</label>
           <label className="flex items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={draft.campaignsBanner} onChange={event => set("campaignsBanner", event.target.checked)} />{dt("إظهار بنر جدولة رمضان أعلى صفحة المشاريع")}</label>
           <p className="text-xs text-slate-500">{dt("لا تظهر للزوار إلا والخدمة مفعّلة أيضًا.")}</p>
+          <label className="flex items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={draft.projectsHeroEnabled} onChange={event => set("projectsHeroEnabled", event.target.checked)} />{dt("إظهار كاروسيل صور المشاريع (البنر الأصلي أعلى صفحة المشاريع)")}</label>
+          <p className="text-xs text-slate-500">{dt("أوقفه عند تفعيل بنر جدولة رمضان أعلاه لتفادي تكرار البنرات فوق بعضها. لا علاقة له بتفعيل خدمة جدولة رمضان نفسها.")}</p>
         </div>
       </Card>
       <Card className="space-y-4 p-5"><h2 className="text-lg font-bold">{dt("شهر رمضان")}</h2>

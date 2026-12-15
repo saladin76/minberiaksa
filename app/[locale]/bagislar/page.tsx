@@ -78,7 +78,14 @@ export default async function Projects({ params }: Props) {
      with no photograph is a dark rectangle, which is worse than one slide
      fewer. A small bounded fetch (not the whole catalogue) is enough to find
      four with a photo. */
-  const slides: ProjectSlide[] = curated.length
+  // Its own switch too (dashboard  جدولة رمضان  "إظهار كاروسيل صور
+  // المشاريع"): lets an admin hide this carousel entirely, e.g. while the
+  // Ramadan banner above is on, so the two don't stack. Defaults to on and is
+  // independent of the Ramadan service being enabled at all.
+  const projectsHeroEnabled = ramadan?.projectsHeroEnabled !== false;
+  const slides: ProjectSlide[] = !projectsHeroEnabled
+    ? []
+    : curated.length
     ? curated
         .filter((slide) => slide.image)
         .map((slide) => ({ title: slide.title, image: slide.image, href: slide.href || "#all" }))

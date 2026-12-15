@@ -30,6 +30,18 @@ test("a stored homeBanner key from before its removal (2026-12-12) is dropped, n
   assert.equal(s.homeSection, true);
 });
 
+test("an unknown stored key (e.g. from a newer build, mid rolling-deploy or after a rollback) is dropped, not rejected", () => {
+  const s = parseRamadanSettings({ enabled: true, hijriYear: 1448, startDate: "2027-02-08", startConfirmed: false, amounts: [20], byCurrency: {}, projectIds: ["6aa2eb31817054fc3dd6b294"], doubleLast10: true, someFutureField: "whatever" });
+  assert.equal((s as Record<string, unknown>).someFutureField, undefined);
+  assert.equal(s.projectsHeroEnabled, true, "missing key still defaults, same as any other newly added field");
+});
+
+test("the admin PUT body schema still rejects an unknown key (it's almost certainly a client bug, unlike a stored document)", async () => {
+  const { ramadanSettingsSchema } = await import("../../lib/minbar/ramadan-settings-validation");
+  const result = ramadanSettingsSchema.safeParse({ enabled: true, hijriYear: 1448, startDate: "2027-02-08", startConfirmed: false, amounts: [20], byCurrency: {}, projectIds: ["6aa2eb31817054fc3dd6b294"], doubleLast10: true, homeSection: false, campaignsBanner: false, projectsHeroEnabled: true, notAField: 1 });
+  assert.equal(result.success, false);
+});
+
 test("homepage: section renders only behind its own switch, and the homepage banner toggle is gone", async () => {
   const fs = await import("node:fs");
   const page = fs.readFileSync("app/[locale]/page.tsx", "utf8");
@@ -56,4 +68,17 @@ test("projects (bagislar) page: hero banner renders behind its own campaignsBann
   assert.match(page, /showRamadanBanner = Boolean\(ramadan\?\.enabled && ramadan\.campaignsBanner\)/);
   assert.doesNotMatch(page, /ramadan\.homeBanner/);
   assert.match(page, /<RamadanHomeBanner/);
+});
+
+test("saveRamadanSettings omits projectsHeroEnabled from the stored document while it's at its default", async () => {
+  // Regression test for the 2026-12-14 review finding: a build from before this
+  // field existed reads the stored document with a `.strict()` schema (see the
+  // two tests above). Writing the field unconditionally on every save would
+  // make such a build fail to read ANY document saved after this field shipped
+  // not only one where the admin actually touched the new switch. Until no
+  // build without this field can still be serving, the field must be left out
+  // of the stored document unless it diverges from its default.
+  const fs = await import("node:fs");
+  const service = fs.readFileSync("lib/minbar/ramadan-settings-service.ts", "utf8");
+  assert.match(service, /projectsHeroEnabled === DEFAULT_RAMADAN_SETTINGS\.projectsHeroEnabled \? rest : settings/);
 });
