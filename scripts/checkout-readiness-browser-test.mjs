@@ -98,12 +98,12 @@ try {
    await page.locator("#checkout-cardNumber").waitFor();
    const submit=page.locator(".pay-form button[type=submit]");
    const before=requests.length;
-   assert.equal(await page.locator('#albaraka-3d').isChecked(),false,"3D is an optional checkbox");
+   assert.equal(await page.locator('#albaraka-3d').isChecked(),true,"3D Secure is now the default; 2D is the opt-out");
    assert.equal(await page.locator('#albaraka-3d').getAttribute('type'),'checkbox');
    assert.equal(await submit.isDisabled(),false,"missing fields remain actionable so validation can explain them");
    assert.equal(requests.length,before);
    const mode=width===390?"2D":"3D";
-   if(mode==="3D") await page.locator('#albaraka-3d').check();
+   if(mode==="2D") await page.locator('#albaraka-3d').uncheck();
    assert.equal(requests.length,before,"choosing a mode must not create an order or contact a bank");
    assert.equal(await page.locator('.ab-verification-option').count(),1);
    checks++;
@@ -271,7 +271,7 @@ try {
   if(query.includes("payfor")) {
    await page.locator("#checkout-cardNumber").waitFor();assert.equal(await page.locator("#albaraka-3d").isChecked(),true);assert.equal(await page.locator("#albaraka-3d").isDisabled(),true);assert.equal(await page.locator("#albaraka-2d").count(),0);
   } else {
-   await page.locator("#albaraka-3d").waitFor();assert.equal(await page.locator("#albaraka-3d").isChecked(),false);await page.locator("#checkout-cardNumber").waitFor();await page.locator("#albaraka-3d").check();assert.equal(await page.locator("#checkout-cardNumber").count(),0);await page.locator("#albaraka-3d").uncheck();await page.locator("#checkout-cardNumber").waitFor();
+   await page.locator("#albaraka-3d").waitFor();assert.equal(await page.locator("#albaraka-3d").isChecked(),true,"3D Secure is now the default");assert.equal(await page.locator("#checkout-cardNumber").count(),0);await page.locator("#albaraka-3d").uncheck();await page.locator("#checkout-cardNumber").waitFor();await page.locator("#albaraka-3d").check();assert.equal(await page.locator("#checkout-cardNumber").count(),0);
   }
   checks++;await page.close();
  }

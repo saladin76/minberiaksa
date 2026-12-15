@@ -720,7 +720,7 @@
     "verificationSecureHelp": "कोड माँगा जा सकता है",
     "verificationRequired": "आगे बढ़ने के लिए भुगतान का एक विकल्प चुनें।",
     "verificationSecureOptIn": "मैं बैंक सत्यापन (3D Secure) चाहता हूँ",
-    "verificationOptionalHelp": "सीधा भुगतान डिफ़ॉल्ट है। बैंक के माध्यम से सत्यापन के लिए यह विकल्प चुनें।",
+    "verificationOptionalHelp": "अब बैंक सत्यापन (3D Secure) डिफ़ॉल्ट है। बिना सत्यापन के सीधे भुगतान करने के लिए इस विकल्प को अनचेक करें।",
     "autofilledFromAccount": "आपके खाते से भरा गया"
   },
   "certificates": {

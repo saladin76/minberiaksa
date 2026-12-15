@@ -720,7 +720,7 @@
     "verificationSecureHelp": "En kod kan krävas",
     "verificationRequired": "Välj ett betalningsalternativ för att fortsätta.",
     "verificationSecureOptIn": "Jag vill använda bankverifiering (3D Secure)",
-    "verificationOptionalHelp": "Direktbetalning är standard. Välj detta alternativ för verifiering via banken.",
+    "verificationOptionalHelp": "Bankverifiering (3D Secure) är nu standard. Avmarkera det här alternativet för att betala direkt utan verifiering.",
     "autofilledFromAccount": "Ifyllt från ditt konto"
   },
   "certificates": {
