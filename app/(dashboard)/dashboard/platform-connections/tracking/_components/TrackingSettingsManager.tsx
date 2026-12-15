@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useId } from "react";
 import axios from "axios";
 import { toast } from "react-hot-toast";
-import { Loader2, Save, TestTube2, RefreshCw, ExternalLink } from "lucide-react";
+import { Loader2, Save, TestTube2, RefreshCw, ExternalLink, Plus, Trash2 } from "lucide-react";
 import { normalizeClarityProjectId, clarityProjectDashboardUrl } from "@/lib/tracking/clarity-config";
 import { googleTagManagerId } from "@/lib/tracking/google-script-policy";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { dashDir, dashIntl, dt } from "@/lib/dashboard/i18n";
+import { EXTRA_PIXEL_PLATFORMS, EXTRA_PIXEL_PLATFORM_LABELS, MAX_EXTRA_PIXEL_NAME_LENGTH, isValidPixelId, parseExtraPixelsInput, type ExtraPixel, type ExtraPixelPlatform } from "@/lib/tracking/extra-pixels";
 
 type Platform = "meta" | "ga4" | "google_ads" | "tiktok" | "x";
 type SecretKey = "facebookAccessToken" | "gaApiSecret" | "tiktokAccessToken" | "xAccessToken";
@@ -45,6 +46,7 @@ type Settings = {
   xConversionEventId: string | null;
   xAdAccountId: string | null;
   xConversionsApiEnabled: boolean;
+  extraPixels: ExtraPixel[];
   facebookAccessTokenPresent: boolean;
   gaApiSecretPresent: boolean;
   gaServiceAccountJsonPresent: boolean;
@@ -98,6 +100,7 @@ const defaults: Settings = {
   xConversionEventId: null,
   xAdAccountId: null,
   xConversionsApiEnabled: false,
+  extraPixels: [],
   facebookAccessTokenPresent: false,
   gaApiSecretPresent: false,
   gaServiceAccountJsonPresent: false,
@@ -133,6 +136,54 @@ function Field({ label, value, onChange, placeholder, disabled = false }: { labe
 
 function Toggle({ label, checked, onChange, disabled = false }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return <label className="flex items-center gap-2 rounded-lg border p-2 text-xs"><input type="checkbox" disabled={disabled} checked={checked} onChange={(e) => onChange(e.target.checked)} />{label}</label>;
+}
+
+const PIXEL_ID_HINTS: Record<ExtraPixelPlatform, string> = {
+  meta: "1234567890123456",
+  tiktok: "C1ABCDEFGHIJ23456789",
+  x: "o1abc",
+};
+
+function newPixelKey() { return `px${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; }
+
+/** Any number of named browser pixels beside the primary one of each platform. */
+function ExtraPixelsCard({ pixels, onChange, disabled }: { pixels: ExtraPixel[]; onChange: (next: ExtraPixel[]) => void; disabled: boolean }) {
+  const update = (key: string, patch: Partial<ExtraPixel>) => onChange(pixels.map((p) => (p.id === key ? { ...p, ...patch } : p)));
+  const rowError = (pixel: ExtraPixel, index: number): string | null => {
+    const id = pixel.pixelId.trim();
+    if (!pixel.name.trim()) return dt("اكتب اسمًا للبكسل حتى تعرفه لاحقًا");
+    if (!id) return dt("أدخل معرّف البكسل");
+    if (!isValidPixelId(pixel.platform, id)) return dt("صيغة المعرّف غير صحيحة لهذه المنصة");
+    if (pixels.some((other, i) => i !== index && other.platform === pixel.platform && other.pixelId.trim().toLowerCase() === id.toLowerCase())) return dt("هذا البكسل مضاف مرتين");
+    return null;
+  };
+  const active = pixels.filter((p) => p.enabled).length;
+  return <Card role="region" aria-label={dt("بكسلات إضافية")}>
+    <CardHeader>
+      <CardTitle>{dt("بكسلات إضافية (عدد غير محدود)")}</CardTitle>
+      <CardDescription>{dt("أضف أي عدد من بكسلات Meta وTikTok وX إلى جانب البكسل الأساسي أعلاه، وسمِّ كل واحد لتعرف لأي حملة أو حساب يتبع. تعمل في متصفح الزائر وتستقبل نفس أحداث الموقع. الإرسال من الخادم (Conversions API) يبقى للبكسل الأساسي فقط لأنه الوحيد الذي له مفتاح.")}</CardDescription>
+    </CardHeader>
+    <CardContent className="space-y-3">
+      {pixels.length === 0 ? <p className="rounded-lg border border-dashed p-4 text-center text-xs text-slate-500">{dt("لا توجد بكسلات إضافية بعد.")}</p> : null}
+      {pixels.map((pixel, index) => {
+        const error = rowError(pixel, index);
+        return <div key={pixel.id} className="space-y-2 rounded-lg border p-3">
+          <div className="grid gap-3 md:grid-cols-[1.3fr_0.9fr_1.2fr_auto_auto] md:items-end">
+            <Field disabled={disabled} label={dt("اسم البكسل")} placeholder={dt("مثال: حملة رمضان - الخليج")} value={pixel.name} onChange={(v) => update(pixel.id, { name: v.slice(0, MAX_EXTRA_PIXEL_NAME_LENGTH) })} />
+            <div className="space-y-1.5"><Label className="text-xs text-slate-600">{dt("المنصة")}</Label><select disabled={disabled} className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs" value={pixel.platform} onChange={(e) => update(pixel.id, { platform: e.target.value as ExtraPixelPlatform })}>{EXTRA_PIXEL_PLATFORMS.map((platform) => <option key={platform} value={platform}>{EXTRA_PIXEL_PLATFORM_LABELS[platform]}</option>)}</select></div>
+            <Field disabled={disabled} label="Pixel ID" placeholder={PIXEL_ID_HINTS[pixel.platform]} value={pixel.pixelId} onChange={(v) => update(pixel.id, { pixelId: v.trim() })} />
+            <Toggle disabled={disabled} label={dt("مفعّل")} checked={pixel.enabled} onChange={(v) => update(pixel.id, { enabled: v })} />
+            <Button type="button" variant="outline" size="icon" disabled={disabled} aria-label={dt("حذف البكسل")} onClick={() => onChange(pixels.filter((p) => p.id !== pixel.id))}><Trash2 className="h-4 w-4 text-rose-600" /></Button>
+          </div>
+          {error ? <p role="alert" className="text-xs text-rose-600">{error}</p> : null}
+        </div>;
+      })}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button type="button" variant="outline" disabled={disabled} className="gap-2" onClick={() => onChange([...pixels, { id: newPixelKey(), platform: "meta", pixelId: "", name: "", enabled: true }])}><Plus className="h-4 w-4" />{dt("إضافة بكسل")}</Button>
+        <span className="text-xs text-slate-500">{dt("المفعّل")}: {active} / {pixels.length}</span>
+      </div>
+    </CardContent>
+  </Card>;
 }
 
 function Status({ label, status }: { label: string; status: string }) {
@@ -224,11 +275,19 @@ export default function TrackingSettingsManager({ canManage, canTest }: { canMan
       toast.error(dt("أدخل معرّف حاوية GTM قبل التفعيل."));
       return;
     }
+    const extra = parseExtraPixelsInput(settings.extraPixels.map((p) => ({ ...p, name: p.name.trim(), pixelId: p.pixelId.trim() })));
+    if (!extra.ok) {
+      toast.error(extra.error === "EXTRA_PIXEL_NAME_REQUIRED" ? dt("اكتب اسمًا لكل بكسل إضافي.")
+        : extra.error === "DUPLICATE_EXTRA_PIXEL" ? dt("يوجد بكسل إضافي مكرر.")
+        : extra.error === "TOO_MANY_EXTRA_PIXELS" ? dt("عدد البكسلات الإضافية أكبر من المسموح.")
+        : dt("راجع البكسلات الإضافية: معرّف أو منصة غير صحيحة."));
+      return;
+    }
     // Pixel/tag ids and API tokens drive live conversion tracking for every donation.
     if (!window.confirm(dt("سيؤثر هذا الحفظ على تتبع التحويلات الفعلي لكل التبرعات الجديدة (معرّفات البكسل والمفاتيح). هل تريد المتابعة؟"))) return;
     setSaving(true);
     try {
-      const payload: Record<string, unknown> = { ...settings };
+      const payload: Record<string, unknown> = { ...settings, extraPixels: extra.pixels };
       delete payload.claritySource;
       delete payload.clarityExternalVerifiedAt;
       delete payload.updatedAt;
@@ -249,7 +308,9 @@ export default function TrackingSettingsManager({ canManage, canTest }: { canMan
       toast.success(dt("تم حفظ إعدادات التتبع بنجاح"));
     } catch (error) {
       const code = axios.isAxiosError(error) ? error.response?.data?.error : null;
-      toast.error(["INVALID_GTM_CONTAINER_ID", "GTM_CONTAINER_ID_REQUIRED", "INVALID_GTM_SETTING"].includes(code)
+      toast.error(["INVALID_EXTRA_PIXELS", "INVALID_EXTRA_PIXEL", "EXTRA_PIXEL_NAME_REQUIRED", "DUPLICATE_EXTRA_PIXEL", "TOO_MANY_EXTRA_PIXELS"].includes(code)
+        ? dt("تعذر حفظ البكسلات الإضافية. راجع الأسماء والمعرّفات.")
+        : ["INVALID_GTM_CONTAINER_ID", "GTM_CONTAINER_ID_REQUIRED", "INVALID_GTM_SETTING"].includes(code)
         ? dt("أدخل معرّف حاوية صحيحًا بصيغة GTM-XXXX قبل تفعيلها.")
         : dt("فشل حفظ الإعدادات"));
     }
@@ -409,6 +470,8 @@ export default function TrackingSettingsManager({ canManage, canTest }: { canMan
     <PlatformCard canTest={canTest} blocked={unsaved || saving || !savedSettings || testing !== null} title="Google Ads  Enhanced Conversions" desc="Conversions settings" platform="google_ads" testing={testing} test={test}><Field disabled={!canManage || saving} label="Conversion ID" value={txt(settings.googleAdsConversionId)} onChange={(v) => set("googleAdsConversionId", v || null)} /><Field disabled={!canManage || saving} label="Conversion Label" value={txt(settings.googleAdsConversionLabel)} onChange={(v) => set("googleAdsConversionLabel", v || null)} /><Field disabled={!canManage || saving} label={dt("Customer ID اختياري")} value={txt(settings.googleAdsCustomerId)} onChange={(v) => set("googleAdsCustomerId", v || null)} /><Field disabled={!canManage || saving} label={dt("Conversion Action ID اختياري")} value={txt(settings.googleAdsConversionActionId)} onChange={(v) => set("googleAdsConversionActionId", v || null)} /><Toggle disabled={!canManage || saving} label="Enhanced Conversions Enabled" checked={settings.googleAdsEnhancedConversionsEnabled} onChange={(v) => set("googleAdsEnhancedConversionsEnabled", v)} /><TestBox platform="google_ads" /></PlatformCard>
     <PlatformCard canTest={canTest} blocked={unsaved || saving || !savedSettings || testing !== null} title="TikTok Pixel + Events API" desc="Pixel and server events" platform="tiktok" testing={testing} test={test}><Field disabled={!canManage || saving} label="Pixel Code" value={txt(settings.tiktokPixelId)} onChange={(v) => set("tiktokPixelId", v || null)} />{secretField("tiktokAccessToken", "Access Token")}<Field disabled={!canManage || saving} label={dt("Advertiser ID اختياري")} value={txt(settings.tiktokAdvertiserId)} onChange={(v) => set("tiktokAdvertiserId", v || null)} /><Field disabled={!canManage || saving} label={dt("Test Event Code اختياري")} value={txt(settings.tiktokTestEventCode)} onChange={(v) => set("tiktokTestEventCode", v || null)} /><Toggle disabled={!canManage || saving} label="Events API Enabled" checked={settings.tiktokEventsApiEnabled} onChange={(v) => set("tiktokEventsApiEnabled", v)} /><TestBox platform="tiktok" /></PlatformCard>
     <PlatformCard canTest={canTest} blocked={unsaved || saving || !savedSettings || testing !== null} title="X / Twitter Ads" desc="X Pixel and Conversions API" platform="x" testing={testing} test={test}><Field disabled={!canManage || saving} label="X Pixel ID" value={txt(settings.xPixelId)} onChange={(v) => set("xPixelId", v || null)} /><Field disabled={!canManage || saving} label="X Conversion Event ID" value={txt(settings.xConversionEventId)} onChange={(v) => set("xConversionEventId", v || null)} />{secretField("xAccessToken", "X Access Token")}<Field disabled={!canManage || saving} label="X Ad Account ID" value={txt(settings.xAdAccountId)} onChange={(v) => set("xAdAccountId", v || null)} /><Toggle disabled={!canManage || saving} label="X Conversions API Enabled" checked={settings.xConversionsApiEnabled} onChange={(v) => set("xConversionsApiEnabled", v)} /><TestBox platform="x" /></PlatformCard>
+
+    <ExtraPixelsCard pixels={settings.extraPixels} disabled={!canManage || saving} onChange={(next) => set("extraPixels", next)} />
 
     <Card><CardHeader><CardTitle>{dt("خريطة الأحداث")}</CardTitle><CardDescription>{dt("ربط أحداث الموقع بأسماء الأحداث داخل المنصات.")}</CardDescription></CardHeader><CardContent className="overflow-x-auto"><table className="min-w-full text-start text-xs"><thead className="border-b bg-slate-50"><tr>{["Website Event", "Meta", "GA4", "Google Ads", "TikTok", "X"].map((h) => <th className="p-2" key={h}>{h}</th>)}</tr></thead><tbody>{eventRows.map((r) => <tr key={r[0]} className="border-b last:border-0">{r.map((c, i) => <td key={`${r[0]}-${i}`} className="p-2 font-mono">{c}</td>)}</tr>)}</tbody></table></CardContent></Card>
     {canManage ? <div className="sticky bottom-4 z-10 flex justify-end"><Button onClick={save} disabled={saving} className="gap-2 shadow-lg">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{dt("حفظ الإعدادات")}</Button></div> : null}
