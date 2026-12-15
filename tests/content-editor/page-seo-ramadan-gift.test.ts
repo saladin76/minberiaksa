@@ -21,3 +21,10 @@ test("the three public pages read their overrides through buildManagedPageMetada
     assert.match(readFileSync(`app/[locale]/${file}/page.tsx`, "utf8"), new RegExp(`buildManagedPageMetadata\\("${key}"`), file);
   }
 });
+
+test("the sitemap lists /ramadan and /gift only while their dashboard switch is on", () => {
+  const source = readFileSync("lib/sitemap.ts", "utf8");
+  assert.match(source, /if \(landing\.enabled\) switched\.push\(\.\.\.expand\(staticAlternates\("\/ramadan"\)/);
+  assert.match(source, /if \(gift\.enabled\) switched\.push\(\.\.\.expand\(staticAlternates\("\/gift"\)/);
+  assert.match(source, /\.\.\.supers, \.\.\.switched, \.\.\.statics/);
+});
