@@ -572,13 +572,24 @@ export function consentSnapshotFor(input: {
 export const MAX_CONSECUTIVE_DECLINES = 12;
 
 /** Issuer answers that must never be retried (lost, stolen, closed, invalid or expired card). */
-const HARD_DECLINE_ISO = new Set(["04", "07", "12", "14", "15", "33", "41", "43", "54", "62"]);
+const HARD_DECLINE_ISO = new Set(["04", "07", "12", "14", "15", "33", "41", "43", "46", "54", "62"]);
 
-export type RecurringDeclineKind = "hard" | "merchant" | "soft";
+/**
+ * Security / fraud answers (59 suspected fraud, 63 security violation, 82 and 83 security checks, 5C
+ * policy). A card in this state is not fixed by waiting an hour, and repeating the charge quickly
+ * only raises the issuer's suspicion. They are tried once per regular charge, for at most
+ * MAX_SECURITY_DECLINES cycles (owner approved, 2026-12-15).
+ */
+const SECURITY_DECLINE_ISO = new Set(["59", "63", "82", "83", "5C"]);
+export const MAX_SECURITY_DECLINES = 3;
+
+export type RecurringDeclineKind = "hard" | "merchant" | "security" | "soft";
 
 /** hard: never retry · merchant: a problem on our terminal, not the donor's card · soft: worth retrying. */
 export function classifyRecurringDecline(isoCode: string | null | undefined, reason: string): RecurringDeclineKind {
-  if (isoCode && HARD_DECLINE_ISO.has(String(isoCode).trim().padStart(2, "0"))) return "hard";
+  const iso = isoCode ? String(isoCode).trim().toUpperCase().padStart(2, "0") : "";
+  if (iso && HARD_DECLINE_ISO.has(iso)) return "hard";
+  if (iso && SECURITY_DECLINE_ISO.has(iso)) return "security";
   if (/unauthori[sz]ed request|terminal|işyeri|i̇şyeri|isyeri|merchant/i.test(reason)) return "merchant";
   return "soft";
 }
@@ -598,6 +609,8 @@ export function nextAttemptAfterDecline(
   if (kind === "hard" || attempt >= MAX_CONSECUTIVE_DECLINES) return null;
   // A Ramadan day is retried hourly like any plan; when the ladder runs out the plan stops (no monthly fallback).
   if (plan.frequency === "RAMADAN") return nextRetryForPlan(plan, attempt, now);
+  // Security declines skip the in-cycle ladder: one attempt per regular charge, then stop.
+  if (kind === "security") return attempt >= MAX_SECURITY_DECLINES ? null : nextChargeForPlan(plan, now);
   return nextRetryForPlan(plan, attempt, now) ?? nextChargeForPlan(plan, now);
 }
 
