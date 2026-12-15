@@ -1,6 +1,22 @@
 import type { Prisma } from "@prisma/client";
 
 /**
+ * Only the last 4 digits of the card used, never the PAN itself  `cardSummary.last4` on
+ * `providerRaw` is written at charge time (Albaraka/PayFor) and nothing longer is ever kept,
+ * matching the redaction this codebase already applies everywhere else to bank responses.
+ * A bare "search in exact digits" match: a donor typed four digits and nothing else, Eastern
+ * Arabic/Persian numerals included (the same normalization `phoneSearchTerms` below already
+ * applies), and a leading mask from the card-details dialog's own "•••• 4242" display stripped
+ * (claude[bot] review, 2026-12-14: an admin typing "٤٢٤٢" or pasting that masked form got no
+ * match, even though the dashboard is Arabic-first and the search box itself now says so).
+ */
+export function cardLast4SearchTerm(search: string): string | null {
+  const unmasked = search.trim().replace(/^[•*xX\s]+/, "");
+  const latin = unmasked.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+  return /^\d{4}$/.test(latin) ? latin : null;
+}
+
+/**
  * A phone typed the way people type one: "+60 19 380 6479", "0090 532…", "٠٥٣٢…". Stored numbers are a
  * plus sign and digits, so the search compares digits only, with and without the international "00" and the
  * local leading zero. Measured on 2026-12-07: "60193806479" found the donor, "+60193806479" and the spaced

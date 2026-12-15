@@ -17,6 +17,7 @@ async function reconcile(state: string, racePaid = false) {
   const deps: Record<string, unknown> = {
     stripe: class { paymentIntents = { retrieve: async () => ({ status: state, created: now.getTime() / 1000 }) }; },
     "node:crypto": crypto, "@/lib/prisma": { prisma }, "./mongo-null": nulls, "@/lib/albaraka": {}, "./albaraka-settlement": {}, "@/lib/payfor": { PAYFOR_UNVERIFIED_APPROVAL: "UNVERIFIED" }, "@/lib/donations/paypal-donation": {},
+    "./payfor-settlement": {}, "./bank-operations-provider": {}, "./bank-operations-core": {},
     "@/lib/events/after-response": { runAfterResponse: (fn: () => unknown) => fn() }, "@/lib/events/dispatch": { dispatchDonationPaid: () => { events++; } },
   };
   const mod = { exports: {} as { reconcileUnconfirmedDonations: (options: { now: Date }) => Promise<{ credited: unknown[]; markedFailed: unknown[] }> } };

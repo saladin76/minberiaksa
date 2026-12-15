@@ -10292,6 +10292,7 @@
   "ر.س": "SAR",
   "ر.ق": "QAR",
   "بحث بالاسم أو الهاتف أو البريد…": "Search by name, phone or email…",
+  "بحث بالاسم أو الهاتف أو البريد أو آخر 4 أرقام من الكارت…": "Search by name, phone, email, or last 4 digits of the card…",
   "{0} فلاتر مفعّلة": "{0} filters active",
   "رصيد غير كافٍ": "Insufficient funds",
   "البنك رفض البطاقة": "The bank declined the card",

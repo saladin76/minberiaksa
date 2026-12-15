@@ -41,6 +41,27 @@ export async function GET(request: NextRequest) {
       }).catch(() => {});
     }
 
+    // A donation stuck "paid but unconfirmed" for days is money (or a donor's
+    // receipt) nobody is looking at. Surfaced every run so it cannot go
+    // unnoticed for weeks across any provider  this never auto-resolves it.
+    if (summary.staleUnconfirmed.length > 0 && !dryRun) {
+      const byProvider = summary.staleUnconfirmed.reduce<Record<string, number>>((acc, row) => {
+        const key = row.provider ?? "UNKNOWN";
+        acc[key] = (acc[key] ?? 0) + 1;
+        return acc;
+      }, {});
+      const oldestDays = Math.max(...summary.staleUnconfirmed.map((row) => row.ageDays));
+      await writeAuditLog({
+        actorRole: "SYSTEM",
+        action: "DONATIONS_UNCONFIRMED_STALE",
+        messageAr: `${summary.staleUnconfirmed.length} تبرع لم يتأكد لدى بوابة الدفع منذ أكثر من 5 أيام (الأقدم منذ ${oldestDays} يوم) — ${Object.entries(byProvider).map(([p, n]) => `${p}: ${n}`).join("، ")}`,
+        messageEn: `${summary.staleUnconfirmed.length} donation(s) still unconfirmed with their payment provider for more than 5 days (oldest ${oldestDays}d) — ${Object.entries(byProvider).map(([p, n]) => `${p}: ${n}`).join(", ")}`,
+        entityType: "Donation",
+        metadata: { externalCall: true, donationIds: summary.staleUnconfirmed.map((r) => r.donationId), byProvider },
+        stream: "TEAM",
+      }).catch(() => {});
+    }
+
     return NextResponse.json({ ok: true, ...summary });
   } catch (error) {
     console.error("reconcile-donations cron failed", error);

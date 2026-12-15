@@ -39,6 +39,12 @@ function fixture(options: { age?: number; state?: "approved" | "absent" | "unkno
       albarakaInquireSale: async () => { inquiries++; if (options.paidRace) row.paidAt = now; if (options.state === "throw") throw new Error("BANK_UNREACHABLE"); return options.state === "approved" ? { state: "approved", authCode: "AUTH", raw: { ServiceResponseData: { ResponseCode: "00" }, TransactionData: [{ TransactionType: "Sale", OrderId: "order", AuthCode: "AUTH", Amount: options.wrongAmount ? 1 : 10000, Currency: "TL" }] } } : { state: options.state ?? "absent", raw: {} }; },
     },
     "./albaraka-settlement": { settleAlbarakaDonation: async () => { settlements++; row.paidAt = now; return true; } },
+    // This fixture builds ALBARAKA rows only; PAYFOR's own branch is covered separately
+    // (reconcile-unconfirmed-donations.test.ts, payfor-settlement.test.ts), so here it must
+    // stay a safe no-op  "not configured"  rather than ever actually calling the bank.
+    "./payfor-settlement": { settlePayForDonation: async () => { throw new Error("Unexpected PayFor settlement call"); } },
+    "./bank-operations-provider": { bankOperationsReady: () => ({ ready: false, reason: "BANK_NOT_CONFIGURED" }), callBankOperation: async () => { throw new Error("Unexpected PayFor bank call"); } },
+    "./bank-operations-core": { bankSale: () => { throw new Error("Unexpected bankSale call"); } },
   };
   const mod = { exports: {} as { reconcileUnconfirmedDonations: (opts: unknown) => Promise<{ scanned: number; credited: unknown[]; markedFailed: unknown[]; errors: unknown[] }> } };
   const source = ts.transpileModule(readFileSync("lib/donations/reconcile-unconfirmed.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;

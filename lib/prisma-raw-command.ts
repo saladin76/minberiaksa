@@ -40,3 +40,7 @@ export function firstBatch(reply: unknown): Record<string, unknown>[] {
     (row): row is Record<string, unknown> => typeof row === "object" && row !== null && !Array.isArray(row),
   );
 }
+
+// Cursor paging (`cursorBatch`, `drainCursor`) lives in `lib/mongo-cursor.ts`, which this re-exports:
+// that module is prisma/server-only-free, so a plain `node:test` file can import it directly.
+export { cursorBatch, drainCursor } from "@/lib/mongo-cursor";

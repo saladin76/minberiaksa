@@ -2,8 +2,10 @@ import Stripe from "stripe";
 import { randomUUID } from "node:crypto";
 import { albarakaConfig, albaraka2DConfig, albarakaRecurringConfig, albarakaInquireSale, isAlbarakaConfigured } from "@/lib/albaraka";
 import { settleAlbarakaDonation } from "./albaraka-settlement";
+import { settlePayForDonation } from "./payfor-settlement";
+import { bankOperationsReady, callBankOperation, type BankReply } from "./bank-operations-provider";
+import { bankSale, type BankDonation } from "./bank-operations-core";
 import { donationFieldEmpty, donationWhereAll } from "./mongo-null";
-import { PAYFOR_UNVERIFIED_APPROVAL } from "@/lib/payfor";
 import { reconcilePayPalDonation } from "@/lib/donations/paypal-donation";
 import { prisma } from "@/lib/prisma";
 import { runAfterResponse } from "@/lib/events/after-response";
@@ -48,6 +50,10 @@ export type ReconcileOptions = {
   donationId?: string;
 };
 
+/** Past this, "still pending at the provider" has stopped being a plausible review time and
+ *  starts being a silent gap nobody is looking at  surfaced, never auto-resolved. */
+const STALE_UNCONFIRMED_DAYS = 5;
+
 export type ReconcileSummary = {
   dryRun: boolean;
   scanned: number;
@@ -55,6 +61,8 @@ export type ReconcileSummary = {
   markedFailed: Array<{ donationId: string; amountUSD: number; ageDays: number }>;
   /** Too young, pending at the provider, or not safely reconcilable. */
   leftAlone: number;
+  /** Of `leftAlone`: unresolved for more than STALE_UNCONFIRMED_DAYS  worth a human look. */
+  staleUnconfirmed: Array<{ donationId: string; provider: string | null; amountUSD: number; ageDays: number }>;
   creditedTotalUSD: number;
   errors: Array<{ donationId: string; error: string }>;
 };
@@ -123,7 +131,15 @@ export async function reconcileUnconfirmedDonations(options: ReconcileOptions = 
       ],
     },
     include: { items: true, categoryItems: true },
-    orderBy: { createdAt: donationId ? "asc" : "desc" },
+    /* Least-recently-checked first (never-checked, i.e. null, sorts first).
+       `createdAt` ascending was tried and reverted: once an unresolved backlog
+       exceeds one run's cap, the same oldest-by-creation 200 rows are "due"
+       at the same moment every run forever and would crowd out everything
+       else just as badly as newest-first did (caught in review, 2026-12-14).
+       Ordering by last check time instead means every row gets a turn in
+       round-robin fashion  a row that was just checked (resolved or not)
+       moves to the back of the queue regardless of how old it is. */
+    orderBy: { reconciliationCheckedAt: "asc" },
     take: donationId ? 1 : 200,
   });
 
@@ -133,6 +149,7 @@ export async function reconcileUnconfirmedDonations(options: ReconcileOptions = 
     credited: [],
     markedFailed: [],
     leftAlone: 0,
+    staleUnconfirmed: [],
     creditedTotalUSD: 0,
     errors: [],
   };
@@ -142,9 +159,19 @@ export async function reconcileUnconfirmedDonations(options: ReconcileOptions = 
   for (const donation of rows) {
     if (Date.now() - started > 240_000) break;
     const ageHours = hoursSince(donation.createdAt);
-    /* A PayFor approval whose bank signature did not verify waits for a person to
-       check it against the bank report; ageing it out would hide a possible charge. */
-    if (ageHours < minAgeHours || donation.providerErrorMessage === PAYFOR_UNVERIFIED_APPROVAL) {
+    /* A PayFor approval whose bank signature did not verify (PAYFOR_UNVERIFIED_APPROVAL) used to
+       be left alone here unconditionally, forever waiting on a human to check it by hand against
+       the bank report  there was no automated way to ask PayFor itself whether the sale actually
+       went through (2026-12-14, owner report: PayFor donations don't register, and a follow-up
+       review found Albaraka and PayPal both already had that recovery path, PayFor never did).
+       It now falls through to the normal lease-claim flow below like every other row, and the new
+       PAYFOR branch further down asks the bank via the same bank-confirmed OrderInquiry endpoint
+       `callBankOperation` already uses for Albaraka and for the dashboard's manual "Inquire"
+       button. If the bank isn't configured yet, or the inquiry comes back ambiguous, that branch
+       leaves it alone same as before  but it is no longer stuck unconditionally, and the shared
+       `finally` below stamps its check time either way, so it still rotates out of the front of
+       the queue instead of camping there forever. */
+    if (ageHours < minAgeHours) {
       summary.leftAlone++;
       continue;
     }
@@ -218,6 +245,50 @@ export async function reconcileUnconfirmedDonations(options: ReconcileOptions = 
         summary.credited.push({ donationId: donation.id, amountUSD: donation.amountUSD ?? 0, paidAt: now.toISOString() }); summary.creditedTotalUSD += donation.amountUSD ?? 0;
       } else if (donation.status === "PAID" && answer.state === "absent" && ageHours >= staleAfterHours && request.terminalNo === cfg.terminalNo && request.merchantNo === cfg.merchantNo) {
         const failed = await prisma.donation.updateMany({ where: donationWhereAll({ id: donation.id, status: "PAID" }, donationFieldEmpty("paidAt")), data: { status: "FAILED", providerTxnResult: "ConfirmationExpired", providerErrorMessage: "PAYMENT_CONFIRMATION_TIMED_OUT — Bank confirmed no sale after 24 hours" } });
+        if (failed.count) summary.markedFailed.push({ donationId: donation.id, amountUSD: donation.amountUSD ?? 0, ageDays: Math.round(ageHours / 24) });
+      } else summary.leftAlone++;
+      continue;
+    }
+
+    /* PayFor (Ziraat Katılım) rows  including a response whose signature failed to verify
+       (PAYFOR_UNVERIFIED_APPROVAL)  are asked of the bank through the same OrderInquiry
+       endpoint the dashboard's manual "Inquire" button already uses (`callBankOperation`,
+       `lib/donations/bank-operations-provider.ts`), gated the same way: if `PAYFOR_API_URL`
+       and its sibling env vars are not yet bank-confirmed/configured, `bankOperationsReady`
+       says so and this leaves the row alone exactly like Albaraka's own `!isAlbarakaConfigured`
+       branch above  no behavior change until the owner sets those variables. A
+       `bankOperationsReady` pass means `bankSale` already succeeded once inside it with this
+       same donation, so calling it again here cannot newly throw. */
+    if (donation.provider === "PAYFOR") {
+      const asBankDonation = donation as unknown as BankDonation;
+      const ready = bankOperationsReady(asBankDonation);
+      if (!ready.ready) { summary.leftAlone++; continue; }
+      const sale = bankSale(asBankDonation);
+      let reply: BankReply;
+      try {
+        reply = await callBankOperation(asBankDonation, "INQUIRE", `RCN${randomUUID().replaceAll("-", "").slice(0, 18)}`);
+      } catch (error) {
+        summary.errors.push({ donationId: donation.id, error: error instanceof Error ? error.message.slice(0, 160) : "PROVIDER_UNREACHABLE" });
+        continue;
+      }
+      if (reply.state === "SUCCEEDED") {
+        const safe = (reply.data ?? {}) as Record<string, unknown>;
+        // callBankOperation already checked OrderId identity for an INQUIRE reply; the amount
+        // and currency are re-checked here too, the same belt-and-suspenders the Albaraka
+        // branch above applies to its own bank-inquiry answer. Missing fields are NOT treated
+        // as a pass  a reply with no PurchAmount or Currency is not proof of this sale's
+        // amount, so it goes to review rather than crediting whatever this donation happened
+        // to be recorded for (vercel[bot] review, 2026-12-14: an absent PurchAmount or Currency
+        // used to fall through and credit the donation's full recorded value regardless).
+        if (!safe.PurchAmount || Number(safe.PurchAmount) !== sale.amountMinor / 100 || !safe.Currency || safe.Currency !== sale.currencyCode) {
+          summary.errors.push({ donationId: donation.id, error: "BANK_INQUIRY_IDENTITY_REQUIRES_REVIEW" }); continue;
+        }
+        const settled = await settlePayForDonation(donation.id, safe, { reconciliation: { checkedAt: now.toISOString(), source: "bank-inquiry" } });
+        // An unsuccessful transaction/late competing callback is NOT a credit.
+        if (!settled) { summary.errors.push({ donationId: donation.id, error: "BANK_APPROVAL_SETTLEMENT_NOT_COMMITTED" }); continue; }
+        summary.credited.push({ donationId: donation.id, amountUSD: donation.amountUSD ?? 0, paidAt: now.toISOString() }); summary.creditedTotalUSD += donation.amountUSD ?? 0;
+      } else if (donation.status === "PAID" && reply.state === "DECLINED" && ageHours >= staleAfterHours) {
+        const failed = await prisma.donation.updateMany({ where: donationWhereAll({ id: donation.id, status: "PAID" }, donationFieldEmpty("paidAt")), data: { status: "FAILED", providerTxnResult: "ConfirmationExpired", providerErrorMessage: "PAYMENT_CONFIRMATION_TIMED_OUT — Bank confirmed no sale (OrderInquiry decline)" } });
         if (failed.count) summary.markedFailed.push({ donationId: donation.id, amountUSD: donation.amountUSD ?? 0, ageDays: Math.round(ageHours / 24) });
       } else summary.leftAlone++;
       continue;
@@ -322,6 +393,18 @@ export async function reconcileUnconfirmedDonations(options: ReconcileOptions = 
       await prisma.donation.updateMany({ where: { id: donation.id, reconciliationLeaseToken: lease }, data: { reconciliationCheckedAt: now, reconciliationNextAt: new Date(now.getTime() + 1_800_000), reconciliationLeaseToken: null, reconciliationLeaseUntil: null } });
     }
   }
+
+  // Whatever this run resolved is no longer stuck; anything else that was
+  // already old when the run started still is, whatever branch left it alone.
+  const resolvedIds = new Set([...summary.credited, ...summary.markedFailed].map((r) => r.donationId));
+  summary.staleUnconfirmed = rows
+    .filter((donation) => !resolvedIds.has(donation.id) && hoursSince(donation.createdAt) / 24 >= STALE_UNCONFIRMED_DAYS)
+    .map((donation) => ({
+      donationId: donation.id,
+      provider: donation.provider ?? donation.paymentMethod ?? null,
+      amountUSD: donation.amountUSD ?? 0,
+      ageDays: Math.round(hoursSince(donation.createdAt) / 24),
+    }));
 
   return summary;
 }
