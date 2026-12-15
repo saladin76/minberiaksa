@@ -199,7 +199,7 @@ export default function WaqfCertificateSheet({
             <img src={asset("waqf-cert-seal-full.png")} alt="" aria-hidden="true" style={{ width: "17cqw", maxWidth: 150, height: "auto", justifySelf: "center" }} />
             <div style={{ position: "relative", display: "grid", gap: "1.4cqw", justifyItems: "center" }}>
               {/* eslint-disable-next-line @next/next/no-img-element -- director's stamp and signature */}
-              <img src={asset("waqf-director-stamp.png")} alt="" aria-hidden="true" style={{ position: "absolute", bottom: "100%", left: "50%", transform: "translateX(-50%)", width: "30cqw", maxWidth: 210, height: "auto", marginBottom: "-1.6cqw", pointerEvents: "none" }} />
+              <img src={asset("waqf-director-stamp-v2.png")} alt="" aria-hidden="true" style={{ position: "absolute", bottom: "100%", left: "50%", transform: "translateX(-50%)", width: "30cqw", maxWidth: 210, height: "auto", marginBottom: "-1.6cqw", pointerEvents: "none" }} />
               <span style={foot}>{copy.directorLabel}</span>
               <span style={{ width: "80%", borderBottom: `1px solid ${RULE}` }} />
             </div>
