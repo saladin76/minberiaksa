@@ -1,6 +1,7 @@
 "use client";
 import { googleAdsTargets, type GoogleAdsTarget } from "./google-ads-targets";
 import { resolvePixelIds } from "./extra-pixels";
+import { scopeTrackingConfigToVisitor } from "./pixel-geo";
 
 export type PublicTrackingConfig = {
   googleAdsTargets?: GoogleAdsTarget[];
@@ -61,7 +62,7 @@ export async function fireGoogleAdsDonationConversion(config: PublicTrackingConf
 export async function fireTikTokDonationConversion(config: PublicTrackingConfig, payload: BrowserDonationPayload) {
   if (typeof window === "undefined") return false;
   const w = window as TrackingWindow;
-  const tiktokIds = resolvePixelIds(config).tiktok;
+  const tiktokIds = resolvePixelIds(await scopeTrackingConfigToVisitor(config)).tiktok;
   if (!tiktokIds.length || !w.ttq?.track) return false;
   const ttq = w.ttq;
   const body = {
@@ -85,7 +86,7 @@ export async function fireTikTokDonationConversion(config: PublicTrackingConfig,
 export async function fireXDonationConversion(config: PublicTrackingConfig, payload: BrowserDonationPayload) {
   if (typeof window === "undefined") return false;
   const w = window as TrackingWindow;
-  const xIds = resolvePixelIds(config).x;
+  const xIds = resolvePixelIds(await scopeTrackingConfigToVisitor(config)).x;
   if (!xIds.length || !w.twq) return false;
   for (const xId of xIds) {
     w.twq("event", xId, {

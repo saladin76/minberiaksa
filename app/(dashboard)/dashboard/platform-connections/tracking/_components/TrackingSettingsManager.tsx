@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { dashDir, dashIntl, dt } from "@/lib/dashboard/i18n";
-import { EXTRA_PIXEL_PLATFORMS, EXTRA_PIXEL_PLATFORM_LABELS, MAX_EXTRA_PIXEL_NAME_LENGTH, isValidPixelId, parseExtraPixelsInput, type ExtraPixel, type ExtraPixelPlatform } from "@/lib/tracking/extra-pixels";
+import { EXTRA_PIXEL_PLATFORMS, EXTRA_PIXEL_PLATFORM_LABELS, MAX_EXTRA_PIXEL_NAME_LENGTH, isValidPixelId, parseCountryList, parseExtraPixelsInput, type ExtraPixel, type ExtraPixelPlatform, type PixelCountryMode } from "@/lib/tracking/extra-pixels";
 
 type Platform = "meta" | "ga4" | "google_ads" | "tiktok" | "x";
 type SecretKey = "facebookAccessToken" | "gaApiSecret" | "tiktokAccessToken" | "xAccessToken";
@@ -147,7 +147,17 @@ const PIXEL_ID_HINTS: Record<ExtraPixelPlatform, string> = {
 function newPixelKey() { return `px${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; }
 
 /** Any number of named browser pixels beside the primary one of each platform. */
+function countryNames(codes: string[]): string {
+  try {
+    const names = new Intl.DisplayNames([dashIntl("ar-EG")], { type: "region" });
+    return codes.map((code) => names.of(code) ?? code).join("، ");
+  } catch { return codes.join(", "); }
+}
+
 function ExtraPixelsCard({ pixels, onChange, disabled }: { pixels: ExtraPixel[]; onChange: (next: ExtraPixel[]) => void; disabled: boolean }) {
+  // The raw text of each country box, so a half-typed code ("S") is not rewritten under the cursor.
+  const [countryText, setCountryText] = useState<Record<string, string>>(() => Object.fromEntries(pixels.map((p) => [p.id, p.countries.join(", ")])));
+  const textFor = (pixel: ExtraPixel) => countryText[pixel.id] ?? pixel.countries.join(", ");
   const update = (key: string, patch: Partial<ExtraPixel>) => onChange(pixels.map((p) => (p.id === key ? { ...p, ...patch } : p)));
   const rowError = (pixel: ExtraPixel, index: number): string | null => {
     const id = pixel.pixelId.trim();
@@ -155,13 +165,18 @@ function ExtraPixelsCard({ pixels, onChange, disabled }: { pixels: ExtraPixel[];
     if (!id) return dt("أدخل معرّف البكسل");
     if (!isValidPixelId(pixel.platform, id)) return dt("صيغة المعرّف غير صحيحة لهذه المنصة");
     if (pixels.some((other, i) => i !== index && other.platform === pixel.platform && other.pixelId.trim().toLowerCase() === id.toLowerCase())) return dt("هذا البكسل مضاف مرتين");
+    if (pixel.countryMode !== "all") {
+      const { codes, invalid } = parseCountryList(textFor(pixel));
+      if (invalid.length) return `${dt("رموز دول غير صحيحة")}: ${invalid.join(", ")}`;
+      if (!codes.length) return dt("أدخل رمزًا واحدًا على الأقل للدول (مثل SA, AE)");
+    }
     return null;
   };
   const active = pixels.filter((p) => p.enabled).length;
   return <Card role="region" aria-label={dt("بكسلات إضافية")}>
     <CardHeader>
       <CardTitle>{dt("بكسلات إضافية (عدد غير محدود)")}</CardTitle>
-      <CardDescription>{dt("أضف أي عدد من بكسلات Meta وTikTok وX إلى جانب البكسل الأساسي أعلاه، وسمِّ كل واحد لتعرف لأي حملة أو حساب يتبع. تعمل في متصفح الزائر وتستقبل نفس أحداث الموقع. الإرسال من الخادم (Conversions API) يبقى للبكسل الأساسي فقط لأنه الوحيد الذي له مفتاح.")}</CardDescription>
+      <CardDescription>{dt("أضف أي عدد من بكسلات Meta وTikTok وX إلى جانب البكسل الأساسي أعلاه، وسمِّ كل واحد لتعرف لأي حملة أو حساب يتبع، وحدّد إن شئت الدول التي يعمل فيها (بحسب دولة الزائر التقريبية من عنوانه). تعمل في متصفح الزائر وتستقبل نفس أحداث الموقع. الإرسال من الخادم (Conversions API) يبقى للبكسل الأساسي فقط لأنه الوحيد الذي له مفتاح.")}</CardDescription>
     </CardHeader>
     <CardContent className="space-y-3">
       {pixels.length === 0 ? <p className="rounded-lg border border-dashed p-4 text-center text-xs text-slate-500">{dt("لا توجد بكسلات إضافية بعد.")}</p> : null}
@@ -175,11 +190,15 @@ function ExtraPixelsCard({ pixels, onChange, disabled }: { pixels: ExtraPixel[];
             <Toggle disabled={disabled} label={dt("مفعّل")} checked={pixel.enabled} onChange={(v) => update(pixel.id, { enabled: v })} />
             <Button type="button" variant="outline" size="icon" disabled={disabled} aria-label={dt("حذف البكسل")} onClick={() => onChange(pixels.filter((p) => p.id !== pixel.id))}><Trash2 className="h-4 w-4 text-rose-600" /></Button>
           </div>
+          <div className="grid gap-3 md:grid-cols-[0.9fr_2fr] md:items-end">
+            <div className="space-y-1.5"><Label className="text-xs text-slate-600">{dt("الدول")}</Label><select disabled={disabled} className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs" value={pixel.countryMode} onChange={(e) => update(pixel.id, { countryMode: e.target.value as PixelCountryMode })}><option value="all">{dt("كل الدول")}</option><option value="only">{dt("هذه الدول فقط")}</option><option value="except">{dt("كل الدول ما عدا")}</option></select></div>
+            {pixel.countryMode !== "all" ? <div className="space-y-1.5"><Field disabled={disabled} label={dt("رموز الدول (ISO من حرفين، مفصولة بفاصلة)")} placeholder="SA, AE, KW, QA" value={textFor(pixel)} onChange={(v) => { setCountryText((t) => ({ ...t, [pixel.id]: v })); update(pixel.id, { countries: parseCountryList(v).codes }); }} />{parseCountryList(textFor(pixel)).codes.length ? <p className="text-[11px] text-slate-500">{countryNames(parseCountryList(textFor(pixel)).codes)}</p> : null}</div> : <p className="text-[11px] text-slate-500">{dt("يعمل لكل الزوار بغض النظر عن دولتهم.")}</p>}
+          </div>
           {error ? <p role="alert" className="text-xs text-rose-600">{error}</p> : null}
         </div>;
       })}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button type="button" variant="outline" disabled={disabled} className="gap-2" onClick={() => onChange([...pixels, { id: newPixelKey(), platform: "meta", pixelId: "", name: "", enabled: true }])}><Plus className="h-4 w-4" />{dt("إضافة بكسل")}</Button>
+        <Button type="button" variant="outline" disabled={disabled} className="gap-2" onClick={() => onChange([...pixels, { id: newPixelKey(), platform: "meta", pixelId: "", name: "", enabled: true, countryMode: "all", countries: [] }])}><Plus className="h-4 w-4" />{dt("إضافة بكسل")}</Button>
         <span className="text-xs text-slate-500">{dt("المفعّل")}: {active} / {pixels.length}</span>
       </div>
     </CardContent>
@@ -279,6 +298,7 @@ export default function TrackingSettingsManager({ canManage, canTest }: { canMan
     if (!extra.ok) {
       toast.error(extra.error === "EXTRA_PIXEL_NAME_REQUIRED" ? dt("اكتب اسمًا لكل بكسل إضافي.")
         : extra.error === "DUPLICATE_EXTRA_PIXEL" ? dt("يوجد بكسل إضافي مكرر.")
+        : extra.error === "INVALID_COUNTRIES" ? dt("راجع رموز الدول في البكسلات الإضافية.")
         : extra.error === "TOO_MANY_EXTRA_PIXELS" ? dt("عدد البكسلات الإضافية أكبر من المسموح.")
         : dt("راجع البكسلات الإضافية: معرّف أو منصة غير صحيحة."));
       return;
@@ -308,7 +328,7 @@ export default function TrackingSettingsManager({ canManage, canTest }: { canMan
       toast.success(dt("تم حفظ إعدادات التتبع بنجاح"));
     } catch (error) {
       const code = axios.isAxiosError(error) ? error.response?.data?.error : null;
-      toast.error(["INVALID_EXTRA_PIXELS", "INVALID_EXTRA_PIXEL", "EXTRA_PIXEL_NAME_REQUIRED", "DUPLICATE_EXTRA_PIXEL", "TOO_MANY_EXTRA_PIXELS"].includes(code)
+      toast.error(["INVALID_EXTRA_PIXELS", "INVALID_EXTRA_PIXEL", "EXTRA_PIXEL_NAME_REQUIRED", "DUPLICATE_EXTRA_PIXEL", "TOO_MANY_EXTRA_PIXELS", "INVALID_COUNTRIES"].includes(code)
         ? dt("تعذر حفظ البكسلات الإضافية. راجع الأسماء والمعرّفات.")
         : ["INVALID_GTM_CONTAINER_ID", "GTM_CONTAINER_ID_REQUIRED", "INVALID_GTM_SETTING"].includes(code)
         ? dt("أدخل معرّف حاوية صحيحًا بصيغة GTM-XXXX قبل تفعيلها.")
