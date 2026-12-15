@@ -31,7 +31,7 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
   // days before any amount shows anywhere on the page  not start on "all 30 days" with a default
   // total already displayed as if it were theirs.
   const [draft, setDraft] = useState<Draft>({ step: 1, plans: [], picked: null, amount: settings.amounts[1] ?? settings.amounts[0] ?? 50, customAmount: "", doubleLast10: settings.doubleLast10, overrides: {}, projectIds: projects[0] ? [projects[0].id] : [], intent: "parents", onBehalf: "", slot: "maghrib", remind: true });
-  const [existingPlan, setExistingPlan] = useState<{ total: number; daysCount: number } | null | undefined>(undefined);
+  const [existingPlan, setExistingPlan] = useState<{ total: number; daysCount: number } | null | undefined>(signedIn ? undefined : null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [sheet, setSheet] = useState<{ day: number; amount: number } | null>(null);
   const [cards, setCards] = useState<SavedCardOption[]>([]), [cardId, setCardId] = useState(""), [number, setNumber] = useState(""), [expiry, setExpiry] = useState(""), [holder, setHolder] = useState(""), [cvc, setCvc] = useState(""), [consent, setConsent] = useState(false);
@@ -195,7 +195,9 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
   // A donor who already has a confirmed plan no longer gets blocked from the page entirely
   // (owner, 2026-12-14): they can still browse or restart the wizard, but a dismissible notice
   // up top tells them a plan already exists and links straight to its section on their profile.
-  // `undefined` means still checking  render nothing rather than flash the notice late.
+  // `undefined` means still checking  render nothing rather than flash the notice late. Only a
+  // signed-in donor has a plan to look up: a visitor starts at `null`, so the wizard is in the
+  // server-rendered page (and in what search engines read) instead of a blank screen until JS runs.
   if (existingPlan === undefined) return null;
   const existingPlanBanner = existingPlan && !bannerDismissed ? (
     <div role="status" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, padding: "14px 18px", background: "#FBEEDC", borderBottom: `1px solid ${LINE}`, color: "#4A3B1C" }}>
