@@ -320,7 +320,40 @@ export const MANAGED_SEO_PAGES = [
     ],
     "descriptionKey": "restHeroLead",
     "seoTitle": "t(\"restHeroTitle\")"
-  }
+  },
+  {
+    "key": "ramadanLanding",
+    "label": "رمضان (الصفحة الرئيسية لرمضان)",
+    "route": null,
+    "namespace": "ramadanLanding",
+    "titleKeys": [
+      "metaTitle"
+    ],
+    "descriptionKey": "metaDescription",
+    "seoTitle": "t(\"metaTitle\")"
+  },
+  {
+    "key": "ramadanSchedule",
+    "label": "جدولة رمضان",
+    "route": "ramadanSchedule",
+    "namespace": "ramadan",
+    "titleKeys": [
+      "metaTitle"
+    ],
+    "descriptionKey": "metaDescription",
+    "seoTitle": "t(\"metaTitle\")"
+  },
+  {
+    "key": "gift",
+    "label": "الإهداء (أهدِ صدقة)",
+    "route": null,
+    "namespace": "giftPage",
+    "titleKeys": [
+      "metaTitle"
+    ],
+    "descriptionKey": "metaDescription",
+    "seoTitle": "t(\"metaTitle\")"
+  },
 ] as const;
 export function managedSeoPage(key: string) { return MANAGED_SEO_PAGES.find((page) => page.key === key); }
 export function managedPagePath(key: string, locale: string) {
@@ -328,6 +361,8 @@ export function managedPagePath(key: string, locale: string) {
   if (!page) return "";
   if (key === "legacyCampaigns") return "/campaigns";
   if (key === "legacyBankTransfer") return "/bank-transfer";
+  if (key === "ramadanLanding") return "/ramadan";
+  if (key === "gift") return "/gift";
   if (key === "home") return "";
   return "/" + slugFor(page.route as MinbarRoute, locale);
 }

@@ -9,7 +9,8 @@ const read = (p: string) => fs.readFileSync(p, "utf8");
 test("Ramadan page: hidden until switched on, every locale has its texts, the bank returns Ramadan plans to it", () => {
   const page = read("app/[locale]/ramadan-schedule/page.tsx");
   assert.match(page, /if \(!settings\.enabled && !admin\) notFound\(\);/);
-  assert.match(page, /robots: settings\.enabled \? undefined : \{ index: false, follow: false \}/);
+  assert.match(page, /const robots = settings\.enabled \? undefined : \{ index: false, follow: false \};/);
+  assert.match(page, /buildManagedPageMetadata\("ramadanSchedule"/);
   const ar = JSON.parse(read("i18n/messages/ar.json")).ramadan;
   for (const file of fs.readdirSync("i18n/messages").filter((f) => f.endsWith(".json"))) {
     const ns = JSON.parse(read(`i18n/messages/${file}`)).ramadan;
