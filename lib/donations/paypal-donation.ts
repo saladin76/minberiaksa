@@ -465,7 +465,23 @@ export async function reconcilePayPalDonation(
   } catch (err) {
     // A lookup failure does not establish whether approval/capture occurred. It can also mean
     // the currently configured merchant/environment cannot see the historical order.
-    if (err instanceof PayPalError && err.status === 404) return { outcome: "open", orderStatus: null };
+    if (err instanceof PayPalError && err.status === 404) {
+      /* PayPal drops orders the donor never approved, after which the lookup answers 404
+         INVALID_RESOURCE_ID (production, 2026-12: 130 of 131 waiting rows). A paid order stays
+         readable, so past the same stale window the row can no longer become a payment: close it
+         as abandoned (no donor message, no ad event) instead of leaving it "awaiting
+         confirmation" forever. Settlement by webhook is unaffected. */
+      if (stale && err.issue === "INVALID_RESOURCE_ID") {
+        await failDonation(
+          donation.id,
+          "PayPal no longer has this order; the donor never approved it",
+          { paypalOrderGone: { at: now.toISOString(), status: 404 } },
+          { abandoned: true }
+        );
+        return { outcome: "failed", orderStatus: null };
+      }
+      return { outcome: "open", orderStatus: null };
+    }
     throw err;
   }
 
