@@ -2,6 +2,7 @@ import { googleAdsTargets, type GoogleAdsTarget } from "./google-ads-targets";
 import { configuredGoogleTagManager } from "./google-script-policy";
 import { resolveClarityConnection } from "./clarity-config";
 import { prisma } from "@/lib/prisma";
+import { publicExtraPixels, type PublicExtraPixel } from "./extra-pixels";
 
 export const TRACKING_SETTINGS_COLLECTION = "TrackingSettings";
 
@@ -19,6 +20,8 @@ export type PublicTrackingConfig = {
   googleAdsConversionLabel: string | null;
   tiktokPixelId: string | null;
   xPixelId: string | null;
+  /** Additional named pixels added in the dashboard (ids only; enabled ones). */
+  extraPixels: PublicExtraPixel[];
 };
 
 export type MetaCapiCredentials = {
@@ -81,6 +84,7 @@ export async function getPublicTrackingConfig(): Promise<PublicTrackingConfig> {
     googleAdsConversionLabel: trackingString(row, "googleAdsConversionLabel"),
     tiktokPixelId: trackingString(row, "tiktokPixelId"),
     xPixelId: trackingString(row, "xPixelId"),
+    extraPixels: publicExtraPixels(row?.extraPixels),
   };
 }
 

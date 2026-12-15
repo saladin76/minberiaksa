@@ -5,6 +5,7 @@ import React, { useEffect, useRef, createContext, useContext, useCallback, useSt
 import { track as vercelTrack } from "@vercel/analytics";
 import { initializeGoogleTracking, loadConfiguredGoogleTagManager } from "@/lib/tracking/google-script-policy";
 import { whenMarketingAllowed } from "@/lib/tracking/marketing-gate";
+import { resolvePixelIds, type PublicExtraPixel } from "@/lib/tracking/extra-pixels";
 import {
   generateEventId,
   metaDonationEventId,
@@ -73,6 +74,8 @@ function toVercelProps(event: CanonicalEvent): Record<string, string | number | 
 
 // ─── Public config (pixel IDs only  no tokens) ───────────────────────────────
 export interface TrackingConfig {
+  /** Extra named pixels from the dashboard (ids only). Resolved with the primary ids by `resolvePixelIds`. */
+  extraPixels?: PublicExtraPixel[];
   googleTagManagerId?: string | null;
   googleTagManagerEnabled?: boolean;
   googleAdsTargets?: GoogleAdsTarget[];
@@ -207,6 +210,27 @@ export function useTracking(): TrackingContextValue | null {
 
 // ─── Window augmentation ──────────────────────────────────────────────────────
 
+/** One TikTok pixel's calling surface (`ttq` itself, or `ttq.instance(id)`). */
+type TtqHandle = {
+  track: (event: string, payload?: object) => void;
+  identify: (data: object) => void;
+};
+
+/**
+ * The handles to send TikTok events through. With several pixels loaded each event is sent to
+ * every pixel explicitly via `ttq.instance(id)`; with one pixel (or before events.js defines
+ * `instance`, when calls only queue) the global `ttq` is used, as before.
+ */
+function ttqApis(ids: string[]): TtqHandle[] {
+  const ttq = typeof window !== "undefined" ? window.ttq : undefined;
+  if (!ttq || ids.length === 0) return [];
+  if (ids.length > 1 && typeof ttq.instance === "function") {
+    const instance = ttq.instance;
+    return ids.map((id) => instance(id));
+  }
+  return [ttq as unknown as TtqHandle];
+}
+
 declare global {
   interface Window {
     fbq?: (...args: unknown[]) => void;
@@ -220,6 +244,8 @@ declare global {
       methods?: string[];
       setAndDefer?: (o: unknown, m: string) => void;
       push: (args: unknown) => void;
+      /** Defined by TikTok's events.js once it loads; returns the handle of one loaded pixel. */
+      instance?: (id: string) => TtqHandle;
     };
     twq?: (action: string, ...args: unknown[]) => void;
   }
@@ -302,14 +328,18 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
       fetch("/api/tracking/config")
         .then((r) => r.json())
         .then((data) => {
+          const pixelIds = resolvePixelIds(data);
           const c: TrackingConfig = {
             googleTagManagerId: data.googleTagManagerId || null,
             googleTagManagerEnabled: data.googleTagManagerEnabled === true,
             googleAdsTargets: googleAdsTargets(data),
-            facebookPixelId: data.facebookPixelId || null,
+            // The first id of each platform fills the primary slot, so the gates below that ask
+            // "is there a pixel?" also hold when the team only added named extra pixels.
+            facebookPixelId: pixelIds.meta[0] ?? null,
             gaMeasurementId: data.gaMeasurementId || null,
-            tiktokPixelId:   data.tiktokPixelId   || null,
-            xPixelId:        data.xPixelId        || null,
+            tiktokPixelId:   pixelIds.tiktok[0]   ?? null,
+            xPixelId:        pixelIds.x[0]        ?? null,
+            extraPixels: Array.isArray(data.extraPixels) ? data.extraPixels : [],
           };
           configRef.current = c;
           setConfig(c);
@@ -336,7 +366,6 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
 
     // Facebook Pixel (Meta)
     if (config.facebookPixelId) {
-      const id = config.facebookPixelId;
       (function (_f: unknown, b: Window, e: string, v: string) {
         if (b.fbq) return;
         interface FbqFn {
@@ -369,7 +398,8 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
         const s = document.getElementsByTagName(e)[0];
         s?.parentNode?.insertBefore(t, s);
       })(undefined, window, "script", "https://connect.facebook.net/en_US/fbevents.js");
-      window.fbq?.("init", id);
+      // Every Meta pixel (primary + named extras) is initialised; one fbq("track") then reaches them all.
+      for (const metaId of resolvePixelIds(config).meta) window.fbq?.("init", metaId);
       window.fbq?.("track", "PageView");
     }
 
@@ -390,7 +420,7 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
 
     // TikTok Pixel
     if (config.tiktokPixelId) {
-      const id = config.tiktokPixelId;
+      const loads = resolvePixelIds(config).tiktok.map((id) => `ttq.load(${JSON.stringify(id)});`).join("");
       const script = document.createElement("script");
       script.type = "text/javascript";
       script.innerHTML = `
@@ -400,7 +430,7 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
           ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};
           for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);
           ttq.load=function(e){var n=d.createElement("script");n.type="text/javascript",n.async=!0,n.src="https://analytics.tiktok.com/i18n/pixel/events.js?sdkid="+e+"&lib="+t;(d.getElementsByTagName("script")[0]||d.head).parentNode.insertBefore(n,d.getElementsByTagName("script")[0]||d.head);ttq._i=ttq._i||{},ttq._i[e]=[],ttq._t=ttq._t||{},ttq._t[e]=+new Date};
-          ttq.load("${id.replace(/"/g, '\\"')}");ttq.page();
+          ${loads}ttq.page();
         }(window,document,"ttq");
       `;
       document.head.appendChild(script);
@@ -413,22 +443,19 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
          retried, so TikTok never got Advanced Matching data for them. */
       const pending = userDataRef.current;
       if (pending.email || pending.phone || pending.external_id) {
-        window.ttq?.identify?.({
-          external_id: pending.external_id,
-          email: pending.email,
-          phone_number: pending.phone,
-        });
+        const identity = { external_id: pending.external_id, email: pending.email, phone_number: pending.phone };
+        for (const api of ttqApis(resolvePixelIds(config).tiktok)) api.identify(identity);
       }
     }
 
     // X (Twitter) Pixel
     if (config.xPixelId) {
-      const id = config.xPixelId;
+      const configs = resolvePixelIds(config).x.map((id) => `twq("config",${JSON.stringify(id)});`).join("");
       const script = document.createElement("script");
       script.type = "text/javascript";
       script.innerHTML = `
         !function(e,t,n,s,u,a){e.twq||(s=e.twq=function(){s.exe?s.exe.apply(s,arguments):s.queue.push(arguments);},s.version="1.1",s.queue=[],u=t.createElement(n),u.async=!0,u.src="https://static.ads-twitter.com/uwt.js",a=t.getElementsByTagName(n)[0],a.parentNode.insertBefore(u,a))}(window,document,"script");
-        twq("config","${id.replace(/"/g, '\\"')}");
+        ${configs}
       `;
       document.head.appendChild(script);
     }
@@ -585,7 +612,7 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
         // event call  TikTok reads it from ttq.identify(), not from
         // properties passed to track(). See setUserData and the TikTok
         // script-injection effect above, which both call identify().
-        window.ttq.track(tiktokEventName, {
+        const ttqPayload = {
           value:        d.amount ?? d.amount_usd,
           currency:     d.currency,
           // TikTok logs "Missing content_id parameter" whenever this is
@@ -596,7 +623,8 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
           content_name: d.cause_name ?? "Donation",
           content_type: "product",
           event_id:     event.event_id,  // TikTok dedup key
-        });
+        };
+        for (const api of ttqApis(resolvePixelIds(c).tiktok)) api.track(tiktokEventName, ttqPayload);
       }
 
       // ── GA4 ───────────────────────────────────────────────────────────────
@@ -643,10 +671,12 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
       // ── X (Twitter) ───────────────────────────────────────────────────────
       if (c?.xPixelId && window.twq) {
         const d = event.donation ?? {};
-        window.twq("event", c.xPixelId, {
-          tw_sale_amount:    d.amount ?? d.amount_usd,
-          tw_order_quantity: event.items?.reduce((s, i) => s + (i.quantity ?? 1), 0) ?? 1,
-        });
+        for (const xId of resolvePixelIds(c).x) {
+          window.twq("event", xId, {
+            tw_sale_amount:    d.amount ?? d.amount_usd,
+            tw_order_quantity: event.items?.reduce((s, i) => s + (i.quantity ?? 1), 0) ?? 1,
+          });
+        }
       }
 
       // ── Vercel Analytics (custom events) ─────────────────────────────────
@@ -673,11 +703,12 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
     // Also identify in TikTok Pixel
     if (configRef.current?.tiktokPixelId && window.ttq?.identify) {
       const u = userDataRef.current;
-      window.ttq.identify({
+      const identity = {
         external_id: u.external_id,
         email:       u.email,
         phone_number: u.phone,
-      });
+      };
+      for (const api of ttqApis(resolvePixelIds(configRef.current).tiktok)) api.identify(identity);
     }
   }, []);
 
