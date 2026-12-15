@@ -7,12 +7,16 @@ import { createVerificationToken } from "@/lib/otp";
 import { sendVerificationEmailViaRuntime } from "@/lib/communication/system-email";
 import { inferLocaleFromRequest } from "@/lib/preferred-lang";
 import { findUserByEmail, type AccountClaim } from "@/lib/users/account-claim";
+import { AUTH_LIMITS, checkIpBrake, tooManyResponse } from "@/lib/security/auth-limits";
 
 export async function POST(req: NextRequest) {
+  const brake = checkIpBrake(req.headers, "register-ip", AUTH_LIMITS.registerPerIp);
+  if (!brake.ok) return tooManyResponse(brake.retryAfterSeconds);
   try {
     const { firstName, lastName, phone, dateOfBirth, gender, email, password, locale, callbackUrl } = await req.json();
     if (!firstName?.trim() || !lastName?.trim() || !email?.trim() || !password) return NextResponse.json({ error: "MISSING_FIELDS" }, { status: 400 });
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return NextResponse.json({ error: "INVALID_EMAIL" }, { status: 400 });
+    if (typeof password !== "string" || password.length > 200) return NextResponse.json({ error: "INVALID_PASSWORD" }, { status: 400 });
     if (password.length < 8) return NextResponse.json({ error: "PASSWORD_TOO_SHORT" }, { status: 400 });
     const normalizedEmail = email.toLowerCase().trim();
     const existing = await findUserByEmail(normalizedEmail);

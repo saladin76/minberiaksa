@@ -43,3 +43,8 @@ export function clientKey(headers: Headers, scope: string): string {
   const ip = fwd || headers.get("x-real-ip") || headers.get("cf-connecting-ip") || "anonymous";
   return `${scope}:${ip}`;
 }
+
+/** Forget a key's history (e.g. after a successful sign-in). */
+export function reset(key: string): void {
+  buckets.delete(key);
+}

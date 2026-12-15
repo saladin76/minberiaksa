@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyOtpCode } from "@/lib/otp";
 import { dispatchEvent } from "@/lib/events/dispatch";
+import { AUTH_LIMITS, checkBrake, tooManyResponse } from "@/lib/security/auth-limits";
 
 export async function POST(req: NextRequest) {
   try {
@@ -11,6 +12,10 @@ export async function POST(req: NextRequest) {
     if (!email || !code) {
       return NextResponse.json({ error: "MISSING_FIELDS" }, { status: 400 });
     }
+
+    if (typeof email !== "string" || typeof code !== "string") return NextResponse.json({ error: "MISSING_FIELDS" }, { status: 400 });
+    const brake = checkBrake("verify-otp", email.toLowerCase().trim(), AUTH_LIMITS.verifyPerEmail);
+    if (!brake.ok) return tooManyResponse(brake.retryAfterSeconds);
 
     const result = await verifyOtpCode(email.toLowerCase().trim(), code.trim(), purpose);
 

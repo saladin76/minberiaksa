@@ -261,7 +261,7 @@ test("CAPI Purchase requires value/currency and actual acceptance, and omits inv
 });
 
 test("the legacy public CAPI mirror refuses payment conversions before any platform call", async () => {
-  const route = load("app/api/tracking/facebook-capi/route.ts", { "next/server": nextResponse, "@/lib/tracking/client-ip": clientIp });
+  const route = load("app/api/tracking/facebook-capi/route.ts", { "next/server": nextResponse, "@/lib/tracking/client-ip": clientIp, "@/lib/security/auth-limits": load("lib/security/auth-limits.ts", { "@/lib/ai/concierge/rate-limit": load("lib/ai/concierge/rate-limit.ts", {}) }) });
   for (const event_name of ["Donate", "Purchase", "DonateFailed"]) {
     const result = await route.POST(routeRequest({ event_name }));
     assert.equal(result.status, 409);
