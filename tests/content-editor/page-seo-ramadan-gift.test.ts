@@ -10,8 +10,8 @@ test("Ramadan landing, Ramadan schedule and gift pages are managed from the SEO 
   assert.match(managedPagePath("ramadanSchedule", "ar"), /^\/.+/);
   const ar = JSON.parse(readFileSync("i18n/messages/ar.json", "utf8"));
   for (const key of ["ramadanLanding", "ramadanSchedule", "gift"]) {
-    const page = managedSeoPage(key)!;
-    assert.ok(ar[page.namespace]?.[page.titleKeys[0]], `${key} has a default title`);
+    const page = managedSeoPage(key)! as { namespace: string; titleKeys: readonly string[]; descriptionKey: string };
+    assert.ok(ar[page.namespace]?.[page.titleKeys[0]!], `${key} has a default title`);
     assert.ok(ar[page.namespace]?.[page.descriptionKey], `${key} has a default description`);
   }
 });
