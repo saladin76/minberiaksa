@@ -13,6 +13,7 @@ import { isReductionRequestForPlan } from "@/lib/donations/subscription-request-
 import type { ReductionEligibility } from "@/lib/donations/subscription-reduction-policy";
 import { reductionBlockMessage, reductionErrorMessage } from "@/lib/dashboard/subscription-reduction-feedback";
 import { RecurringHealthPanel } from "@/components/dashboard/RecurringHealthPanel";
+import { NewSubscribersPanel } from "@/components/dashboard/NewSubscribersPanel";
 import { FAILURE_LABEL } from "@/components/dashboard/UserDonationsTable";
 import { resolvePaymentError } from "@/lib/donations/payment-error-catalog";
 import { BILLING_READINESS_LABELS, type BillingReadiness } from "@/lib/donations/recurring-readiness";
@@ -578,8 +579,10 @@ function MonthlySubscriptionsDashboard() {
     }
   }, []);
 
-  // Fetch categories and campaigns
+  // Fetch categories and campaigns. They only fill the filter dropdowns, so they wait for the
+  // headline figures instead of competing with them for the database on first load.
   useEffect(() => {
+    if (loading) return;
     const fetchFilters = async () => {
       try {
         const lc = locale || "ar";
@@ -596,12 +599,12 @@ function MonthlySubscriptionsDashboard() {
       }
     };
     fetchFilters();
-  }, [locale]);
+  }, [locale, loading]);
 
   // Fetch distinct donor countries for the country filter dropdown
-  const fetchCountries = useCallback(async () => {
+  const fetchCountries = useCallback(async (fresh = false) => {
     try {
-      const res = await fetch("/api/admin/donations/countries");
+      const res = await fetch(fresh ? "/api/admin/donations/countries?fresh=1" : "/api/admin/donations/countries");
       if (!res.ok) return;
       const data = await res.json();
       setCountryOptions(Array.isArray(data?.countries) ? data.countries : []);
@@ -668,7 +671,7 @@ function MonthlySubscriptionsDashboard() {
   }, [usersSearchCommitted, selectedUserId]);
 
   // Chart data (filters + period + from/to + user  user from state or URL when coming via link)
-  const fetchChartData = useCallback(async () => {
+  const fetchChartData = useCallback(async (fresh = false) => {
     const userIdFromUrl = searchParams.get("userId");
     const effectiveUserId = selectedUserId !== "all" ? selectedUserId : (userIdFromUrl && userIdFromUrl !== "all" ? userIdFromUrl : "all");
     setChartLoading(true);
@@ -684,6 +687,7 @@ function MonthlySubscriptionsDashboard() {
       if (selectedCampaign !== "all") params.append("campaignId", selectedCampaign);
       if (effectiveUserId !== "all") params.append("userId", effectiveUserId);
       if (frequencyFilter !== "all") params.set("frequency", frequencyFilter);
+      if (fresh) params.set("fresh", "1");
       const response = await axios.get(`/api/admin/subscriptions/overview/chart?${params}`);
       setChartData(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
@@ -700,7 +704,7 @@ function MonthlySubscriptionsDashboard() {
   }, [fetchChartData]);
 
   // Calendar month is independent of the other charts' historical period.
-  const fetchDayOfMonth = useCallback(async () => {
+  const fetchDayOfMonth = useCallback(async (fresh = false) => {
     const requestId = ++calendarRequest.current;
     const userIdFromUrl = searchParams.get("userId");
     const effectiveUserId =
@@ -717,6 +721,7 @@ function MonthlySubscriptionsDashboard() {
       if (selectedCampaign !== "all") params.append("campaignId", selectedCampaign);
       if (effectiveUserId !== "all") params.append("userId", effectiveUserId);
       if (frequencyFilter !== "all") params.set("frequency", frequencyFilter);
+      if (fresh) params.set("fresh", "1");
       const response = await axios.get(`/api/admin/subscriptions/overview/day-of-month?${params}`);
       if (requestId !== calendarRequest.current) return;
       setDayOfMonth({
@@ -757,7 +762,7 @@ function MonthlySubscriptionsDashboard() {
   }, [selectedCategory, selectedCampaign, selectedUserId, searchParams, frequencyFilter]);
 
   // Stats  affected by فترة (period + dateFrom/dateTo) and category/campaign filters
-  const fetchStats = useCallback(async () => {
+  const fetchStats = useCallback(async (fresh = false) => {
     try {
       const params = new URLSearchParams();
       params.set("period", chartPeriod);
@@ -769,6 +774,7 @@ function MonthlySubscriptionsDashboard() {
       if (selectedCategory !== "all") params.set("categoryId", selectedCategory);
       if (selectedCampaign !== "all") params.set("campaignId", selectedCampaign);
       if (frequencyFilter !== "all") params.set("frequency", frequencyFilter);
+      if (fresh) params.set("fresh", "1");
       const response = await fetch(`/api/admin/subscriptions/overview/stats?${params}`);
       const data = await response.json();
       if (!response.ok) {
@@ -848,11 +854,11 @@ function MonthlySubscriptionsDashboard() {
   useLiveDonationRefresh(() => fetchDonations(1, false, true), !loading && donationsPage === 1);
 
   // Fetch donations when filters or time span or sort change
+  // Starts with the headline figures rather than after them: the tables do not depend on them.
   useEffect(() => {
-    if (loading) return;
     setDonationsPage(1);
     fetchDonations(1, false);
-  }, [loading, selectedCategory, selectedCampaign, selectedUserId, chartPeriod, dateFrom, dateTo, donationsSortBy, donationsSortOrder, donationsStatusFilter, donationCountryFilter, donationsSearch, frequencyFilter, fetchDonations]);
+  }, [selectedCategory, selectedCampaign, selectedUserId, chartPeriod, dateFrom, dateTo, donationsSortBy, donationsSortOrder, donationsStatusFilter, donationCountryFilter, donationsSearch, frequencyFilter, fetchDonations]);
 
   const fetchSubscriptions = useCallback(
     async (page: number, append: boolean) => {
@@ -953,7 +959,7 @@ function MonthlySubscriptionsDashboard() {
       setSubsPage(1);
       setRequestRevision(value => value + 1);
       await fetchSubscriptions(1, false);
-      void fetchStats();
+      void fetchStats(true);
     } catch (error) {
       const data = axios.isAxiosError(error) ? error.response?.data : null;
       const message = reductionErrorMessage(data?.code, data?.reductionEligibility?.reason);
@@ -1004,13 +1010,11 @@ function MonthlySubscriptionsDashboard() {
   );
 
   useEffect(() => {
-    if (loading) return;
     setSubsPage(1);
     void fetchSubscriptions(1, false);
     const controller = subscriptionsAbort.current;
     return () => controller?.abort();
   }, [
-    loading,
     selectedCategory,
     selectedCampaign,
     selectedUserId,
@@ -1060,10 +1064,10 @@ function MonthlySubscriptionsDashboard() {
     void Promise.all([
       fetchDonations(1, false),
       fetchSubscriptions(1, false),
-      fetchStats(),
-      fetchChartData(),
-      fetchDayOfMonth(),
-      fetchCountries(),
+      fetchStats(true),
+      fetchChartData(true),
+      fetchDayOfMonth(true),
+      fetchCountries(true),
     ]);
   }, [fetchDonations, fetchSubscriptions, fetchStats, fetchChartData, fetchDayOfMonth, fetchCountries]);
   const donationActions = useDonationActions({
@@ -1459,6 +1463,10 @@ function MonthlySubscriptionsDashboard() {
         )}
 
         {/* التحليلات */}
+        {!searchParams.get("userId") && !loading && (
+          <NewSubscribersPanel filters={{ categoryId: selectedCategory, campaignId: selectedCampaign, frequency: frequencyFilter }} />
+        )}
+
         <section className="space-y-4">
           <Card className="border-border shadow-sm">
             <CardContent className="pt-6">

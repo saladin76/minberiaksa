@@ -1,3 +1,4 @@
+import { adminCacheGet, adminCacheKey, adminCacheSet, isFreshRequest } from "@/lib/dashboard/admin-response-cache";
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -30,6 +31,11 @@ export async function GET(request: NextRequest) {
     const session = await getServerSession(authOptions);
     const denied = requireAdminOrDashboardPermission(session, "monthly");
     if (denied) return denied;
+    const cacheKey = adminCacheKey(request.nextUrl.searchParams);
+    if (!isFreshRequest(request.nextUrl.searchParams)) {
+      const hit = adminCacheGet<unknown>("sub-chart", cacheKey);
+      if (hit) return NextResponse.json(hit);
+    }
 
     const searchParams = request.nextUrl.searchParams;
     const categoryId = searchParams.get("categoryId");
@@ -181,6 +187,7 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    adminCacheSet("sub-chart", cacheKey, filledChartData, 30_000);
     return NextResponse.json(filledChartData);
   } catch (error) {
     console.error("Error fetching subscription chart data:", error);

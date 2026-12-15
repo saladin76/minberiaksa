@@ -8,7 +8,7 @@ import type { RecurringScheduleSnapshot } from "@/lib/donations/recurring-schedu
 type Health = { renewals?: RenewalEvidence; schedule?: RecurringScheduleSnapshot; schedulerState?: "never" | "failed" | "stale" | "recent" | "unconfirmed"; checkedAt: string; complete: boolean; groups: { provider: string; frequency: string; total: number; readiness: Partial<Record<BillingReadiness, number>>; failed: number }[]; providers: Record<string, { enabled: boolean; signupReady: boolean }>; lastCheck: { createdAt: string; messageAr: string } | null };
 export function RecurringHealthPanel() {
   const [health, setHealth] = useState<Health | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const load = async () => { setBusy(true); setError(""); try { const response = await fetch("/api/admin/subscriptions/health", { cache: "no-store" }); if (!response.ok) throw new Error(); setHealth(await response.json()); } catch { setError(dt("تعذر تحميل جاهزية التجديد. أعد المحاولة.")); } finally { setBusy(false); } };
+  const load = async (fresh = false) => { setBusy(true); setError(""); try { const response = await fetch(fresh ? "/api/admin/subscriptions/health?fresh=1" : "/api/admin/subscriptions/health", { cache: "no-store" }); if (!response.ok) throw new Error(); setHealth(await response.json()); } catch { setError(dt("تعذر تحميل جاهزية التجديد. أعد المحاولة.")); } finally { setBusy(false); } };
   useEffect(() => { void load(); }, []);
   return <details className="group rounded-2xl border border-slate-200 bg-white shadow-sm" data-recurring-readiness>
     <summary className="flex min-h-16 cursor-pointer list-none flex-wrap items-center justify-between gap-3 p-4 [&::-webkit-details-marker]:hidden">
@@ -20,7 +20,7 @@ export function RecurringHealthPanel() {
       </span>
     </summary>
     <div className="space-y-3 border-t p-4 sm:p-5">
-    <div className="flex justify-end"><button type="button" disabled={busy} onClick={load} className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-xs disabled:opacity-50"><RefreshCw size={14} className={busy ? "animate-spin" : ""} />{dt("تحديث الفحص")}</button></div>
+    <div className="flex justify-end"><button type="button" disabled={busy} onClick={() => void load(true)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-xs disabled:opacity-50"><RefreshCw size={14} className={busy ? "animate-spin" : ""} />{dt("تحديث الفحص")}</button></div>
     <p className="text-xs leading-6 text-slate-500">{dt("الفحص يقرأ إعدادات الخادم والدفعات المؤكدة فقط. الاشتراك النشط لا يصبح قابلًا للتجديد دون أول دفعة وتفويض دفع وموعد صالح؛ اكتمال إعدادات البوابة لا يثبت قبول البنك للخصم.")}</p>
     {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
     {health ? <>

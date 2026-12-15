@@ -1,3 +1,4 @@
+import { adminCacheGet, adminCacheKey, adminCacheSet, isFreshRequest } from "@/lib/dashboard/admin-response-cache";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
@@ -15,6 +16,11 @@ export async function GET(request: NextRequest) {
     if (denied) return denied;
 
     const searchParams = request.nextUrl.searchParams;
+    const cacheKey = adminCacheKey(searchParams);
+    if (!isFreshRequest(searchParams)) {
+      const hit = adminCacheGet<unknown>("sub-calendar", cacheKey);
+      if (hit) return NextResponse.json(hit);
+    }
     const month = recurringCalendarMonth(searchParams.get("month"));
     if (!month) return NextResponse.json({ error: "Invalid calendar month" }, { status: 400 });
     const categoryId = searchParams.get("categoryId");
@@ -67,7 +73,7 @@ export async function GET(request: NextRequest) {
     }
     for (const slot of [...collected, ...expected]) slot.amountUSD = Number(slot.amountUSD.toFixed(2));
 
-    return NextResponse.json({
+    const body = {
       collected,
       expected,
       month: month.month,
@@ -79,7 +85,9 @@ export async function GET(request: NextRequest) {
         expectedUSD: Number(expected.reduce((s, d) => s + d.amountUSD, 0).toFixed(2)),
         expectedCount: expected.reduce((s, d) => s + d.count, 0),
       },
-    });
+    };
+    adminCacheSet("sub-calendar", cacheKey, body, 60_000);
+    return NextResponse.json(body);
   } catch (error) {
     console.error("Error fetching day-of-month subscription revenue:", error);
     return NextResponse.json(
