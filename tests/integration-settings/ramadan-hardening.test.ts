@@ -82,3 +82,19 @@ test("saveRamadanSettings omits projectsHeroEnabled from the stored document whi
   const service = fs.readFileSync("lib/minbar/ramadan-settings-service.ts", "utf8");
   assert.match(service, /projectsHeroEnabled === DEFAULT_RAMADAN_SETTINGS\.projectsHeroEnabled \? rest : settings/);
 });
+
+test("a donor may keep several Ramadan schedules and manages each one from the Ramadan section only", async () => {
+  const fs = await import("node:fs");
+  const route = fs.readFileSync("app/api/ramadan/plans/route.ts", "utf8");
+  // A settled plan no longer blocks a new one; only an identical repeat moments ago does.
+  assert.doesNotMatch(route, /RAMADAN_PLAN_ALREADY_ACTIVE/);
+  assert.match(route, /RAMADAN_PLAN_EXISTS/);
+  // A plan whose 1 USD proof never settled is still replaced, never a settled one.
+  assert.match(route, /frequency: "RAMADAN", status: "ACTIVE", lastBillingDate: null \}, data: \{ status: "CANCELLED" \}/);
+  const profile = fs.readFileSync("app/[locale]/profile/page.tsx", "utf8");
+  // The recurring tab renders recurring plans only; Ramadan rows (with manage and PDF) live in their own section.
+  assert.match(profile, /renderRamadan = \(u: UserProfile\) => renderSubscriptions\(u, "ramadan"\)/);
+  assert.match(profile, /if \(scope === "ramadan"\) \{/);
+  const afterRamadanBranch = profile.slice(profile.indexOf('if (scope === "ramadan") {'));
+  assert.equal((afterRamadanBranch.match(/data-ramadan-schedules/g) ?? []).length, 1);
+});
