@@ -3,11 +3,38 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from 'next-auth';
 import { authOptions } from '../../../auth/[...nextauth]/options';
 import { userHasDashboardPermission } from '@/lib/dashboard/permissions';
+import { isObjectId } from '@/lib/slug';
+import type { Session } from 'next-auth';
 import {
   writeAuditLog,
   auditActorFromSiteSession,
   auditStreamForRole,
 } from '@/lib/audit-log';
+
+
+const MAX_COMMENT_LENGTH = 2000;
+
+/**
+ * Who may see or write the comments of one donation: the team's revenue desk, or the donor the
+ * donation belongs to. Comments are the team's internal notes as much as a donor's messages, so
+ * any other signed-in account (anyone can register one) gets the same answer as a missing
+ * donation.
+ */
+async function authorizeDonationComments(
+  id: string,
+  session: Session,
+): Promise<{ response: NextResponse } | { staff: boolean }> {
+  if (!isObjectId(id)) {
+    return { response: NextResponse.json({ error: 'Donation not found' }, { status: 404 }) };
+  }
+  const staff = userHasDashboardPermission(session.user, 'revenue');
+  if (staff) return { staff };
+  const donation = await prisma.donation.findUnique({ where: { id }, select: { donorId: true } });
+  if (!donation || !session.user?.id || donation.donorId !== session.user.id) {
+    return { response: NextResponse.json({ error: 'Donation not found' }, { status: 404 }) };
+  }
+  return { staff: false };
+}
 
 // GET /api/donations/[id]/comments - Get comments for a donation
 export async function GET(
@@ -24,21 +51,26 @@ export async function GET(
       );
     }
 
+    const access = await authorizeDonationComments(id, session);
+    if ('response' in access) return access.response;
+    // The donor sees only what they wrote; the team's notes stay with the team.
+    const scope = access.staff ? { donationId: id } : { donationId: id, userId: session.user.id };
+
     const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '10');
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1') || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') || '10') || 10));
     const skip = (page - 1) * limit;
 
     // Get total count for pagination
     const total = await prisma.comment.count({
-      where: { donationId: id },
+      where: scope,
     });
 
     // Get comments with pagination
     // `Comment` relates to the author via `user`/`userId`  not `donor`/`donorId`. The old
     // field names threw on every request, so donation comments never loaded or saved.
     const comments = await prisma.comment.findMany({
-      where: { donationId: id },
+      where: scope,
       include: {
         user: {
           select: {
@@ -87,8 +119,11 @@ export async function POST(
       );
     }
 
+    const access = await authorizeDonationComments(id, session);
+    if ('response' in access) return access.response;
+
     const body = await request.json();
-    const { text } = body;
+    const text = typeof body?.text === 'string' ? body.text.trim() : '';
 
     // Validate required fields
     if (!text) {
@@ -97,10 +132,17 @@ export async function POST(
         { status: 400 }
       );
     }
+    if (text.length > MAX_COMMENT_LENGTH) {
+      return NextResponse.json(
+        { error: `Comment is too long (max ${MAX_COMMENT_LENGTH} characters)` },
+        { status: 400 }
+      );
+    }
 
-    // Check if donation exists
+    // Check if donation exists (staff are not covered by the owner lookup above)
     const donation = await prisma.donation.findUnique({
       where: { id },
+      select: { id: true },
     });
 
     if (!donation) {

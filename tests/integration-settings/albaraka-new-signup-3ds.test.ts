@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import * as nodeCrypto from "node:crypto";
 import ts from "typescript";
 import * as bank from "../../lib/albaraka";
 import * as mixedCart from "../../lib/donations/mixed-cart";
@@ -168,7 +169,7 @@ function callbackFixture() {
   const cfg = { merchantNo: "merchant", terminalNo: "terminal", posnetId: "posnet", encKey: "fixture", tdsUrl: "https://bank.invalid/3d", serviceUrl: "https://bank.invalid/api", useOOS: false, useJokerVadaa: false };
   const modules: Record<string, any> = {
     "next/server": { NextResponse: { json: (body: unknown, init?: ResponseInit) => new Response(JSON.stringify(body), init), redirect: (url: URL, status: number) => new Response(null, { status, headers: { location: url.toString() } }) } },
-    "crypto": require("node:crypto"),
+    "crypto": nodeCrypto,
     "@/lib/payment-public-origin": { paymentPublicOrigin: () => "https://minber.test" },
     "@/lib/donations/mongo-null": { donationFieldEmpty: (field: string) => ({ OR: [{ [field]: null }, { [field]: { isSet: false } }] }), donationWhereAll: (...filters: any[]) => ({ AND: filters.filter(Boolean) }) },
     "@/lib/donations/albaraka-3d-verification": { albaraka3DLinkageError: () => null },
@@ -184,7 +185,7 @@ function callbackFixture() {
   const mod = { exports: {} as any };
   runInNewContext(
     ts.transpileModule(readFileSync("app/api/albaraka/3d/callback/route.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText,
-    { module: mod, exports: mod.exports, crypto: require("node:crypto"), Buffer, URL, Date, Number, console: { log() {}, warn() {}, error() {} }, require: (name: string) => { assert.ok(name in modules, "Unexpected dependency: " + name); return modules[name]; } }
+    { module: mod, exports: mod.exports, crypto: nodeCrypto, Buffer, URL, Date, Number, console: { log() {}, warn() {}, error() {} }, require: (name: string) => { assert.ok(name in modules, "Unexpected dependency: " + name); return modules[name]; } }
   );
   const call = (params: Record<string, string> = {}) => {
     const search = new URLSearchParams({ newSignupVerificationId: verificationId, token, donationId: newId, locale: "ar", ...params });

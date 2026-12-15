@@ -5,7 +5,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '../../auth/[...nextauth]/options';
 import { Prisma, SubscriptionStatus } from '@prisma/client';
 import { userHasDashboardPermission } from '@/lib/dashboard/permissions';
-import { isRevenueDashboardUser } from '@/lib/dashboard/api-auth';
+import { isRevenueDashboardUser, requireAdminOrDashboardPermission } from '@/lib/dashboard/api-auth';
 import { donationListSafeFields } from "@/lib/dashboard/donation-list-privacy";
 import { convertAmountInCurrencyToUsd, normalizeDonationCurrencyCode } from '@/lib/exchange/convert-amount-in-currency-to-usd';
 import {
@@ -192,6 +192,13 @@ export async function PUT(
       );
     }
 
+    // Changing a plan at the payment provider is the monthly-plans desk's job, the same permission
+    // the dedicated /api/admin/subscriptions/[id] route asks for. Checked before anything is read,
+    // so a donor (any registered account) can neither change a plan nor use this route to read
+    // another donor's donation, which an empty update used to return in full.
+    const denied = requireAdminOrDashboardPermission(session, 'monthly');
+    if (denied) return denied;
+
     const body = await request.json();
     const { status } = body;
 
@@ -220,8 +227,7 @@ export async function PUT(
       );
     }
 
-    const isAdmin = isRevenueDashboardUser(session);
-    // Billing updates are institution-only, including the older donation-based endpoint.
+    const isAdmin = true; // the permission was enforced at the top of this handler
 
     if (!currentDonation.subscriptionId) {
       return NextResponse.json(

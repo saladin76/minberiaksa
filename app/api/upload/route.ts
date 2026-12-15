@@ -13,6 +13,7 @@ import {
   formatBytes,
   validateImageFile,
 } from '@/lib/uploads/image-file-rules';
+import { canManageSiteMedia, canUploadAvatar, sniffRasterImage } from '@/lib/uploads/upload-access';
 
 /**
  * Hero/campaign image uploads.
@@ -49,7 +50,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'يجب تسجيل الدخول' }, { status: 401 });
     }
 
+    // A donor account is open to anyone who registers. General media (campaign, blog, slide
+    // images) is the team's; a donor may only upload their own profile photo, and says so with
+    // `purpose=avatar` (see AvatarUploader), which goes to its own folder.
     const formData = await request.formData();
+    const isAvatar = formData.get('purpose') === 'avatar';
+    const allowed = isAvatar ? canUploadAvatar(session.user) : canManageSiteMedia(session.user);
+    if (!allowed) {
+      return NextResponse.json({ error: 'غير مصرّح لك برفع الملفات' }, { status: 403 });
+    }
+
     const file = formData.get('file');
 
     if (!file || typeof file === 'string') {
@@ -71,7 +81,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = await uploadBuffer(buffer, 'campaigns');
+    // The declared type is only a claim. A donor's photo must really be a raster image (never
+    // SVG, which can carry script), judged by its first bytes.
+    if (isAvatar && !sniffRasterImage(buffer)) {
+      return NextResponse.json({ error: 'الملف المختار ليس صورة صالحة.' }, { status: 400 });
+    }
+
+    const result = await uploadBuffer(buffer, isAvatar ? 'avatars' : 'campaigns');
 
     const actor = auditActorFromSiteSession(session);
     queueAuditLog({
@@ -107,6 +123,12 @@ export async function DELETE(request: Request) {
     const session = await getServerSession(authOptions);
     if (!session) {
       return NextResponse.json({ error: 'يجب تسجيل الدخول' }, { status: 401 });
+    }
+
+    // Deleting shared media is the team's job; a donor can already replace or clear their own
+    // photo through their profile, which never needs this endpoint.
+    if (!canManageSiteMedia(session.user)) {
+      return NextResponse.json({ error: 'غير مصرّح لك بحذف الملفات' }, { status: 403 });
     }
 
     const { searchParams } = new URL(request.url);
