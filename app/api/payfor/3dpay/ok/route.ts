@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
   const hostRefNum = String(raw.HostRefNum || raw.hostRefNum || "");
 
   try {
-    const result = await prisma.$transaction(async (tx) => {
+    const settle = () => prisma.$transaction(async (tx) => {
       const donation = await tx.donation.findUnique({
         where: { id: donationId },
         include: {
@@ -182,6 +182,21 @@ export async function POST(req: NextRequest) {
 
       return { ok: true as const, accessToken: donation.accessToken };
     });
+
+    /* A write conflict (P2034) rolls the whole transaction back, so the bank's approval
+       would be lost and the donor sent to the failure page although the card was charged.
+       Retrying is safe: every attempt re-reads paidAt, so campaign totals never double-count. */
+    let result: Awaited<ReturnType<typeof settle>> | null = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        result = await settle();
+        break;
+      } catch (error) {
+        if ((error as { code?: string })?.code !== "P2034" || attempt === 3) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+      }
+    }
+    if (!result) throw new Error("PAYFOR_CALLBACK_RETRY_EXHAUSTED");
 
     if (result.ok) {
       after(() => dispatchDonationPaid(donationId));
