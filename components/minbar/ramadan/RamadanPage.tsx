@@ -32,6 +32,7 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
   // total already displayed as if it were theirs.
   const [draft, setDraft] = useState<Draft>({ step: 1, plans: [], picked: null, amount: settings.amounts[1] ?? settings.amounts[0] ?? 50, customAmount: "", doubleLast10: settings.doubleLast10, overrides: {}, projectIds: projects[0] ? [projects[0].id] : [], intent: "parents", onBehalf: "", slot: "maghrib", remind: true });
   const [existingPlan, setExistingPlan] = useState<{ total: number; daysCount: number } | null | undefined>(undefined);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
   const [sheet, setSheet] = useState<{ day: number; amount: number } | null>(null);
   const [cards, setCards] = useState<SavedCardOption[]>([]), [cardId, setCardId] = useState(""), [number, setNumber] = useState(""), [expiry, setExpiry] = useState(""), [holder, setHolder] = useState(""), [cvc, setCvc] = useState(""), [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [done, setDone] = useState<"success" | "failed" | null>(null);
@@ -112,8 +113,14 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
       const response = await fetch("/api/ramadan/plans", { method: "POST", signal: AbortSignal.timeout(25000), headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ days: sorted.map((n) => ({ day: n, amount: amountFor(n) })), slot: draft.slot, timezone: tz, projectIds: draft.projectIds, intent: draft.intent, onBehalf: draft.onBehalf, remind: draft.remind, cardId: id, cvc, consent: true, locale }) });
       const data = await response.json();
-      // This donor's schedule was already confirmed and paid moments ago (a repeated confirmation).
+      // This donor's schedule was already confirmed and paid moments ago (a repeated confirmation,
+      // e.g. a double-tap or a retried request)  the same success, not a new plan.
       if (response.status === 409 && data?.error === "RAMADAN_PLAN_EXISTS") { setCvc(""); setBusy(false); setDone("success"); window.scrollTo({ top: 0 }); return; }
+      // An older, unrelated plan this donor already confirmed and paid is still active (review,
+      // 2026-12-14): this draft was never saved, so it must never show the success screen  that
+      // would let a donor end up with two active, paying schedules and get charged twice on every
+      // day they share.
+      if (response.status === 409 && data?.error === "RAMADAN_PLAN_ALREADY_ACTIVE") { setCvc(""); setBusy(false); setBannerDismissed(false); setError(t("existingPlanTitle")); window.scrollTo({ top: 0 }); return; }
       if (!response.ok || typeof data.donationId !== "string") throw new Error(data?.error || "PLAN");
       // The plan's 1 USD first instalment, through the ordinary Albaraka checkout (3D + Sale).
       const pay = await fetch("/api/albaraka/3d/initiate", { method: "POST", signal: AbortSignal.timeout(25000), headers: { "Content-Type": "application/json" },
@@ -185,20 +192,19 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
     </main>
   );
 
-  // A donor who already has a confirmed plan sees THEIR real total here, never the wizard's
-  // default calendar (owner, 2026-12-11). `undefined` means still checking  render nothing rather
-  // than flash the default wizard first.
+  // A donor who already has a confirmed plan no longer gets blocked from the page entirely
+  // (owner, 2026-12-14): they can still browse or restart the wizard, but a dismissible notice
+  // up top tells them a plan already exists and links straight to its section on their profile.
+  // `undefined` means still checking  render nothing rather than flash the notice late.
   if (existingPlan === undefined) return null;
-  if (existingPlan) return (
-    <main dir={locale === "ar" || locale === "ur" ? "rtl" : "ltr"} style={{ background: CREAM, minHeight: "70vh", padding: "48px 16px" }}>
-      <div style={{ ...card, maxWidth: 520, margin: "0 auto", textAlign: "center", padding: 28, display: "flex", flexDirection: "column", gap: 12 }}>
-        <svg width="56" height="56" viewBox="0 0 34 34" style={{ margin: "0 auto" }} aria-hidden="true"><path d="M21.5 9.5a8.5 8.5 0 1 0 3 12.6A7 7 0 1 1 21.5 9.5z" fill={GOLD} /></svg>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 900, color: RED }}>{t("existingPlanTitle")}</h1>
-        <p style={{ margin: 0, color: MUTED, lineHeight: 1.9 }}>{t("existingPlanBody", { total: money(existingPlan.total), days: existingPlan.daysCount })}</p>
-        <a href={`/${locale}/profile?tab=subscriptions`} style={{ marginTop: 8, display: "inline-flex", justifyContent: "center", alignItems: "center", minHeight: 52, borderRadius: 14, background: RED, color: "#fff", fontWeight: 800, textDecoration: "none" }}>{t("successCta")}</a>
-      </div>
-    </main>
-  );
+  const existingPlanBanner = existingPlan && !bannerDismissed ? (
+    <div role="status" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, padding: "14px 18px", background: "#FBEEDC", borderBottom: `1px solid ${LINE}`, color: "#4A3B1C" }}>
+      <svg width="20" height="20" viewBox="0 0 34 34" aria-hidden="true" style={{ flex: "0 0 auto" }}><path d="M21.5 9.5a8.5 8.5 0 1 0 3 12.6A7 7 0 1 1 21.5 9.5z" fill={GOLD} /></svg>
+      <span style={{ flex: "1 1 240px", fontSize: 13.5, lineHeight: 1.7 }}><b style={{ fontWeight: 800 }}>{t("existingPlanTitle")}</b>{" — "}{t("existingPlanBody", { total: money(existingPlan.total), days: existingPlan.daysCount })}</span>
+      <a href={`/${locale}/profile?tab=ramadan`} style={{ flex: "0 0 auto", fontWeight: 800, color: RED, textDecoration: "underline" }}>{t("successCta")}</a>
+      <button type="button" aria-label={t("close")} onClick={() => setBannerDismissed(true)} style={{ flex: "0 0 auto", border: 0, background: "transparent", cursor: "pointer", fontSize: 18, lineHeight: 1, color: "#8A7250" }}>×</button>
+    </div>
+  ) : null;
 
   // Wide screens: the approved desktop design — every section on one page, a summary that stays in view.
   if (wide) {
@@ -208,6 +214,7 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
     const max = Math.max(1, ...sorted.map(amountFor));
     return (
       <main dir={locale === "ar" || locale === "ur" ? "rtl" : "ltr"} style={{ background: CREAM, color: INK, minHeight: "100vh" }}>
+        {existingPlanBanner}
         <section style={{ background: `radial-gradient(120% 140% at 12% 0%, ${BRICK} 0%, ${RED} 60%)`, color: "#FFF6EA" }}>
           <div style={{ maxWidth: 1200, margin: "0 auto", padding: "64px 28px 72px", display: "flex", gap: 40, alignItems: "center" }}>
             <div style={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", gap: 18 }}>
@@ -352,6 +359,7 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
 
   return (
     <main dir={locale === "ar" || locale === "ur" ? "rtl" : "ltr"} style={{ background: CREAM, color: INK, minHeight: "100vh", paddingBottom: 110 }}>
+      {existingPlanBanner}
       <header style={{ background: `radial-gradient(130% 120% at 90% 0%, ${BRICK} 0%, ${RED} 70%)`, color: "#FFF6EA", padding: "40px 16px 16px" }}>
         <div style={{ maxWidth: 640, margin: "0 auto", display: "flex", flexDirection: "column", gap: 12 }}>
           {preview ? <span style={{ alignSelf: "flex-start", fontSize: 12, fontWeight: 800, padding: "4px 10px", borderRadius: 999, background: "#FFF6EA", color: RED }}>{t("previewBadge")}</span> : null}
@@ -439,13 +447,13 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
 
         {draft.step === 3 ? <>
           <h1 style={{ margin: 0, fontSize: 21, fontWeight: 900 }}>{t("projectsTitle")}</h1>
-          <div role="group" aria-label={t("projectsTitle")} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div role="group" aria-label={t("projectsTitle")} style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
             {projects.map((p) => {
               const on = draft.projectIds.includes(p.id);
               return <button key={p.id} type="button" role="checkbox" aria-checked={on} onClick={() => { const next = on ? draft.projectIds.filter((x) => x !== p.id) : [...draft.projectIds, p.id]; set({ projectIds: next.length ? next : [p.id] }); }}
-                style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 64, padding: "10px 14px", borderRadius: 14, font: "inherit", textAlign: "start", cursor: "pointer", background: "#fff", color: INK, border: `2px solid ${on ? RED : "#EEE6D8"}` }}>
+                style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, aspectRatio: "1 / 1", padding: "14px", borderRadius: 14, font: "inherit", textAlign: "start", cursor: "pointer", background: "#fff", color: INK, border: `2px solid ${on ? RED : "#EEE6D8"}` }}>
                 <span aria-hidden="true" style={{ flex: "0 0 auto", width: 22, height: 22, borderRadius: 6, boxSizing: "border-box", border: `2px solid ${on ? RED : "#CFC4B1"}`, background: on ? RED : "#fff", boxShadow: on ? "inset 0 0 0 3px #fff" : "none" }} />
-                <span style={{ display: "flex", flexDirection: "column", gap: 2 }}><b style={{ fontSize: 15 }}>{p.title}</b>{p.note ? <span style={{ fontSize: 12.5, color: MUTED }}>{p.note}</span> : null}</span>
+                <span style={{ alignSelf: "stretch", width: "100%", minWidth: 0, display: "flex", flexDirection: "column", gap: 2, overflow: "hidden" }}><b style={{ fontSize: 14.5, lineHeight: 1.4, overflowWrap: "anywhere" }}>{p.title}</b>{p.note ? <span style={{ fontSize: 12, color: MUTED, lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{p.note}</span> : null}</span>
               </button>;
             })}
           </div>

@@ -18,6 +18,55 @@ const noStore = { "Cache-Control": "no-store, private" };
 /** The card proof at signup, counted as a donation (owner, 2026-11-27). */
 const RAMADAN_VERIFICATION_USD = 1;
 
+/** Every donor-chosen field that changes what the plan actually does or costs. */
+type RamadanSubmissionFields = {
+  days: { day: number; amount: number }[];
+  total: number;
+  projectIds: string[];
+  slot: unknown;
+  intent: unknown;
+  onBehalf: unknown;
+  remind: unknown;
+  timezone: unknown;
+};
+
+/**
+ * A single comparable signature for everything the donor picked. Review, 2026-12-14: this guard
+ * has grown twice already after automated reviews found fields it skipped (projectIds, then
+ * slot/intent/onBehalf/remind/timezone)  comparing everything the donor can choose, once, in one
+ * place, instead of adding one more missed field each time. Amounts are compared in cents to
+ * avoid floating-point noise; projectIds order-independent.
+ */
+function ramadanSubmissionSignature(fields: RamadanSubmissionFields): string {
+  const days = [...fields.days].map((d) => `${d.day}:${Math.round(d.amount * 100)}`).sort().join("|");
+  const projectIds = [...fields.projectIds].sort().join("|");
+  return JSON.stringify({
+    days, projectIds, total: Math.round(fields.total * 100),
+    slot: fields.slot, intent: fields.intent, onBehalf: fields.onBehalf ?? null, remind: Boolean(fields.remind), timezone: fields.timezone,
+  });
+}
+
+/**
+ * Whether a recently settled plan is the same submission the donor just confirmed again (a
+ * double-tap or a retried request), as opposed to a genuinely different plan  possibly sharing
+ * the same days/amounts/projects but a changed time slot, dedication or reminder  that happens
+ * to have settled within the debounce window.
+ */
+function sameRamadanSubmission(storedScheduleRule: unknown, storedConsentSnapshot: unknown, submitted: RamadanSubmissionFields): boolean {
+  const rule = storedScheduleRule as { days?: unknown; slot?: unknown; intent?: unknown; onBehalf?: unknown; remind?: unknown; projectIds?: unknown } | null;
+  const snapshot = storedConsentSnapshot as { total?: unknown; timezone?: unknown } | null;
+  if (!rule || !Array.isArray(rule.days) || !Array.isArray(rule.projectIds) || !snapshot) return false;
+  const days = rule.days as { day?: unknown; amount?: unknown }[];
+  if (days.some((d) => typeof d.day !== "number" || typeof d.amount !== "number")) return false;
+  if ((rule.projectIds as unknown[]).some((id) => typeof id !== "string")) return false;
+  if (typeof snapshot.total !== "number") return false;
+  const stored: RamadanSubmissionFields = {
+    days: days as { day: number; amount: number }[], total: snapshot.total, projectIds: rule.projectIds as string[],
+    slot: rule.slot, intent: rule.intent, onBehalf: rule.onBehalf, remind: rule.remind, timezone: snapshot.timezone,
+  };
+  return ramadanSubmissionSignature(stored) === ramadanSubmissionSignature(submitted);
+}
+
 /**
  * The signed-in donor's own confirmed Ramadan plan, if any  so the page can show their real
  * total instead of the calendar's default pre-filled amounts (owner, 2026-12-11: a donor whose
@@ -75,9 +124,31 @@ export async function POST(req: NextRequest) {
     if (!isAlbarakaConfigured(albarakaConfig()) || !isAlbarakaRecurringEnabled(albarakaRecurringConfig())) return NextResponse.json({ error: "BANK_AUTHENTICATION_UNAVAILABLE" }, { status: 503, headers: noStore });
     const card = await prisma.creditCard.findFirst({ where: { id: body.cardId, userId: session.user.id }, select: { id: true, expiryDate: true } });
     if (!card || isStoredCardExpired(card.expiryDate)) return NextResponse.json({ error: "CARD_UNAVAILABLE" }, { status: 400, headers: noStore });
-    // A repeated confirmation never creates (and charges) a second schedule.
-    const recent = await prisma.subscription.findFirst({ where: { donorId: session.user.id, frequency: "RAMADAN", status: "ACTIVE", lastBillingDate: { gt: new Date(0) }, createdAt: { gt: new Date(Date.now() - 1_800_000) } }, select: { id: true } });
-    if (recent) return NextResponse.json({ error: "RAMADAN_PLAN_EXISTS", planId: recent.id }, { status: 409, headers: noStore });
+    // A repeated confirmation never creates (and charges) a second schedule  this is the donor's
+    // own submission settling moments ago, most likely a double-tap or a retried request, so the
+    // client treats it as the same success rather than an error. Review, 2026-12-14 (claude[bot],
+    // vercel[bot]): age alone used to qualify as "the same submission", so a donor who deliberately
+    // confirmed a genuinely different plan (different days/amounts, then different projects, then
+    // a different time slot/dedication/reminder) within 30 minutes of an earlier one settling got
+    // this branch too, and the client showed success for a draft that was never saved. Now this
+    // only fires when every donor-chosen field the recent plan actually saved matches this
+    // submission; anything else falls through to the unconditional existingSettled stop below.
+    const recent = await prisma.subscription.findFirst({ where: { donorId: session.user.id, frequency: "RAMADAN", status: "ACTIVE", lastBillingDate: { gt: new Date(0) }, createdAt: { gt: new Date(Date.now() - 1_800_000) } }, select: { id: true, scheduleRule: true, consentSnapshot: true } });
+    if (recent && sameRamadanSubmission(recent.scheduleRule, recent.consentSnapshot, {
+      days: plan.rule.days, total: plan.total, projectIds: plan.rule.projectIds,
+      slot: plan.rule.slot, intent: plan.rule.intent, onBehalf: plan.rule.onBehalf, remind: plan.rule.remind, timezone,
+    })) {
+      return NextResponse.json({ error: "RAMADAN_PLAN_EXISTS", planId: recent.id }, { status: 409, headers: noStore });
+    }
+    // Review, 2026-12-14: the page no longer fully blocks a donor who already has a settled plan
+    // from reaching and finishing this wizard (RamadanPage.tsx now shows only a dismissible
+    // banner), so this is now the only guard against a genuinely new, unrelated confirmation
+    // creating a SECOND active, paying schedule for the same donor  which would double-charge
+    // every day the two plans share. Unlike `recent` above, this has no age window: an old
+    // settled plan must still block a new one, and the client must show this as a real stop,
+    // never as a success.
+    const existingSettled = await prisma.subscription.findFirst({ where: { donorId: session.user.id, frequency: "RAMADAN", status: "ACTIVE", lastBillingDate: { not: null } }, select: { id: true } });
+    if (existingSettled) return NextResponse.json({ error: "RAMADAN_PLAN_ALREADY_ACTIVE", planId: existingSettled.id }, { status: 409, headers: noStore });
 
     /* Owner decision (2026-11-27): the card is proven by a real 1 USD 3D payment now, counted as a
        donation to the same projects, exactly as a Friday plan proves its card with its first

@@ -204,7 +204,6 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
           <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
             <span style={{ alignSelf: "flex-start", padding: "7px 14px", borderRadius: 999, border: "1px solid rgba(246,208,139,.5)", color: "#F6D08B", fontSize: 13.5, fontWeight: 700 }}>{t("heroBadge", { year: hijriYear })}</span>
             <h1 style={{ margin: 0, fontSize: "clamp(32px,4.4vw,52px)", lineHeight: 1.25, fontWeight: 900 }}>{t("heroTitle")} <span style={{ color: "#F6D08B" }}>{t("heroAccent")}</span></h1>
-            <p style={{ margin: 0, maxWidth: "58ch", fontSize: 17, lineHeight: 1.95, color: "#E7D9C6" }}>{t("heroText")}</p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 6 }}>
               <Button variant="primary" size="lg" href="#doors">{t("heroPickDoor")}</Button>
               <Button variant="outline" size="lg" href="#fitr">{t("heroZakatFitr")}</Button>
