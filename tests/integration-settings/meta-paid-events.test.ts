@@ -14,7 +14,7 @@ type Row = Record<string, any>;
 function load(file: string, deps: Row, globals: Row = {}) {
   const fixtureModule = { exports: {} };
   const source = ts.transpileModule(fs.readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
-  new vm.Script(source).runInNewContext({ module: fixtureModule, exports: fixtureModule.exports, Date, Math, Map, Set, Promise, URLSearchParams, console: { ...console, error() {} }, require: (name: string) => deps[name] ?? {}, fetch: () => { throw Error("Live network forbidden"); }, ...globals });
+  new vm.Script(source).runInNewContext({ module: fixtureModule, exports: fixtureModule.exports, Date, Math, Map, Set, Promise, URLSearchParams, AbortSignal, console: { ...console, error() {} }, require: (name: string) => deps[name] ?? {}, fetch: () => { throw Error("Live network forbidden"); }, ...globals });
   return fixtureModule.exports as Row;
 }
 function matches(row: Row, query: Row): boolean {

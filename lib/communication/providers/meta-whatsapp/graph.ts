@@ -18,6 +18,7 @@ export async function graphFetch(config: MetaGraphConfig, path: string, init?: R
   const url = `https://graph.facebook.com/${config.graphVersion}/${path}`;
   try {
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(20_000),
       ...init,
       headers: {
         Authorization: `Bearer ${config.accessToken}`,

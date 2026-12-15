@@ -19,6 +19,7 @@ import PageBanners from "@/components/minbar/banners/PageBanners";
 import { publicRamadanSettings } from "@/lib/minbar/ramadan-settings-service";
 import { RamadanHomeSection } from "@/components/minbar/ramadan/RamadanHome";
 import { withLatn } from "@/lib/i18n/latn";
+import { jsonLdString } from "@/lib/seo/json-ld";
 
 /**
  * Namespaces this page renders, on top of the shell bundle: its own copy, the
@@ -117,7 +118,7 @@ export default async function Home({ params }: Props) {
           actually show. */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(organisationSchema) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdString(organisationSchema) }}
       />
       <MinbarMessages locale={locale} namespaces={showRamadanSection ? [...NAMESPACES, "ramadan"] : NAMESPACES}>
         <HomePage

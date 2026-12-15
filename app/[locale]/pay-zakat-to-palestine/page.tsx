@@ -7,6 +7,7 @@ import { getCategoryPageByTemplate } from "@/lib/minbar/category-page";
 import MinbarMessages from "@/components/minbar/MinbarMessages";
 import ZakatPage from "@/components/minbar/zakat/ZakatPage";
 import PageBanners from "@/components/minbar/banners/PageBanners";
+import { jsonLdString } from "@/lib/seo/json-ld";
 
 interface Props {
   params: Promise<{ locale: string }>;
@@ -57,7 +58,7 @@ export default async function Zakat({ params }: Props) {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(faqSchema) }} />
       <MinbarMessages locale={locale} namespaces={NAMESPACES}>
         <PageBanners locale={locale} page="zakat" slot="top" />
         <ZakatPage category={category} />

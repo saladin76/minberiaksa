@@ -48,6 +48,7 @@ function load(file: string, world: World): PageModule {
       notFound: () => { throw new Error("NOT_FOUND"); },
       permanentRedirect: (url: string) => { throw new Error("REDIRECT " + url); },
     },
+    "@/lib/seo/json-ld": { jsonLdString: (value: unknown) => JSON.stringify(value) },
     "@/lib/seo": {
       SITE_URL: "https://x",
       buildPageMetadata: (_locale: string, options: Record<string, unknown>) => ({ ...options }),

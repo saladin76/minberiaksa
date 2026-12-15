@@ -259,6 +259,7 @@ export async function uploadMetaTemplateSample(
     sessionResponse = await fetch(sessionUrl, {
       method: "POST",
       headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(30_000),
     });
   } catch {
     return { ok: false, reason: META_REASONS.REQUEST_FAILED, detail: "upload session network error" };
@@ -279,6 +280,7 @@ export async function uploadMetaTemplateSample(
         file_offset: "0",
       },
       body: Buffer.from(file.bytes),
+      signal: AbortSignal.timeout(60_000),
     });
   } catch {
     return { ok: false, reason: META_REASONS.REQUEST_FAILED, detail: "sample upload network error" };

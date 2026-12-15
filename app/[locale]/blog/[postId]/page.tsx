@@ -9,6 +9,7 @@ import MinbarMessages from "@/components/minbar/MinbarMessages";
 import ArticleDetail from "@/components/minbar/blog/ArticleDetail";
 import { ctaKeyFor } from "@/lib/minbar/blog-cta";
 import PageBanners from "@/components/minbar/banners/PageBanners";
+import { jsonLdString } from "@/lib/seo/json-ld";
 
 interface Props {
   params: Promise<{ locale: string; postId: string }>;
@@ -103,7 +104,7 @@ export default async function Article({ params, searchParams }: Props) {
       <script
         type="application/ld+json"
         // JSON-LD has no other insertion point than dangerouslySetInnerHTML.
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }}
       />
       <ArticleDetail article={article} ctaKey={ctaKey} />
       <EditorialFaq kind="blog" contentKey={article.id} locale={locale}/>

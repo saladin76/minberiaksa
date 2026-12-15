@@ -34,7 +34,7 @@ async function graphGetAll(path: string, token: string, proof: string | null, pa
   while (next) {
     const pageUrl = new URL(next);
     if (proof && !pageUrl.searchParams.get("appsecret_proof")) pageUrl.searchParams.set("appsecret_proof", proof);
-    const res = await fetch(pageUrl.toString(), { cache: "no-store" });
+    const res = await fetch(pageUrl.toString(), { cache: "no-store", signal: AbortSignal.timeout(60_000) });
     const data = (await res.json().catch(() => ({}))) as { data?: MetaInsightRow[]; paging?: { next?: string }; error?: { message?: string } };
     if (!res.ok) throw new Error(data.error?.message || `Meta API HTTP ${res.status}`);
     if (Array.isArray(data.data)) rows.push(...data.data);

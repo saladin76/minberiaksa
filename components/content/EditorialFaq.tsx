@@ -2,6 +2,7 @@ import {
   readPublicEditorialSeo,
   publicFaq,
 } from "@/lib/content-editor/public-seo";
+import { jsonLdString } from "@/lib/seo/json-ld";
 export async function EditorialFaq({
   kind,
   contentKey,
@@ -40,7 +41,7 @@ export async function EditorialFaq({
       {schema.mainEntity.length ? <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(schema).replace(/</g, "\\u003c"),
+          __html: jsonLdString(schema),
         }}
       /> : null}
     </section>

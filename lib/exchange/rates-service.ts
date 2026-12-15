@@ -35,7 +35,7 @@ export async function fetchRatesFromExternalApi(): Promise<{
   timeLastUpdateUtc: string;
 }> {
   const url = `https://v6.exchangerate-api.com/v6/${apiKey()}/latest/${BASE}`;
-  const res = await fetch(url, { cache: "no-store" });
+  const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
   if (!res.ok) {
     throw new Error(`Exchange rate API HTTP ${res.status}`);
   }

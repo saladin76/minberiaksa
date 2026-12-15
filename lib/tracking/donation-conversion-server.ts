@@ -250,7 +250,7 @@ async function sendGa4Purchase(row: LoadedDonation, amount: number, currency: st
 
   try {
     const gaUrl = `https://www.google-analytics.com/mp/collect?measurement_id=${encodeURIComponent(gaMeasurementId)}&api_secret=${encodeURIComponent(gaApiSecret)}`;
-    const res = await fetch(gaUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(gaPayload) });
+    const res = await fetch(gaUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(gaPayload), signal: AbortSignal.timeout(15_000) });
     const errorText = res.ok ? "" : await res.text();
     await recordConversionEvent({ donationId: row.id, eventId, eventName: "purchase", platform: "GA4", channel: "server", status: res.ok ? "SENT" : "FAILED", dedupKey: eventId, value: amount, currency, error: res.ok ? null : errorText, request: gaPayload, response: { status: res.status, ok: res.ok, body: errorText.slice(0, 500) }, sentAt: res.ok ? new Date(eventTime * 1000) : null });
     if (!res.ok) console.error("[conversion] GA4 MP error", errorText);
