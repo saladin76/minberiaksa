@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_EXTRA_PIXELS,
+  parseCountryList,
   parseExtraPixelsInput,
+  pixelAppliesToCountry,
+  scopeExtraPixelsToCountry,
+  hasCountryRules,
   publicExtraPixels,
   readStoredExtraPixels,
   resolvePixelIds,
@@ -73,4 +77,44 @@ test("extra pixels: ids to load put the primary first and never repeat an id", (
   assert.deepEqual(ids.tiktok, ["C1ABCDEFGHIJ23456789"]);
   assert.deepEqual(ids.x, ["o1abc"]);
   assert.deepEqual(resolvePixelIds(null), { meta: [], tiktok: [], x: [] });
+});
+
+test("extra pixels: country rules are validated and stored with the pixel", () => {
+  assert.deepEqual(parseCountryList("sa, ae  KW;sa"), { codes: ["SA", "AE", "KW"], invalid: [] });
+  assert.deepEqual(parseCountryList("SA, XYZ, 1"), { codes: ["SA"], invalid: ["XYZ", "1"] });
+
+  const ok = parseExtraPixelsInput([meta("1111111", "الخليج", { countryMode: "only", countries: ["sa", "AE"] })]);
+  assert.equal(ok.ok, true);
+  if (ok.ok) assert.deepEqual([ok.pixels[0].countryMode, ok.pixels[0].countries], ["only", ["SA", "AE"]]);
+
+  for (const bad of [{ countryMode: "only", countries: [] }, { countryMode: "except", countries: ["SAU"] }, { countryMode: "somewhere", countries: ["SA"] }]) {
+    assert.deepEqual(parseExtraPixelsInput([meta("1111111", "x", bad)]), { ok: false, error: "INVALID_COUNTRIES", index: 0 });
+  }
+  const all = parseExtraPixelsInput([meta("1111111")]);
+  if (all.ok) assert.deepEqual([all.pixels[0].countryMode, all.pixels[0].countries], ["all", []]);
+});
+
+test("extra pixels: the country decides which pixels run; an unknown country never widens an 'only' pixel", () => {
+  const gulf = { countryMode: "only", countries: ["SA", "AE"] };
+  const notTurkey = { countryMode: "except", countries: ["TR"] };
+  assert.equal(pixelAppliesToCountry(gulf, "SA"), true);
+  assert.equal(pixelAppliesToCountry(gulf, "TR"), false);
+  assert.equal(pixelAppliesToCountry(gulf, null), false);
+  assert.equal(pixelAppliesToCountry(notTurkey, "TR"), false);
+  assert.equal(pixelAppliesToCountry(notTurkey, "SA"), true);
+  assert.equal(pixelAppliesToCountry(notTurkey, null), true);
+  assert.equal(pixelAppliesToCountry({}, "TR"), true);
+
+  const stored = [
+    { platform: "meta", pixelId: "1111111", name: "a", countryMode: "only", countries: ["SA"] },
+    { platform: "meta", pixelId: "2222222", name: "b", countryMode: "except", countries: ["SA"] },
+    { platform: "meta", pixelId: "3333333", name: "c" },
+  ];
+  const pub = publicExtraPixels(stored);
+  assert.deepEqual(pub[0], { platform: "meta", pixelId: "1111111", countryMode: "only", countries: ["SA"] });
+  assert.deepEqual(pub[2], { platform: "meta", pixelId: "3333333" });
+  assert.equal(hasCountryRules(pub), true);
+  assert.equal(hasCountryRules([pub[2]]), false);
+  assert.deepEqual(resolvePixelIds({ extraPixels: scopeExtraPixelsToCountry(pub, "SA") }).meta, ["1111111", "3333333"]);
+  assert.deepEqual(resolvePixelIds({ extraPixels: scopeExtraPixelsToCountry(pub, "TR") }).meta, ["2222222", "3333333"]);
 });

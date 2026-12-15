@@ -6,6 +6,7 @@ import { track as vercelTrack } from "@vercel/analytics";
 import { initializeGoogleTracking, loadConfiguredGoogleTagManager } from "@/lib/tracking/google-script-policy";
 import { whenMarketingAllowed } from "@/lib/tracking/marketing-gate";
 import { resolvePixelIds, type PublicExtraPixel } from "@/lib/tracking/extra-pixels";
+import { scopeTrackingConfigToVisitor } from "@/lib/tracking/pixel-geo";
 import {
   generateEventId,
   metaDonationEventId,
@@ -327,6 +328,8 @@ export default function TrackingPixels({ children }: { children: React.ReactNode
 
       fetch("/api/tracking/config")
         .then((r) => r.json())
+        // Extra pixels limited to some countries are dropped here, before anything loads.
+        .then((data) => scopeTrackingConfigToVisitor(data))
         .then((data) => {
           const pixelIds = resolvePixelIds(data);
           const c: TrackingConfig = {

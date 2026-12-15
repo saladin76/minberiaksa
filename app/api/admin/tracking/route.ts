@@ -336,8 +336,8 @@ export async function PUT(request: NextRequest) {
         // wrong pixel can be traced and reverted. Secrets are never written to the log.
         extraPixelsChange: update.changedFields.includes("extraPixels")
           ? {
-              before: readStoredExtraPixels(existing?.extraPixels).map((p) => `${p.platform}:${p.pixelId} (${p.name})${p.enabled ? "" : " [off]"}`),
-              after: readStoredExtraPixels((saved as Record<string, unknown> | null)?.extraPixels).map((p) => `${p.platform}:${p.pixelId} (${p.name})${p.enabled ? "" : " [off]"}`),
+              before: readStoredExtraPixels(existing?.extraPixels).map((p) => `${p.platform}:${p.pixelId} (${p.name})${p.enabled ? "" : " [off]"}${p.countryMode === "all" ? "" : ` [${p.countryMode}: ${p.countries.join(",")}]`}`),
+              after: readStoredExtraPixels((saved as Record<string, unknown> | null)?.extraPixels).map((p) => `${p.platform}:${p.pixelId} (${p.name})${p.enabled ? "" : " [off]"}${p.countryMode === "all" ? "" : ` [${p.countryMode}: ${p.countries.join(",")}]`}`),
             }
           : undefined,
         plainChanges: Object.fromEntries(

@@ -6,6 +6,7 @@ import ts from "typescript";
 import * as googleScripts from "../../lib/tracking/google-script-policy";
 import * as clarityPolicy from "../../lib/tracking/clarity-config";
 import * as extraPixels from "../../lib/tracking/extra-pixels";
+import * as pixelGeo from "../../lib/tracking/pixel-geo";
 import * as targets from "../../lib/tracking/google-ads-targets";
 import * as videoPlatform from "../../lib/content/video-platform";
 import * as translations from "../../lib/i18n/translation-fallback";
@@ -119,7 +120,7 @@ test("one confirmed conversion routes to multiple accounts with the original tra
     audits: unknown[] = [];
   const api = load(
     "lib/tracking/browser-conversions.ts",
-    { "./google-ads-targets": targets, "./extra-pixels": extraPixels },
+    { "./google-ads-targets": targets, "./extra-pixels": extraPixels, "./pixel-geo": pixelGeo },
     {
       window: { gtag: (...args: unknown[]) => events.push(args) },
       fetch: async (_url: unknown, options: RequestInit) => {

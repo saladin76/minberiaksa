@@ -16,6 +16,11 @@
 export const EXTRA_PIXEL_PLATFORMS = ["meta", "tiktok", "x"] as const;
 export type ExtraPixelPlatform = (typeof EXTRA_PIXEL_PLATFORMS)[number];
 
+/** Where an extra pixel runs: everywhere, only in the listed countries, or everywhere but them. */
+export const PIXEL_COUNTRY_MODES = ["all", "only", "except"] as const;
+export type PixelCountryMode = (typeof PIXEL_COUNTRY_MODES)[number];
+export const MAX_PIXEL_COUNTRIES = 250;
+
 export type ExtraPixel = {
   /** Stable key for the dashboard list; not a pixel id. */
   id: string;
@@ -24,10 +29,13 @@ export type ExtraPixel = {
   /** What the pixel is for ("Ramadan campaign – Gulf"), shown beside it. */
   name: string;
   enabled: boolean;
+  /** "all" (default), or limit by the visitor's country (ISO 3166-1 alpha-2). */
+  countryMode: PixelCountryMode;
+  countries: string[];
 };
 
-/** What the public site needs: ids only, never the internal names. */
-export type PublicExtraPixel = { platform: ExtraPixelPlatform; pixelId: string };
+/** What the public site needs: ids and country rule only, never the internal names. */
+export type PublicExtraPixel = { platform: ExtraPixelPlatform; pixelId: string; countryMode?: Exclude<PixelCountryMode, "all">; countries?: string[] };
 
 /* A sanity bound on the stored list, not a product limit: it keeps one settings
    document and every page's config response from growing without end. */
@@ -58,6 +66,33 @@ function cleanText(value: unknown): string {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
 }
 
+export function isCountryCode(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Z]{2}$/.test(value);
+}
+
+/** "sa, ae  KW" -> ["SA","AE","KW"]; invalid codes are reported, not dropped. */
+export function parseCountryList(input: unknown): { codes: string[]; invalid: string[] } {
+  const parts = Array.isArray(input) ? input.map(String) : typeof input === "string" ? input.split(/[\s,;،]+/) : [];
+  const codes: string[] = [];
+  const invalid: string[] = [];
+  for (const part of parts) {
+    const code = part.trim().toUpperCase();
+    if (!code) continue;
+    if (!isCountryCode(code)) { invalid.push(part.trim()); continue; }
+    if (!codes.includes(code)) codes.push(code);
+  }
+  return { codes, invalid };
+}
+
+function readCountryRule(record: Record<string, unknown>): { ok: true; countryMode: PixelCountryMode; countries: string[] } | { ok: false } {
+  const mode = record.countryMode === undefined ? "all" : record.countryMode;
+  if (typeof mode !== "string" || !(PIXEL_COUNTRY_MODES as readonly string[]).includes(mode)) return { ok: false };
+  if (mode === "all") return { ok: true, countryMode: "all", countries: [] };
+  const { codes, invalid } = parseCountryList(record.countries);
+  if (invalid.length || codes.length === 0 || codes.length > MAX_PIXEL_COUNTRIES) return { ok: false };
+  return { ok: true, countryMode: mode as PixelCountryMode, countries: codes };
+}
+
 function cleanKey(value: unknown, fallback: string): string {
   const key = typeof value === "string" ? value.trim() : "";
   return /^[A-Za-z0-9_-]{1,40}$/.test(key) ? key : fallback;
@@ -65,7 +100,7 @@ function cleanKey(value: unknown, fallback: string): string {
 
 export type ExtraPixelsResult =
   | { ok: true; pixels: ExtraPixel[] }
-  | { ok: false; error: "INVALID_EXTRA_PIXELS" | "TOO_MANY_EXTRA_PIXELS" | "INVALID_EXTRA_PIXEL" | "EXTRA_PIXEL_NAME_REQUIRED" | "DUPLICATE_EXTRA_PIXEL"; index?: number };
+  | { ok: false; error: "INVALID_EXTRA_PIXELS" | "TOO_MANY_EXTRA_PIXELS" | "INVALID_EXTRA_PIXEL" | "EXTRA_PIXEL_NAME_REQUIRED" | "DUPLICATE_EXTRA_PIXEL" | "INVALID_COUNTRIES"; index?: number };
 
 /**
  * Validates a list sent by the dashboard. Strict: a bad row rejects the whole
@@ -90,12 +125,16 @@ export function parseExtraPixelsInput(input: unknown): ExtraPixelsResult {
     const dedupeKey = `${platform}:${pixelId.toLowerCase()}`;
     if (seen.has(dedupeKey)) return { ok: false, error: "DUPLICATE_EXTRA_PIXEL", index };
     seen.add(dedupeKey);
+    const rule = readCountryRule(record);
+    if (!rule.ok) return { ok: false, error: "INVALID_COUNTRIES", index };
     pixels.push({
       id: cleanKey(record.id, `px${index}_${pixelId.slice(-6)}`),
       platform,
       pixelId,
       name,
       enabled: record.enabled !== false,
+      countryMode: rule.countryMode,
+      countries: rule.countries,
     });
   }
   return { ok: true, pixels };
@@ -115,12 +154,17 @@ export function readStoredExtraPixels(value: unknown): ExtraPixel[] {
     const key = `${record.platform}:${pixelId.toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
+    // A stored rule that is unreadable falls back to "only nowhere" rather than "everywhere":
+    // a pixel meant for one market must not start firing for all of them.
+    const rule = readCountryRule(record);
     pixels.push({
       id: cleanKey(record.id, `px${pixels.length}_${pixelId.slice(-6)}`),
       platform: record.platform,
       pixelId,
       name: cleanText(record.name).slice(0, MAX_EXTRA_PIXEL_NAME_LENGTH) || pixelId,
-      enabled: record.enabled !== false,
+      enabled: record.enabled !== false && rule.ok,
+      countryMode: rule.ok ? rule.countryMode : "all",
+      countries: rule.ok ? rule.countries : [],
     });
   }
   return pixels;
@@ -130,7 +174,34 @@ export function readStoredExtraPixels(value: unknown): ExtraPixel[] {
 export function publicExtraPixels(stored: unknown): PublicExtraPixel[] {
   return readStoredExtraPixels(stored)
     .filter((pixel) => pixel.enabled)
-    .map(({ platform, pixelId }) => ({ platform, pixelId }));
+    .map(({ platform, pixelId, countryMode, countries }) =>
+      countryMode === "all" ? { platform, pixelId } : { platform, pixelId, countryMode, countries });
+}
+
+/**
+ * Does a pixel run for a visitor from `country` (ISO alpha-2, or null when the country could
+ * not be determined)? Unknown country: an "only" pixel does not run (we cannot confirm the
+ * market), an "except" pixel does (we cannot confirm the visitor is in an excluded one).
+ */
+export function pixelAppliesToCountry(
+  rule: { countryMode?: unknown; countries?: unknown },
+  country: string | null | undefined,
+): boolean {
+  const mode = rule.countryMode;
+  if (mode !== "only" && mode !== "except") return true;
+  const list = Array.isArray(rule.countries) ? rule.countries.filter(isCountryCode) : [];
+  const code = typeof country === "string" ? country.trim().toUpperCase() : "";
+  if (!isCountryCode(code)) return mode === "except";
+  return mode === "only" ? list.includes(code) : !list.includes(code);
+}
+
+export function hasCountryRules(extras: unknown): boolean {
+  return Array.isArray(extras) && extras.some((row) => typeof row === "object" && row !== null && ((row as Record<string, unknown>).countryMode === "only" || (row as Record<string, unknown>).countryMode === "except"));
+}
+
+/** The extras that apply to this visitor; the rest are dropped before anything loads. */
+export function scopeExtraPixelsToCountry<T extends { countryMode?: unknown; countries?: unknown }>(extras: readonly T[], country: string | null | undefined): T[] {
+  return extras.filter((row) => pixelAppliesToCountry(row, country));
 }
 
 export type ResolvedPixelIds = { meta: string[]; tiktok: string[]; x: string[] };
