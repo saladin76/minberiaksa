@@ -82,6 +82,7 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
     select: { id: true, nextBillingDate: true, consentSnapshot: true },
   });
+  const count = await prisma.subscription.count({ where: { donorId: session.user.id, frequency: "RAMADAN", status: "ACTIVE", lastBillingDate: { not: null } } });
   const snapshot = sub?.consentSnapshot as { total?: number; days?: unknown[]; hijriYear?: number } | null | undefined;
   if (!sub || !snapshot || !Array.isArray(snapshot.days) || !snapshot.days.length) return NextResponse.json({ plan: null }, { headers: noStore });
   return NextResponse.json({ plan: {
@@ -90,6 +91,7 @@ export async function GET() {
     daysCount: snapshot.days.length,
     hijriYear: typeof snapshot.hijriYear === "number" ? snapshot.hijriYear : null,
     nextChargeAt: sub.nextBillingDate ? sub.nextBillingDate.toISOString() : null,
+    count,
   } }, { headers: noStore });
 }
 
@@ -140,15 +142,10 @@ export async function POST(req: NextRequest) {
     })) {
       return NextResponse.json({ error: "RAMADAN_PLAN_EXISTS", planId: recent.id }, { status: 409, headers: noStore });
     }
-    // Review, 2026-12-14: the page no longer fully blocks a donor who already has a settled plan
-    // from reaching and finishing this wizard (RamadanPage.tsx now shows only a dismissible
-    // banner), so this is now the only guard against a genuinely new, unrelated confirmation
-    // creating a SECOND active, paying schedule for the same donor  which would double-charge
-    // every day the two plans share. Unlike `recent` above, this has no age window: an old
-    // settled plan must still block a new one, and the client must show this as a real stop,
-    // never as a success.
-    const existingSettled = await prisma.subscription.findFirst({ where: { donorId: session.user.id, frequency: "RAMADAN", status: "ACTIVE", lastBillingDate: { not: null } }, select: { id: true } });
-    if (existingSettled) return NextResponse.json({ error: "RAMADAN_PLAN_ALREADY_ACTIVE", planId: existingSettled.id }, { status: 409, headers: noStore });
+    // Owner, 2026-12-15: a donor may keep several Ramadan schedules (for different people,
+    // projects or days), so a settled plan no longer blocks a new one. Only a repeat of the
+    // very same submission moments ago (`recent` above) is refused, and a plan whose 1 USD proof
+    // never settled is replaced by the new one in the transaction below.
 
     /* Owner decision (2026-11-27): the card is proven by a real 1 USD 3D payment now, counted as a
        donation to the same projects, exactly as a Friday plan proves its card with its first

@@ -273,7 +273,7 @@ const ProfilePage = () => {
   }, [activeTab, ramadanEnabled]);
 
   useEffect(() => {
-    if (!user || activeTab !== "subscriptions" || !focusedSubscriptionId) { focusedSubscription.current = ""; return; }
+    if (!user || (activeTab !== "subscriptions" && activeTab !== "ramadan") || !focusedSubscriptionId) { focusedSubscription.current = ""; return; }
     if (focusedSubscription.current === focusedSubscriptionId) return;
     const frame = requestAnimationFrame(() => {
       const target = document.getElementById(`profile-subscription-${focusedSubscriptionId}`);
@@ -868,7 +868,7 @@ const ProfilePage = () => {
     );
   };
 
-  const renderSubscriptions = (u: UserProfile) => {
+  const renderSubscriptions = (u: UserProfile, scope: "recurring" | "ramadan" = "recurring") => {
     // Ramadan schedules are their own thing, never mixed with recurring plans (owner, 2026-12-08).
     const allRows = profileSubscriptionRows(u);
     const recurringRows = allRows.filter((d) => d.frequency !== "RAMADAN"), ramadanRows = allRows.filter((d) => d.frequency === "RAMADAN");
@@ -940,11 +940,13 @@ const ProfilePage = () => {
                 </span>
               </span>
               <span className="text-gray-800 font-medium">
-                {donation.frequency === "DAILY"
-                  ? tCommon("freqDaily")
-                  : donation.frequency === "FRIDAY"
-                    ? tCommon("freqFriday")
-                    : tCommon("freqMonthly")}
+                {donation.frequency === "RAMADAN"
+                  ? tRamadan("title")
+                  : donation.frequency === "DAILY"
+                    ? tCommon("freqDaily")
+                    : donation.frequency === "FRIDAY"
+                      ? tCommon("freqFriday")
+                      : tCommon("freqMonthly")}
               </span>
               <span>
                 {t("donations.nextBillingDate")}:{" "}
@@ -1009,6 +1011,40 @@ const ProfilePage = () => {
         </Card>
       </section>
     );
+    if (scope === "ramadan") {
+      // Owner, 2026-12-15: Ramadan schedules live only in their own section, each with its own
+      // manage and PDF buttons, and a donor may add as many as they like.
+      return (
+        <>
+          {ramadanRows.length > 0 ? (
+            <div data-ramadan-schedules>{block(ramadanRows, tRamadan("title"))}</div>
+          ) : (
+            <section>
+              <h3 className="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-[#A5243D]" />
+                {tRamadan("title")}
+              </h3>
+              <Card className="overflow-hidden p-6">
+                <div className="flex flex-col items-center gap-3 text-center py-4">
+                  <Calendar className="w-9 h-9 text-[#A5243D]" />
+                  <p className="text-gray-700 max-w-md">{tRamadan("introBody")}</p>
+                </div>
+              </Card>
+            </section>
+          )}
+          {/* The scheduling page 404s for a non-admin donor while the service is off
+              (app/[locale]/ramadan-schedule/page.tsx), so the button only appears once
+              /api/ramadan/status confirms it is open (review, 2026-12-14). */}
+          {ramadanEnabled ? (
+            <div className="mt-4 flex justify-center">
+              <Button asChild className="bg-[#A5243D] hover:bg-[#7D1830]">
+                <a href={miaPath("ramadanSchedule", locale)}>{tRamadan("title")}</a>
+              </Button>
+            </div>
+          ) : null}
+        </>
+      );
+    }
     return (
       <>
         <section>
@@ -1038,7 +1074,6 @@ const ProfilePage = () => {
             )}
           </Card>
         </section>
-        {ramadanRows.length > 0 && <div className="mt-8" data-ramadan-schedules>{block(ramadanRows, tRamadan("title"))}</div>}
       </>
     );
   };
@@ -1046,57 +1081,7 @@ const ProfilePage = () => {
   // Its own sidebar section, shown to every signed-in donor (owner, 2026-12-14): unlike the
   // Ramadan block folded into "subscriptions" above, this one is reachable without already having
   // a plan, and invites a donor with none to start one.
-  const renderRamadan = (u: UserProfile) => {
-    const ramadanRows = profileSubscriptionRows(u).filter((d) => d.frequency === "RAMADAN");
-    const active = ramadanRows.find((d) => d.status === "ACTIVE") ?? ramadanRows[0];
-    const formatBillingDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(withLatn(locale)) : t("subscriptions.noDate"));
-    const statusLabel = (d: DonationForProfile) => {
-      if (d.status === "ACTIVE") return t("subscriptions.active");
-      if (d.status === "PAUSED") return t("subscriptions.paused");
-      if (d.status === "PAYMENT_FAILED") return tRecurring("subscriptionPaymentFailed");
-      return t("subscriptions.cancelled");
-    };
-    return (
-      <section>
-        <h3 className="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
-          <Calendar className="w-5 h-5 text-[#A5243D]" />
-          {tRamadan("title")}
-        </h3>
-        <Card className="overflow-hidden p-6">
-          {active ? (
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-xl font-bold text-gray-900">{formatDonationAmount(active.planAmount ?? active.totalAmount, active.currency)}</p>
-                <Badge variant="outline" className={active.status === "ACTIVE" ? "border-green-300 bg-green-50 text-green-700" : active.status === "PAUSED" ? "border-amber-300 bg-amber-50 text-amber-700" : "border-gray-300 text-gray-600"}>
-                  {statusLabel(active)}
-                </Badge>
-              </div>
-              <p className="text-sm text-gray-600">{t("donations.nextBillingDate")}: <span className="text-gray-800">{formatBillingDate(active.nextBillingDate)}</span></p>
-              {active.items?.length ? <p className="text-sm text-gray-600 line-clamp-2">{active.items.map((item) => item.campaign?.title).filter(Boolean).join(" · ")}</p> : null}
-              <div className="flex flex-wrap gap-2 mt-2">
-                <Button variant="default" size="sm" className="bg-[#A5243D] hover:bg-[#7D1830]" onClick={() => handleTabChange("subscriptions")}>
-                  <Settings className="w-4 h-4 mr-1.5" />{t("subscriptions.manage")}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center gap-3 text-center py-4">
-              <Calendar className="w-9 h-9 text-[#A5243D]" />
-              <p className="text-gray-700 max-w-md">{tRamadan("introBody")}</p>
-              {/* The scheduling page 404s for a non-admin donor while the service is off
-                  (app/[locale]/ramadan-schedule/page.tsx), so this card never links there until
-                  /api/ramadan/status confirms it's actually open (review, 2026-12-14). */}
-              {ramadanEnabled ? (
-                <Button asChild className="bg-[#A5243D] hover:bg-[#7D1830]">
-                  <a href={miaPath("ramadanSchedule", locale)}>{tRamadan("title")}</a>
-                </Button>
-              ) : null}
-            </div>
-          )}
-        </Card>
-      </section>
-    );
-  };
+  const renderRamadan = (u: UserProfile) => renderSubscriptions(u, "ramadan");
 
   // Subscription settings dialog (kept as inline render)
   const renderSubscriptionDialog = () => {
