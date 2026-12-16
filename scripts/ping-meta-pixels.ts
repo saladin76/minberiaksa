@@ -1,0 +1,85 @@
+/**
+ * Sends ONE harmless activation event (default PageView) to every Meta pixel configured on the site,
+ * the primary and each enabled extra, so a newly added pixel shows as active in Events Manager and can be
+ * picked in Ads Manager before real visitors from its country have arrived.
+ *
+ *   cd ~/minberiaksa-release-final
+ *   node --import tsx scripts/ping-meta-pixels.ts                          # dry run: lists the pixels, sends nothing
+ *   node --import tsx scripts/ping-meta-pixels.ts --send --test-code TEST12345   # Test Events tab only, never real data
+ *   node --import tsx scripts/ping-meta-pixels.ts --send                   # one real PageView per pixel
+ *   node --import tsx scripts/ping-meta-pixels.ts --send --events PageView,ViewContent
+ *
+ * Meta only: TikTok and X extra pixels have no server token here, so they activate on real browser visits.
+ * Only PageView and ViewContent are allowed. Donate/Purchase carry a value and would pollute revenue reports
+ * and value optimisation, so this script cannot send them. The event is stamped action_source "other" and
+ * its event_id is fixed per pixel and day, so re-running the same day does not double count.
+ * Uses the saved Conversion API token (it must have access to every pixel: a System User token);
+ * the token is never printed.
+ */
+import { createHash } from "node:crypto";
+import { loadEnvConfig } from "@next/env";
+
+loadEnvConfig(process.cwd(), false);
+
+const args = process.argv.slice(2);
+const flag = (name: string) => args.includes(`--${name}`);
+const option = (name: string) => { const i = args.indexOf(`--${name}`); return i >= 0 && args[i + 1] && !args[i + 1]!.startsWith("--") ? args[i + 1]! : null; };
+const ALLOWED = ["PageView", "ViewContent"];
+const API_VERSION = "v21.0";
+
+async function main() {
+  const send = flag("send");
+  const testCode = option("test-code");
+  const events = (option("events") ?? "PageView").split(",").map(item => item.trim()).filter(Boolean);
+  const rejected = events.filter(name => !ALLOWED.includes(name));
+  if (!events.length || rejected.length) throw new Error(`--events accepts only ${ALLOWED.join(", ")} (got: ${rejected.join(", ") || "nothing"})`);
+
+  const { getMetaCapiCredentialsFromSettings, getMetaExtraTargets } = await import("../lib/tracking/tracking-settings");
+  const { prisma } = await import("../lib/prisma");
+  try {
+    const credentials = await getMetaCapiCredentialsFromSettings();
+    const extras = await getMetaExtraTargets();
+    const pixels: Array<{ pixelId: string; role: string; rule: string }> = [];
+    if (credentials) pixels.push({ pixelId: credentials.pixelId, role: "primary", rule: "all" });
+    for (const extra of extras) {
+      if (pixels.some(item => item.pixelId === extra.pixelId)) continue;
+      pixels.push({ pixelId: extra.pixelId, role: "extra", rule: extra.countryMode === "all" ? "all" : `${extra.countryMode}:${extra.countries.join("+")}` });
+    }
+    if (!credentials) {
+      console.log(JSON.stringify({ ok: false, reason: "no Meta Conversion API token or primary pixel saved", pixels: pixels.length }, null, 2));
+      return;
+    }
+    const day = new Date().toISOString().slice(0, 10);
+    const results: Array<Record<string, unknown>> = [];
+    for (const pixel of pixels) {
+      for (const eventName of events) {
+        if (!send) { results.push({ pixel: pixel.pixelId, role: pixel.role, rule: pixel.rule, event: eventName, status: "dry-run" }); continue; }
+        const payload: Record<string, unknown> = {
+          data: [{
+            event_name: eventName,
+            event_time: Math.floor(Date.now() / 1000),
+            event_id: `pixel_activation_${pixel.pixelId}_${eventName}_${day}`,
+            action_source: "other",
+            user_data: { external_id: [createHash("sha256").update(`pixel-activation-${pixel.pixelId}`).digest("hex")] },
+          }],
+          ...(testCode ? { test_event_code: testCode } : {}),
+        };
+        try {
+          const response = await fetch(`https://graph.facebook.com/${API_VERSION}/${pixel.pixelId}/events?access_token=${encodeURIComponent(credentials.accessToken)}`, {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(15_000),
+          });
+          const body = (await response.json().catch(() => ({}))) as { events_received?: number; error?: { message?: string } };
+          const accepted = response.ok && Number(body.events_received) > 0;
+          results.push({ pixel: pixel.pixelId, role: pixel.role, rule: pixel.rule, event: eventName, status: accepted ? "accepted" : "rejected", ...(accepted ? {} : { reason: body.error?.message ?? `HTTP ${response.status}` }) });
+        } catch (error) {
+          results.push({ pixel: pixel.pixelId, role: pixel.role, rule: pixel.rule, event: eventName, status: "network-error", reason: error instanceof Error ? error.message : "unknown" });
+        }
+      }
+    }
+    console.log(JSON.stringify({ mode: !send ? "dry-run" : testCode ? "test-events-only" : "real", pixels: pixels.length, results }, null, 2));
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+main().catch(error => { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; });
