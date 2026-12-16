@@ -310,6 +310,15 @@ export function slugFor(route: MinbarRoute, locale: string): string {
  * @param extra Extra path segments appended after the page slug  a project or
  *              article slug for the detail routes.
  */
+/**
+ * Same as `miaPath` but always uses the canonical (SLUGS) spelling. Use for internal links to routes whose
+ * localized slug is only a 301 alias (e.g. ramadanSchedule): linking to the alias costs a 301 + an RSC 307
+ * on every click/prefetch, while the canonical URL is served directly.
+ */
+export function miaCanonicalPath(route: MinbarRoute, locale: string, ...extra: string[]): string {
+  const parts = [locale, SLUGS[route], ...extra].filter((part) => part !== "" && part != null);
+  return `/${parts.join("/")}`;
+}
 export function miaPath(route: MinbarRoute, locale: string, ...extra: string[]): string {
   const slug = slugFor(route, locale);
   const parts = [locale, slug, ...extra].filter((part) => part !== "" && part != null);

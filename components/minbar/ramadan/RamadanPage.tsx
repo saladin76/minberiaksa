@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { miaPath } from "@/lib/minbar/routes";
+import { miaCanonicalPath } from "@/lib/minbar/routes";
 import { SavedCardPicker, type SavedCardOption } from "@/components/minbar/checkout/SavedCardPicker";
 import { withLatn } from "@/lib/i18n/latn";
 import { ZONE_CITIES } from "@/lib/donations/ramadan-schedule";
@@ -99,7 +99,7 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
   }
   function goSignIn() {
     try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, step: 4 })); } catch { /* best effort */ }
-    window.location.href = `/auth/signin?callbackUrl=${encodeURIComponent(miaPath("ramadanSchedule", locale))}`;
+    window.location.href = `/auth/signin?callbackUrl=${encodeURIComponent(miaCanonicalPath("ramadanSchedule", locale))}`;
   }
   async function confirm() {
     if (busy || !consent || !sorted.length) return;
@@ -187,7 +187,7 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
         <svg width="56" height="56" viewBox="0 0 34 34" style={{ margin: "0 auto" }} aria-hidden="true"><path d="M21.5 9.5a8.5 8.5 0 1 0 3 12.6A7 7 0 1 1 21.5 9.5z" fill={done === "success" ? GOLD : "#B9B2A6"} /></svg>
         <h1 style={{ margin: 0, fontSize: 24, fontWeight: 900, color: done === "success" ? RED : INK }}>{done === "success" ? t("successTitle") : t("failedTitle")}</h1>
         <p style={{ margin: 0, color: MUTED, lineHeight: 1.9 }}>{done === "success" ? t("successBody") : t("failedBody")}</p>
-        <a href={done === "success" ? `/${locale}/profile?tab=subscriptions` : miaPath("ramadanSchedule", locale)} style={{ marginTop: 8, display: "inline-flex", justifyContent: "center", alignItems: "center", minHeight: 52, borderRadius: 14, background: RED, color: "#fff", fontWeight: 800, textDecoration: "none" }}>{done === "success" ? t("successCta") : t("failedCta")}</a>
+        <a href={done === "success" ? `/${locale}/profile?tab=subscriptions` : miaCanonicalPath("ramadanSchedule", locale)} style={{ marginTop: 8, display: "inline-flex", justifyContent: "center", alignItems: "center", minHeight: 52, borderRadius: 14, background: RED, color: "#fff", fontWeight: 800, textDecoration: "none" }}>{done === "success" ? t("successCta") : t("failedCta")}</a>
       </div>
     </main>
   );
