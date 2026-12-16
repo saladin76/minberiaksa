@@ -14,6 +14,8 @@ type Props = {
   periodLabel: string;
   /** Today's settled revenue under the same filters; the period is fixed to today. */
   today?: { scoped: Scoped; loading: boolean; error: boolean };
+  /** Recurring subscriptions that started (first charge settled) this calendar month; independent of the period filter. */
+  newRecurring?: { count: number | null; loading: boolean; error: boolean };
   onRefresh?: () => void;
 };
 
@@ -22,7 +24,7 @@ type Props = {
  * No independent all-time/today/month fetch may overwrite the active scope.
  * The optional "today" card is separate: same filters, period fixed to today.
  */
-export function HomeDonationSummary({ scoped, loading, periodLabel, today, onRefresh }: Props) {
+export function HomeDonationSummary({ scoped, loading, periodLabel, today, newRecurring, onRefresh }: Props) {
   const { getSelectedCurrency, convertToCurrency } = useCurrency();
   const format = createFormatDashboardMoney({ getSelectedCurrency, convertToCurrency });
   const money = (amount: number, busy = loading) => busy ? "…" : format(amount, "USD", amount);
@@ -41,7 +43,7 @@ export function HomeDonationSummary({ scoped, loading, periodLabel, today, onRef
     { title: dt("دورية"), amount: scoped.recurringAmountUSD, count: scoped.recurringCount, icon: Repeat, tone: "border-violet-200 bg-gradient-to-br from-violet-50 to-white", iconTone: "bg-violet-100 text-violet-700", accent: "bg-violet-500" },
     { title: dt("دعم الفريق"), amount: scoped.teamSupportUSD, count: null, icon: HeartHandshake, tone: "border-amber-200 bg-gradient-to-br from-amber-50 to-white", iconTone: "bg-amber-100 text-amber-700", accent: "bg-amber-500" },
     { title: dt("تبرعات فاشلة"), amount: scoped.attemptedFailedAmountUSD, count: scoped.failedCount, icon: TriangleAlert, tone: "border-rose-200 bg-gradient-to-br from-rose-50 to-white", iconTone: "bg-rose-100 text-rose-700", accent: "bg-rose-500" },
-    { title: dt("قيد التأكيد"), amount: null, count: scoped.pendingCount, icon: RefreshCw, tone: "border-slate-200 bg-gradient-to-br from-slate-50 to-white", iconTone: "bg-slate-100 text-slate-700", accent: "bg-slate-500" },
+    { title: dt("اشتراكات دورية جديدة (هذا الشهر)"), amount: null, count: newRecurring?.error ? null : (newRecurring?.count ?? null), loading: newRecurring ? newRecurring.loading : false, icon: Repeat, tone: "border-fuchsia-200 bg-gradient-to-br from-fuchsia-50 to-white", iconTone: "bg-fuchsia-100 text-fuchsia-700", accent: "bg-fuchsia-500" },
     { title: dt("متوسط التبرع"), amount: scoped.paidCount > 0 ? scoped.paidAmountUSD / scoped.paidCount : null, count: null, icon: TrendingUp, tone: "border-indigo-200 bg-gradient-to-br from-indigo-50 to-white", iconTone: "bg-indigo-100 text-indigo-700", accent: "bg-indigo-500" },
   ];
   return (

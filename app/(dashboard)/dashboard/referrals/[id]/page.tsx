@@ -848,7 +848,7 @@ export default function ReferralAnalyticsPage() {
                   <SelectContent>
                     <SelectItem value="all" className="text-xs">{dt("كل الأنواع")}</SelectItem>
                     <SelectItem value="ONE_TIME" className="text-xs">{dt("لمرة واحدة")}</SelectItem>
-                    <SelectItem value="MONTHLY" className="text-xs">{dt("شهري")}</SelectItem>
+                    <SelectItem value="MONTHLY" className="text-xs">{dt("دوري")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

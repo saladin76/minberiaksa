@@ -368,6 +368,15 @@ export default function DashboardPage() {
   const [todayData, setTodayData] = useState<ChartDataPoint[]>([]);
   const [todayLoading, setTodayLoading] = useState(true);
   const [todayError, setTodayError] = useState(false);
+  const [newRecurring, setNewRecurring] = useState<{ count: number | null; loading: boolean; error: boolean }>({ count: null, loading: true, error: false });
+  const fetchNewRecurring = useCallback(async () => {
+    try {
+      const response = await axios.get<{ count?: number }>("/api/admin/dashboard-new-recurring");
+      if (typeof response.data?.count !== "number") throw new Error("Invalid response");
+      setNewRecurring({ count: response.data.count, loading: false, error: false });
+    } catch { setNewRecurring({ count: null, loading: false, error: true }); }
+  }, []);
+  useEffect(() => { void fetchNewRecurring(); }, [fetchNewRecurring]);
   const todayRequestId = useRef(0);
   const [chartView, setChartView] = useState<ChartViewType>("bar");
   const [chartPeriod, setChartPeriod] = useState<ChartPeriod>("month");
@@ -842,8 +851,9 @@ export default function DashboardPage() {
       fetchChartData(),
       fetchTodayData(),
       fetchCountries(),
+      fetchNewRecurring(),
     ]);
-  }, [fetchDonations, fetchStats, fetchChartData, fetchTodayData, fetchCountries]);
+  }, [fetchDonations, fetchStats, fetchChartData, fetchTodayData, fetchCountries, fetchNewRecurring]);
   const donationActions = useDonationActions({
     enabled: canEditDonations,
     onChange: refreshAfterDonationMutation,
@@ -975,7 +985,7 @@ export default function DashboardPage() {
       color: "#025EB8",
     },
     {
-      name: dt("شهرية"),
+      name: dt("دورية"),
       value: monthlyTotal,
       count: scoped.recurringCount,
       color: "#7C3AED",
@@ -1301,7 +1311,7 @@ export default function DashboardPage() {
       <SelectContent>
         <SelectItem value="all" className="text-xs">{dt("كل الأنواع")}</SelectItem>
         <SelectItem value="ONE_TIME" className="text-xs">{dt("لمرة واحدة")}</SelectItem>
-        <SelectItem value="MONTHLY" className="text-xs">{dt("شهري")}</SelectItem>
+        <SelectItem value="MONTHLY" className="text-xs">{dt("دوري")}</SelectItem>
       </SelectContent>
     </Select>
   </div>
@@ -1327,6 +1337,7 @@ export default function DashboardPage() {
               loading={chartLoading}
               periodLabel={PERIOD_LABELS[chartPeriod]}
               today={{ scoped: summarizeScopedDonationChart(todayData), loading: todayLoading, error: todayError }}
+              newRecurring={newRecurring}
               onRefresh={refreshAfterDonationMutation}
             />
           )}
