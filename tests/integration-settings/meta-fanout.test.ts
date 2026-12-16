@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { pixelAppliesToCountry } from "../../lib/tracking/extra-pixels";
 
-const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(p, "utf8");
 
 test("country rules decide which extra Meta pixels receive a server event", () => {
   assert.equal(pixelAppliesToCountry({ countryMode: "only", countries: ["SA", "AE"] }, "sa"), true);
