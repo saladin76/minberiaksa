@@ -9,14 +9,20 @@
  *                                                                          # Test Events tab only, never real data
  *   node --import tsx scripts/ping-meta-pixels.ts --send                   # one real PageView per pixel
  *   node --import tsx scripts/ping-meta-pixels.ts --send --events PageView,ViewContent
+ *   node --import tsx scripts/ping-meta-pixels.ts --send --events all --allow-donate
  *
  * Every pixel has its own Test Events code (Events Manager, Test Events tab), so test mode takes one
  * `--test-code PIXEL_ID=CODE` per pixel. In test mode a pixel with no code is skipped, never sent for real.
  *
  * Meta only: TikTok and X extra pixels have no server token here, so they activate on real browser visits.
- * Only PageView and ViewContent are allowed. Donate/Purchase carry a value and would pollute revenue reports
- * and value optimisation, so this script cannot send them. The event is stamped action_source "other" and
- * its event_id is fixed per pixel and day, so re-running the same day does not double count.
+ * Allowed events: the money-free funnel events (PageView, ViewContent, AddToCart, InitiateCheckout,
+ * AddPaymentInfo) and Donate. Donate is the site's custom conversion event: Meta only lists a custom event
+ * as selectable for a campaign after the pixel has received it once, so it can be seeded, but only with
+ * `--allow-donate` on a real send, always with value 0 so no revenue is added. Purchase and DonateFailed are
+ * refused: Purchase feeds revenue and ROAS, DonateFailed would count a failure that never happened.
+ * `--events all` means the five funnel events, plus Donate when `--allow-donate` is given.
+ * Every event is stamped action_source "other" and its event_id is fixed per pixel, event and day, so
+ * re-running the same day does not double count.
  * Uses the saved Conversion API token (it must have access to every pixel: a System User token);
  * the token is never printed.
  */
@@ -29,7 +35,8 @@ const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(`--${name}`);
 const optionAll = (name: string) => args.flatMap((value, i) => (value === `--${name}` && args[i + 1] && !args[i + 1]!.startsWith("--") ? [args[i + 1]!] : []));
 const option = (name: string) => { const i = args.indexOf(`--${name}`); return i >= 0 && args[i + 1] && !args[i + 1]!.startsWith("--") ? args[i + 1]! : null; };
-const ALLOWED = ["PageView", "ViewContent"];
+const FUNNEL = ["PageView", "ViewContent", "AddToCart", "InitiateCheckout", "AddPaymentInfo"];
+const ALLOWED = [...FUNNEL, "Donate"];
 const API_VERSION = "v21.0";
 
 async function main() {
@@ -41,9 +48,12 @@ async function main() {
     testCodes.set(pixelId, code);
   }
   const testMode = testCodes.size > 0;
-  const events = (option("events") ?? "PageView").split(",").map(item => item.trim()).filter(Boolean);
+  const allowDonate = flag("allow-donate");
+  const requested = (option("events") ?? "PageView").split(",").map(item => item.trim()).filter(Boolean);
+  const events = requested.flatMap(name => (name === "all" ? [...FUNNEL, ...(allowDonate ? ["Donate"] : [])] : [name]));
   const rejected = events.filter(name => !ALLOWED.includes(name));
   if (!events.length || rejected.length) throw new Error(`--events accepts only ${ALLOWED.join(", ")} (got: ${rejected.join(", ") || "nothing"})`);
+  if (send && !testMode && events.includes("Donate") && !allowDonate) throw new Error("Donate on a real send needs --allow-donate (it is sent with value 0, one event per pixel per day). Use --test-code first to check it in Test Events.");
 
   const { getMetaCapiCredentialsFromSettings, getMetaExtraTargets } = await import("../lib/tracking/tracking-settings");
   const { prisma } = await import("../lib/prisma");
@@ -73,6 +83,7 @@ async function main() {
             event_time: Math.floor(Date.now() / 1000),
             event_id: `pixel_activation_${pixel.pixelId}_${eventName}_${day}`,
             action_source: "other",
+            custom_data: eventName === "PageView" ? undefined : { currency: "USD", value: 0, content_type: "product", content_name: "pixel activation", ...(eventName === "Donate" ? { content_category: "donation", status: "activation" } : {}) },
             user_data: { external_id: [createHash("sha256").update(`pixel-activation-${pixel.pixelId}`).digest("hex")] },
           }],
           ...(testCode ? { test_event_code: testCode } : {}),
