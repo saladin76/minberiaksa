@@ -312,7 +312,7 @@ try{browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIU
  aiSettings={revision:null,source:"ENVIRONMENT",keyPresent:true,enabled:true,model:"gpt-4.1-mini",updatedAt:null,canSave:true};
  await open("aiConnection");
  const aiCard=page.getByRole("region",{name:ui(locale,"اتصال الذكاء الاصطناعي للموقع"),exact:true});
- const aiKey=aiCard.getByLabel(ui(locale,"مفتاح OpenAI API"),{exact:true});
+ const aiKey=aiCard.getByLabel(ui(locale,"مفتاح API (OpenAI أو Claude)"),{exact:true});
  const aiModel=aiCard.getByLabel(ui(locale,"النموذج الافتراضي"),{exact:true});
  const aiSave=aiCard.getByRole("button",{name:ui(locale,"حفظ اتصال الذكاء الاصطناعي"),exact:true});
  const aiTest=aiCard.getByRole("button",{name:ui(locale,"اختبار الوصول للنموذج"),exact:true});
