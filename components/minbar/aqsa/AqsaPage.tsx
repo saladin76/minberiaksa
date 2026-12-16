@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { miaPath } from "@/lib/minbar/routes";
 import { drive, QUDS_IFTAR, QUDS_CITY } from "@/lib/minbar/content/media";
+import { imageSrcSet, imageUrl } from "@/lib/minbar/image-url";
 import type { MinbarProject } from "@/lib/minbar/projects";
 import type { VerseBlock } from "@/lib/minbar/quran";
 import { Button } from "@/components/minbar/ds";
@@ -164,7 +165,11 @@ export default function AqsaPage({ verse, isra, projects, category = null }: Aqs
         {/* eslint-disable-next-line @next/next/no-img-element -- sets the section height; not a fixed-size image */}
         <img
           className="mia-story-hero__image"
-          src={category?.heroImage || "/minbar/assets/aqsa-hero-3d.png"}
+          src={imageUrl(category?.heroImage || "/minbar/assets/aqsa-hero-3d.png", 828)}
+          srcSet={imageSrcSet(category?.heroImage || "/minbar/assets/aqsa-hero-3d.png", [640, 828, 1200, 1920])}
+          sizes="100vw"
+          fetchPriority="high"
+          decoding="async"
           alt={t("heroAlt")}
           style={{ display: "block", width: "100%", height: "clamp(360px, 46vw, 640px)", objectFit: "cover", objectPosition: "50% 22%" }}
         />
