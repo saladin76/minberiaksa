@@ -8,12 +8,17 @@ import { Button } from "@/components/minbar/ds";
 import { miaPath } from "@/lib/minbar/routes";
 import { addToCart, type MinbarCartItem } from "@/lib/minbar/cart";
 import { formatMoney } from "@/lib/minbar/money";
+import { imageSrcSet, imageUrl } from "@/lib/minbar/image-url";
 import { youtubeEmbed } from "@/lib/minbar/content/media";
 import { useMinbarMoney } from "@/hooks/useMinbarMoney";
 import TravelBanner from "@/components/minbar/banners/TravelBanner";
 import IbadanBanner from "@/components/minbar/banners/IbadanBanner";
 import { ArrowGlyph } from "@/components/minbar/home/TopSections";
 import type { CategoryPageContent } from "@/lib/minbar/category-page";
+
+/** The page's own pictures (850 KB PNGs): always drawn through the image optimizer. */
+const ZAKAT_HERO = "/minbar/assets/zakat-hero-coins.png";
+const ZAKAT_MASARIF = "/minbar/assets/zakat-eight-masarif.png";
 
 /**
  * Zakat landing page  ported from `Minbar/الزكاة.dc.html`.
@@ -334,7 +339,19 @@ export default function ZakatPage({
           <span style={{ display: "block", maxWidth: 380, justifySelf: "end", width: "100%" }}>
             {/* The category's hero picture takes the coins' slot, shown the same
                 way  the seed gives the bound category the coins themselves. */}
-            <img src={category?.heroImage || "/minbar/assets/zakat-hero-coins.png"} alt={t("heroTitle")} style={{ display: "block", width: "100%", height: "auto" }} />
+            {/* Drawn at most 380px wide: the optimizer serves a width that fits
+                instead of the 1299px, 850 KB original. */}
+            <img
+              src={imageUrl(category?.heroImage || ZAKAT_HERO, 380)}
+              srcSet={imageSrcSet(category?.heroImage || ZAKAT_HERO, [384, 640, 828])}
+              sizes="(max-width: 420px) 100vw, 380px"
+              width={1299}
+              height={1299}
+              fetchPriority="high"
+              decoding="async"
+              alt={t("heroTitle")}
+              style={{ display: "block", width: "100%", height: "auto" }}
+            />
           </span>
         </div>
       </section>
@@ -483,7 +500,17 @@ export default function ZakatPage({
               <p style={{ margin: 0, maxWidth: "60ch", color: "var(--muted)", fontSize: 16, lineHeight: 1.9 }}>{t("masarifSubtext")}</p>
             </div>
             <span style={{ display: "block", maxWidth: 300, justifySelf: "end" }}>
-              <img src="/minbar/assets/zakat-eight-masarif.png" alt={t("masarifTitle")} style={{ display: "block", width: "100%", height: "auto" }} />
+              <img
+                src={imageUrl(ZAKAT_MASARIF, 300)}
+                srcSet={imageSrcSet(ZAKAT_MASARIF, [384, 640])}
+                sizes="(max-width: 340px) 100vw, 300px"
+                width={1299}
+                height={1098}
+                loading="lazy"
+                decoding="async"
+                alt={t("masarifTitle")}
+                style={{ display: "block", width: "100%", height: "auto" }}
+              />
             </span>
           </div>
 
@@ -651,7 +678,15 @@ function TwoColumn({
   );
   const picture = (
     <span style={{ display: "block", maxWidth: 340, marginInlineStart: imageFirst ? undefined : "auto" }}>
-      <img src={image} alt="" style={{ display: "block", width: "100%", height: "auto" }} />
+      <img
+        src={imageUrl(image, 340)}
+        srcSet={imageSrcSet(image, [384, 640, 828])}
+        sizes="(max-width: 380px) 100vw, 340px"
+        loading="lazy"
+        decoding="async"
+        alt=""
+        style={{ display: "block", width: "100%", height: "auto" }}
+      />
     </span>
   );
 
@@ -687,7 +722,8 @@ function Testimony({
       {heading ? <h3 style={{ margin: 0, fontSize: 19, fontWeight: 900, color: "var(--deep)" }}>{heading}</h3> : null}
       <p style={{ margin: 0, fontSize: heading ? 15.5 : 17, lineHeight: heading ? 1.95 : 2, color: heading ? "var(--muted)" : "var(--deep)" }}>{quote}</p>
       <footer style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <img src={image} alt="" style={{ width: 48, height: 48, borderRadius: "50%", objectFit: "cover", border: "2px solid var(--gold)", flex: "0 0 auto" }} />
+        {/* A 48px avatar: the scholar's 1920x1080, 1.6 MB photo was downloaded whole. */}
+        <img src={imageUrl(image, 48)} width={48} height={48} loading="lazy" decoding="async" alt="" style={{ width: 48, height: 48, borderRadius: "50%", objectFit: "cover", border: "2px solid var(--gold)", flex: "0 0 auto" }} />
         <span style={{ display: "grid", gap: 2 }}>
           <b style={{ color: "var(--green)", fontSize: 15, fontWeight: 900 }}>{name}</b>
           <span style={{ color: "var(--muted)", fontSize: 13 }}>{title}</span>

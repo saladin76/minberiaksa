@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { miaPath } from "@/lib/minbar/routes";
 import { drive, QUDS_CITY, QUDS_IFTAR } from "@/lib/minbar/content/media";
+import { imageSrcSet, imageUrl } from "@/lib/minbar/image-url";
 import type { MinbarProject } from "@/lib/minbar/projects";
 import type { VerseBlock } from "@/lib/minbar/quran";
 import { Button } from "@/components/minbar/ds";
@@ -124,8 +125,21 @@ export default function JerusalemPage({ verse, projects }: JerusalemPageProps) {
       {/* ── Hero over the aerial view ─────────────────────────────────────── */}
       <section className="mia-story-hero mia-story-hero--jerusalem" style={{ position: "relative", background: "var(--deep)", overflow: "hidden" }}>
         <div aria-hidden="true" className="qd-pattern qd-pattern--dark" />
+        {/* The 3.5 MB original is served through the optimizer at the width the
+            screen needs; the intrinsic size reserves the hero's height up front. */}
         {/* eslint-disable-next-line @next/next/no-img-element -- sets the section height; not a fixed-size image */}
-        <img className="mia-story-hero__image" src="/minbar/assets/quds-aerial.png" alt={t("aerialAlt")} style={{ display: "block", width: "100%", height: "auto" }} />
+        <img
+          className="mia-story-hero__image"
+          src={imageUrl("/minbar/assets/quds-aerial.png", 828)}
+          srcSet={imageSrcSet("/minbar/assets/quds-aerial.png", [640, 828, 1200, 1920])}
+          sizes="100vw"
+          width={1672}
+          height={941}
+          fetchPriority="high"
+          decoding="async"
+          alt={t("aerialAlt")}
+          style={{ display: "block", width: "100%", height: "auto" }}
+        />
         <div className="mia-story-hero__overlay" style={{ position: "absolute", inset: 0 }}>
           <div className="qd-hero mia-story-hero__inner" style={{ maxWidth: 1240, height: "100%", margin: "0 auto", padding: "4% 24px 0", display: "grid", gridTemplateColumns: "minmax(0,52%) minmax(0,1fr)", alignContent: "start" }}>
             <div className="mia-story-hero__copy" style={{ display: "inline-grid", justifySelf: "start", gap: 12, justifyItems: "start", padding: "16px 18px", background: "rgba(0,0,0,.42)" }}>
