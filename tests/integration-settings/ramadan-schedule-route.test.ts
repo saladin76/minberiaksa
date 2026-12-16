@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { SLUGS, LOCALIZED_SLUGS, slugFor, miaPath, routeForPathname } from "../../lib/minbar/routes";
+import { SLUGS, LOCALIZED_SLUGS, slugFor, miaPath, miaCanonicalPath, routeForPathname } from "../../lib/minbar/routes";
 import { redirectLegacyPath } from "../../lib/minbar/slug-routing";
 
 // 2026-12-11: the recurring-donation-plan wizard moves from the bare "ramadan" slug to its own
@@ -20,6 +20,17 @@ test("every locale with its own nav spelling 301s to the canonical slug", () => 
     assert.equal(slugFor("ramadanSchedule", locale), localized, `${locale} should link to its own spelling`);
     const target = redirectLegacyPath(`/${locale}/${localized}`);
     assert.equal(target, `/${locale}/ramadan-schedule`, `${locale}'s "${localized}" should redirect to canonical`);
+  }
+});
+
+test("internal links use the canonical slug so a click is not a 301 + RSC 307 chain", () => {
+  for (const locale of Object.keys(LOCALIZED_SLUGS)) {
+    assert.equal(miaCanonicalPath("ramadanSchedule", locale), `/${locale}/ramadan-schedule`);
+  }
+  for (const file of ["components/minbar/shell/Header.tsx", "components/minbar/ramadan/RamadanHome.tsx", "components/minbar/ramadan/RamadanPage.tsx", "app/[locale]/profile/page.tsx"]) {
+    const src = fs.readFileSync(file, "utf8");
+    assert.match(src, /miaCanonicalPath\("ramadanSchedule"/, `${file} should link to the canonical schedule URL`);
+    assert.doesNotMatch(src, /miaPath\("ramadanSchedule"/, `${file} must not link to the redirecting localized alias`);
   }
 });
 

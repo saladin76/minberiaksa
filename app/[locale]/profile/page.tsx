@@ -67,7 +67,7 @@ import ImpactCard, { ImpactCompact } from "./_components/ImpactCard";
 import SupportForm from "./_components/SupportForm";
 
 import { withLatn } from "@/lib/i18n/latn";
-import { miaPath } from "@/lib/minbar/routes";
+import { miaCanonicalPath } from "@/lib/minbar/routes";
 const AccountOverview = React.lazy(() => import("@/components/minbar/account/AccountOverview"));
 
 interface DonationForProfile {
@@ -1038,7 +1038,7 @@ const ProfilePage = () => {
           {ramadanEnabled ? (
             <div className="mt-4 flex justify-center">
               <Button asChild className="bg-[#A5243D] hover:bg-[#7D1830]">
-                <a href={miaPath("ramadanSchedule", locale)}>{tRamadan("title")}</a>
+                <a href={miaCanonicalPath("ramadanSchedule", locale)}>{tRamadan("title")}</a>
               </Button>
             </div>
           ) : null}
