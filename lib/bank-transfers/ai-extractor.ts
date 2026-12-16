@@ -1,4 +1,5 @@
 import "server-only";
+import { providerFetch } from "../ai/core/economical-fetch";
 import { getOpenAiRuntime } from "../ai/core/connection-settings";
 import type { ParsedBankTransferRow } from "./statement-parser";
 
@@ -51,7 +52,7 @@ export async function aiEnhanceBankRows(rows: ParsedBankTransferRow[]): Promise<
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(`${runtime.baseUrl}/chat/completions`, {
+    const res = await providerFetch(`${runtime.baseUrl}/chat/completions`, {
       method: "POST",
       signal: controller.signal,
       headers: { Authorization: `Bearer ${runtime.apiKey}`, "Content-Type": "application/json" },

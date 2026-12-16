@@ -1,4 +1,5 @@
 import { getOpenAiRuntime } from "@/lib/ai/core/connection-settings";
+import { providerFetch } from "@/lib/ai/core/economical-fetch";
 import { prisma } from "@/lib/prisma";
 import { jsonNoStore, requireArchiveApiAccess } from "../../../_auth";
 
@@ -72,7 +73,7 @@ async function generateAiAnalysis(apiKey: string, metadata: Record<string, unkno
     `Fallback suggestion: ${JSON.stringify(fallback)}`,
   ].join("\n");
 
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+  const response = await providerFetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
