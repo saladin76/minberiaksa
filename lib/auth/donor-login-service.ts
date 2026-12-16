@@ -20,15 +20,18 @@ async function reserveThrottle(key: string, limit: number, windowMs: number) {
 }
 
 export async function requestDonorLogin(input: { channel: LoginChannel; contact: string; locale: string; requestKey: string; linkUserId?: string; invitationUserId?: string }) {
+  const startedAt = Date.now();
   const contact = loginContact(input.channel, input.contact);
   // Global address cooldown also applies to link/invitation routes and concurrent requests.
   await reserveThrottle(`contact-minute:${input.channel}:${contact}`, 1, MINUTE);
   await reserveThrottle(`contact-window:${input.channel}:${contact}`, 5, 15 * MINUTE);
   await reserveThrottle(`request:${input.requestKey}`, 15, 15 * MINUTE);
+  const throttleMs = Date.now() - startedAt;
   const code = newLoginCode(), ticket = newLoginTicket(), id = newLoginTicket();
   await prisma.donorLoginChallenge.create({ data: { id, channel: input.channel, contact,
     codeHash: loginHash(`${id}:${code}`), ticketHash: loginHash(ticket), linkUserId: input.linkUserId || null,
     invitationUserId: input.invitationUserId || null, expiresAt: new Date(Date.now() + 10 * MINUTE) } });
+  const createMs = Date.now() - startedAt - throttleMs;
   let loginUrl: string | undefined;
   if (input.invitationUserId) {
     const origin = new URL(process.env.NEXTAUTH_URL || "https://minberiaksa.org").origin;
@@ -41,6 +44,7 @@ export async function requestDonorLogin(input: { channel: LoginChannel; contact:
       await tx.donorLoginChallenge.update({ where: { id }, data: { sent: true, providerMessageId: delivery.providerMessageId } });
     });
     if (input.invitationUserId) await prisma.donorAccountInvitation.upsert({ where: { id: input.invitationUserId }, create: { id: input.invitationUserId, userId: input.invitationUserId, channel: input.channel, status: "SENT", deliveryId: delivery.deliveryId, sentAt: new Date() }, update: { channel: input.channel, status: "SENT", deliveryId: delivery.deliveryId, sentAt: new Date() } });
+    console.info(`[donor-code-timing] request channel=${input.channel} throttle=${throttleMs}ms challenge-create=${createMs}ms delivery+finalize=${Date.now() - startedAt - throttleMs - createMs}ms total=${Date.now() - startedAt}ms`);
     return { challengeId: id, ticket, expiresIn: 600 };
   } catch {
     await prisma.donorLoginChallenge.update({ where: { id }, data: { consumed: true } });
