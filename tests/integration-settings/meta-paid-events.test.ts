@@ -263,7 +263,9 @@ test("CAPI Purchase requires value/currency and actual acceptance, and omits inv
 test("one CAPI token also feeds the extra Meta pixels whose country rule matches, never test events", async () => {
   const urls: string[] = [];
   const extras = [{ pixelId: "extra_sa", countryMode: "only", countries: ["SA"] }, { pixelId: "extra_all", countryMode: "all", countries: [] }, { pixelId: "fixture", countryMode: "all", countries: [] }];
-  const capi = load("lib/tracking/meta-capi.ts", { crypto, "@/lib/tracking/client-ip": clientIp, "@/lib/tracking/tracking-settings": { getMetaExtraTargets: async () => extras }, "@/lib/tracking/extra-pixels": load("lib/tracking/extra-pixels.ts", {}) }, { fetch: async (url: string) => {
+  // The IP lookup stands in for the geo databases: this IP resolves to Turkey whatever the donor profile says.
+  const ipCountry: Record<string, string> = { "2001:db8::23": "SA", "2001:db8::99": "TR" };
+  const capi = load("lib/tracking/meta-capi.ts", { crypto, "@/lib/tracking/client-ip": clientIp, "@/lib/tracking/tracking-settings": { getMetaExtraTargets: async () => extras }, "@/lib/tracking/extra-pixels": load("lib/tracking/extra-pixels.ts", {}), "@/lib/tracking/fanout-country": load("lib/tracking/fanout-country.ts", { "./extra-pixels": load("lib/tracking/extra-pixels.ts", {}) }), "@/lib/geo/ip-lookup": { lookupIpGeo: async (ip: string) => (ipCountry[ip] ? { countryCode: ipCountry[ip] } : null) } }, { fetch: async (url: string) => {
     urls.push(String(url).split("/events")[0]!.split("/").pop()!);
     return { ok: true, status: 200, json: async () => ({ events_received: 1 }) };
   } });
@@ -272,7 +274,11 @@ test("one CAPI token also feeds the extra Meta pixels whose country rule matches
   assert.equal((await capi.sendMetaCapiEvent({ ...base, user_data: { client_ip: "2001:db8::23", country_code: "sa" } }, creds)).ok, true);
   assert.deepEqual(urls.sort(), ["extra_all", "extra_sa", "fixture"]);
   urls.length = 0;
-  await capi.sendMetaCapiEvent({ ...base, user_data: { client_ip: "2001:db8::23", country_code: "TR" } }, creds);
+  await capi.sendMetaCapiEvent({ ...base, user_data: { client_ip: "2001:db8::50", country_code: "TR" } }, creds);
+  assert.deepEqual(urls.sort(), ["extra_all", "fixture"]);
+  urls.length = 0;
+  // Profile says SA but the checkout IP is Turkish: the browser pixel rule used Turkey, so the server does too.
+  await capi.sendMetaCapiEvent({ ...base, user_data: { client_ip: "2001:db8::99", country_code: "SA" } }, creds);
   assert.deepEqual(urls.sort(), ["extra_all", "fixture"]);
   urls.length = 0;
   await capi.sendMetaCapiEvent({ ...base, test_event_code: "TEST1", user_data: { client_ip: "2001:db8::23", country_code: "SA" } }, creds);
