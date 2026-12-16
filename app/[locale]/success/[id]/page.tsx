@@ -86,13 +86,17 @@ export default async function Success({ params, searchParams }: Props) {
     ));
   }
 
-  const donation = await getDonationSummary(id, locale);
+  /* The summary and the documents read the same confirmed donation but do not
+     depend on each other, and each is a chain of database round trips (about
+     130 ms apiece to Atlas): run them together instead of one after the other. */
+  const [donation, issued] = await Promise.all([
+    getDonationSummary(id, locale),
+    ensureDonationDocuments(id).catch((error) => {
+      console.error("[success] issuing documents failed:", error);
+      return null;
+    }),
+  ]);
   if (!donation) notFound();
-
-  const issued = await ensureDonationDocuments(id).catch((error) => {
-    console.error("[success] issuing documents failed:", error);
-    return null;
-  });
   const documents = await successDocumentsFor(id, issued);
 
   /* Al-Baqarah 261, resolved on the server so it is in the HTML. */
