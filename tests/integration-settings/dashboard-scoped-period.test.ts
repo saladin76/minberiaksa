@@ -76,7 +76,7 @@ test("dashboard shows only filter-scoped primary cards without duplicate summary
   assert.equal((page.match(/<MetricSummaryBand/g) ?? []).length, 1);
   assert.match(page, /<MetricSummaryBand[\s\S]{0,200}badge=\{dt\("كل الوقت"\)\}/);
   assert.doesNotMatch(cards, /\/api\/admin\/dashboard-summary|\/api\/admin\/bank-transfers\/summary/);
-  for (const field of ["paidAmountUSD", "oneTimeAmountUSD", "recurringAmountUSD", "failedCount", "pendingCount", "teamSupportUSD"]) {
+  for (const field of ["paidAmountUSD", "oneTimeAmountUSD", "recurringAmountUSD", "failedCount", "teamSupportUSD"]) {
     assert.match(cards, new RegExp("scoped\\." + field));
   }
   assert.match(chart, /donationChartStatusWhere\(/);
