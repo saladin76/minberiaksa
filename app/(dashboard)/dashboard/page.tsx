@@ -368,13 +368,13 @@ export default function DashboardPage() {
   const [todayData, setTodayData] = useState<ChartDataPoint[]>([]);
   const [todayLoading, setTodayLoading] = useState(true);
   const [todayError, setTodayError] = useState(false);
-  const [newRecurring, setNewRecurring] = useState<{ count: number | null; loading: boolean; error: boolean }>({ count: null, loading: true, error: false });
+  const [newRecurring, setNewRecurring] = useState<{ count: number | null; amountUSD: number | null; loading: boolean; error: boolean }>({ count: null, amountUSD: null, loading: true, error: false });
   const fetchNewRecurring = useCallback(async () => {
     try {
-      const response = await axios.get<{ count?: number }>("/api/admin/dashboard-new-recurring");
+      const response = await axios.get<{ count?: number; amountUSD?: number }>("/api/admin/dashboard-new-recurring");
       if (typeof response.data?.count !== "number") throw new Error("Invalid response");
-      setNewRecurring({ count: response.data.count, loading: false, error: false });
-    } catch { setNewRecurring({ count: null, loading: false, error: true }); }
+      setNewRecurring({ count: response.data.count, amountUSD: typeof response.data.amountUSD === "number" ? response.data.amountUSD : null, loading: false, error: false });
+    } catch { setNewRecurring({ count: null, amountUSD: null, loading: false, error: true }); }
   }, []);
   useEffect(() => { void fetchNewRecurring(); }, [fetchNewRecurring]);
   const todayRequestId = useRef(0);

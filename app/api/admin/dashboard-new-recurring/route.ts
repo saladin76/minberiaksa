@@ -24,15 +24,23 @@ export async function GET() {
     const { startDate: monthStart } = istanbulDateKeysToUtcRange(`${month}-01`, today);
     const subs = await prisma.subscription.findMany({ where: { createdAt: { gte: monthStart, lte: now } }, select: { id: true } });
     const ids = subs.map((s) => s.id);
-    let count = 0;
+    // Value = each new subscriber's first settled charge in USD (what they actually paid to start).
+    const first = new Map<string, number>();
     for (let i = 0; i < ids.length; i += 500) {
       const paid = await prisma.donation.findMany({
         where: { subscriptionId: { in: ids.slice(i, i + 500) }, status: "PAID", paidAt: { not: null } },
-        select: { subscriptionId: true }, distinct: ["subscriptionId"],
+        orderBy: { paidAt: "asc" },
+        select: { subscriptionId: true, amountUSD: true, totalAmount: true, currency: true },
       });
-      count += paid.length;
+      for (const row of paid) {
+        if (!row.subscriptionId || first.has(row.subscriptionId)) continue;
+        const usd = typeof row.amountUSD === "number" && row.amountUSD > 0 ? row.amountUSD : row.currency === "USD" ? row.totalAmount : 0;
+        first.set(row.subscriptionId, Number.isFinite(usd) ? usd : 0);
+      }
     }
-    return NextResponse.json({ count, created: ids.length, monthKey: month, timeZone: "Europe/Istanbul" }, { headers: { "Cache-Control": "private, no-store" } });
+    const count = first.size;
+    const amountUSD = Math.round([...first.values()].reduce((sum, value) => sum + value, 0) * 100) / 100;
+    return NextResponse.json({ count, amountUSD, created: ids.length, monthKey: month, timeZone: "Europe/Istanbul" }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return NextResponse.json({ error: "SUMMARY_UNAVAILABLE" }, { status: 503 });
   }
