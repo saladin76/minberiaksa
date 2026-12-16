@@ -9,7 +9,8 @@
 
 import crypto from "crypto";
 import { normalizeTrackingClientIp } from "@/lib/tracking/client-ip";
-import { getMetaCapiCredentialsFromSettings, type MetaCapiCredentials } from "@/lib/tracking/tracking-settings";
+import { getMetaCapiCredentialsFromSettings, getMetaExtraTargets, type MetaCapiCredentials } from "@/lib/tracking/tracking-settings";
+import { pixelAppliesToCountry } from "@/lib/tracking/extra-pixels";
 
 const FB_API_VERSION = "v21.0";
 const MAX_EVENT_AGE_SECONDS = 7 * 24 * 60 * 60;
@@ -196,8 +197,31 @@ export async function sendMetaCapiEvent(event: MetaCapiEvent, creds?: MetaCapiCr
   const payload: Record<string, unknown> = { data: [eventBlock] };
   if (event.test_event_code) payload.test_event_code = event.test_event_code;
 
+  const primary = await postToPixel(c.pixelId, c.accessToken, payload, event);
+
+  /* One Conversion API token feeds every Meta pixel: the same event (same
+     event_id, so each pixel dedups against its own browser event) also goes to
+     each enabled additional pixel whose country rule matches the donor. The
+     primary pixel's result stays the returned one, so conversion ledgers and
+     retries keep their meaning; extras are best-effort. Test events stay on the
+     primary pixel only. */
+  if (!event.test_event_code) {
+    const extras = await getMetaExtraTargets().catch(() => []);
+    const country = event.user_data.country_code;
+    const targets = extras.filter((t) => t.pixelId !== c.pixelId && pixelAppliesToCountry(t, country));
+    if (targets.length) {
+      const sent = await Promise.allSettled(targets.map((t) => postToPixel(t.pixelId, c.accessToken, payload, event)));
+      sent.forEach((r, i) => {
+        if (r.status === "rejected" || !r.value.ok) console.warn("[Meta CAPI] extra pixel send failed", targets[i]!.pixelId, event.event_name, event.event_id);
+      });
+    }
+  }
+  return primary;
+}
+
+async function postToPixel(pixelId: string, accessToken: string, payload: Record<string, unknown>, event: MetaCapiEvent): Promise<MetaCapiResult> {
   try {
-    const res = await fetch(`https://graph.facebook.com/${FB_API_VERSION}/${c.pixelId}/events?access_token=${encodeURIComponent(c.accessToken)}`, {
+    const res = await fetch(`https://graph.facebook.com/${FB_API_VERSION}/${pixelId}/events?access_token=${encodeURIComponent(accessToken)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

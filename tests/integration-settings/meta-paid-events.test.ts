@@ -243,7 +243,7 @@ test("Cloudflare IPv6 is trusted only under the explicit origin-header configura
 });
 test("CAPI Purchase requires value/currency and actual acceptance, and omits invented identifiers", async () => {
   let requests = 0, accept = false;
-  const capi = load("lib/tracking/meta-capi.ts", { crypto, "@/lib/tracking/client-ip": clientIp }, { fetch: async (_url: string, init: RequestInit) => {
+  const capi = load("lib/tracking/meta-capi.ts", { crypto, "@/lib/tracking/client-ip": clientIp, "@/lib/tracking/tracking-settings": { getMetaExtraTargets: async () => [] }, "@/lib/tracking/extra-pixels": load("lib/tracking/extra-pixels.ts", {}) }, { fetch: async (_url: string, init: RequestInit) => {
     requests++;
     const payload = JSON.parse(String(init.body));
     assert.equal(payload.data[0].user_data.client_ip_address, "2001:db8::23");
@@ -258,6 +258,25 @@ test("CAPI Purchase requires value/currency and actual acceptance, and omits inv
   assert.equal((await capi.sendMetaCapiEvent(event, creds)).ok, false);
   accept = true;
   assert.equal((await capi.sendMetaCapiEvent(event, creds)).ok, true);
+});
+
+test("one CAPI token also feeds the extra Meta pixels whose country rule matches, never test events", async () => {
+  const urls: string[] = [];
+  const extras = [{ pixelId: "extra_sa", countryMode: "only", countries: ["SA"] }, { pixelId: "extra_all", countryMode: "all", countries: [] }, { pixelId: "fixture", countryMode: "all", countries: [] }];
+  const capi = load("lib/tracking/meta-capi.ts", { crypto, "@/lib/tracking/client-ip": clientIp, "@/lib/tracking/tracking-settings": { getMetaExtraTargets: async () => extras }, "@/lib/tracking/extra-pixels": load("lib/tracking/extra-pixels.ts", {}) }, { fetch: async (url: string) => {
+    urls.push(String(url).split("/events")[0]!.split("/").pop()!);
+    return { ok: true, status: 200, json: async () => ({ events_received: 1 }) };
+  } });
+  const creds = { pixelId: "fixture", accessToken: "fixture" };
+  const base = { event_name: "Purchase", event_id: "fan_1", custom_data: { value: 13, currency: "TRY" } };
+  assert.equal((await capi.sendMetaCapiEvent({ ...base, user_data: { client_ip: "2001:db8::23", country_code: "sa" } }, creds)).ok, true);
+  assert.deepEqual(urls.sort(), ["extra_all", "extra_sa", "fixture"]);
+  urls.length = 0;
+  await capi.sendMetaCapiEvent({ ...base, user_data: { client_ip: "2001:db8::23", country_code: "TR" } }, creds);
+  assert.deepEqual(urls.sort(), ["extra_all", "fixture"]);
+  urls.length = 0;
+  await capi.sendMetaCapiEvent({ ...base, test_event_code: "TEST1", user_data: { client_ip: "2001:db8::23", country_code: "SA" } }, creds);
+  assert.deepEqual(urls, ["fixture"]);
 });
 
 test("the legacy public CAPI mirror refuses payment conversions before any platform call", async () => {
