@@ -43,3 +43,13 @@ test("public success summary never serializes a bearer receipt token into RSC cl
   assert.doesNotMatch(summary, /accessToken:\s*string\s*\|\s*null/);
   assert.match(page, /accessToken=\{token\s*\?\?\s*null\}/);
 });
+
+test("success page reads the summary and issues the documents together, after access and outcome checks", () => {
+  const page = readFileSync("app/[locale]/success/[id]/page.tsx", "utf8");
+  const together = page.search(/Promise\.all\(\[\s*getDonationSummary\(id, locale\),\s*ensureDonationDocuments\(id\)/);
+  assert.ok(together >= 0, "summary and documents must run in one Promise.all (each is a chain of Atlas round trips)");
+  assert.ok(together > page.indexOf("await donationAccess(id, token)"), "access control comes first");
+  assert.ok(together > page.indexOf("donationPageOutcome(row)"), "documents are only issued for a confirmed outcome");
+  assert.match(page, /console\.error\("\[success\] issuing documents failed:"/, "a documents failure must not break the page");
+  assert.match(page, /if \(!donation\) notFound\(\);\s*const documents = await successDocumentsFor\(id, issued\)/);
+});
