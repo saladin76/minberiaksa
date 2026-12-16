@@ -18,10 +18,10 @@ type ProviderDraftResult = {
 export async function getOpenAiProviderStatus(runtime?: Awaited<ReturnType<typeof getOpenAiRuntime>>): Promise<AiProviderStatus> {
   const config = runtime ?? await getOpenAiRuntime();
   return {
-    provider: "openai", configured: config.configured, externalCallsEnabled: config.enabled,
+    provider: config.provider, configured: config.configured, externalCallsEnabled: config.enabled,
     model: config.configured ? config.model : null, baseUrl: config.baseUrl,
     mode: config.apiKey ? "ready" : "safe-fallback",
-    reason: config.error ? "AI connection settings are unavailable." : config.apiKey ? "The shared OpenAI connection is configured and enabled." : config.configured ? "The shared OpenAI connection is disabled." : "The shared OpenAI connection has no key.",
+    reason: config.error ? "AI connection settings are unavailable." : config.apiKey ? "The shared AI connection is configured and enabled." : config.configured ? "The shared AI connection is disabled." : "The shared AI connection has no key.",
   };
 }
 

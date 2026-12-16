@@ -54,7 +54,7 @@ export type AiHumanApprovalRule = {
 };
 
 export type AiProviderStatus = {
-  provider: "openai";
+  provider: "openai" | "anthropic";
   configured: boolean;
   externalCallsEnabled: boolean;
   model: string | null;

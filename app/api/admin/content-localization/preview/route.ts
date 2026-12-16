@@ -1,4 +1,5 @@
 import { getOpenAiRuntime } from "@/lib/ai/core/connection-settings";
+import { providerFetch } from "@/lib/ai/core/economical-fetch";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
@@ -294,7 +295,7 @@ async function generateProfessionalTranslation(
     fields.map((field) => [field, compactText(row.sourceArabic[field])]),
   );
 
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+  const response = await providerFetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
