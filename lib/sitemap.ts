@@ -174,6 +174,22 @@ export async function buildShard(id: string): Promise<SitemapEntry[] | null> {
     const now = new Date();
     const statics = STATIC_PATHS.flatMap((s) => expand(staticAlternates(s.path), now, s.changeFrequency, s.priority));
 
+    /* The Ramadan landing and gift pages live at bare slugs outside the route
+       map. They are listed only while their dashboard switch is on, because a
+       switched-off page answers noindex. */
+    let switched: SitemapEntry[] = [];
+    try {
+      const [{ publicRamadanLandingSettings }, { publicGiftSettings }] = await Promise.all([
+        import("@/lib/minbar/ramadan-landing-settings-service"),
+        import("@/lib/minbar/gift-settings-service"),
+      ]);
+      const [landing, gift] = await Promise.all([publicRamadanLandingSettings(), publicGiftSettings()]);
+      if (landing.enabled) switched.push(...expand(staticAlternates("/ramadan"), now, "weekly", 0.8));
+      if (gift.enabled) switched.push(...expand(staticAlternates("/gift"), now, "weekly", 0.7));
+    } catch {
+      switched = [];
+    }
+
     /* Super categories are whole programme pages and there are only a handful,
        so they ride in the static shard rather than earning one of their own. */
     let supers: SitemapEntry[] = [];
@@ -194,7 +210,7 @@ export async function buildShard(id: string): Promise<SitemapEntry[] | null> {
     /* A programme the route map names (`ibadanProject`) is also a super
        category row; one listing per URL. */
     const seen = new Set<string>();
-    const entries = [...supers, ...statics].filter((entry) => !seen.has(entry.loc) && seen.add(entry.loc));
+    const entries = [...supers, ...switched, ...statics].filter((entry) => !seen.has(entry.loc) && seen.add(entry.loc));
     try {
       return filterManagedPageSitemap(entries, await prisma.managedPageSeo.findMany({ select: { key: true, overrides: true } }), SITE_URL);
     } catch { return entries; }
