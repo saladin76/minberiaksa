@@ -5205,6 +5205,7 @@ html[data-mia-drawer="open"] .mia-scope .mia-qb-sec { display: none !important; 
 .mia-scope .mia-site-search-page__result { display: grid; grid-template-columns: 120px minmax(0,1fr); gap: 12px; padding: 9px; border: 1px solid var(--border); background: #fff; border-radius: 14px; min-width: 0; overflow: hidden; }
 .mia-scope .mia-site-search-page__image { display: block; width: 120px; aspect-ratio: 4/3; border-radius: 8px; overflow: hidden; background: var(--sand); }
 .mia-scope .mia-site-search-page__image > span { display: block; width: 100%; height: 100%; background-position: center; background-size: cover; }
+.mia-scope .mia-site-search-page__image > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .mia-scope .mia-site-search-page__image--empty { background: linear-gradient(145deg,var(--sand),rgba(211,154,39,.21)); }
 .mia-scope .mia-site-search-page__copy { min-width: 0; display: grid; gap: 5px; align-content: center; }
 .mia-scope .mia-site-search-page__copy small { color: var(--gold-2); font-weight: 900; }

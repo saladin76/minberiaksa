@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SUPPORTED_LOCALES, localeDirection } from "@/lib/locales";
 import { searchPublicContent } from "@/lib/minbar/public-search";
+import { imageUrl } from "@/lib/minbar/image-url";
 
 export const metadata: Metadata = { robots: { index: false, follow: true } };
 export default async function SearchPage({ params, searchParams }: {
@@ -28,7 +29,11 @@ export default async function SearchPage({ params, searchParams }: {
           <div className="mia-site-search-page__grid">
             {results.map(item => <Link key={item.id} href={item.href} className="mia-site-search-page__result">
               <span className="mia-site-search-page__image">
-                {item.image ? <span style={{ backgroundImage: `url("${item.image.replace(/"/g, "%22")}")` }} /> : <span className="mia-site-search-page__image--empty" />}
+                {item.image
+                  /* A sized, lazy <img>, not a CSS background: up to 48 originals (1–3 MB each) were all fetched at once. */
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={imageUrl(item.image, 120)} alt="" width={240} height={180} loading="lazy" decoding="async" />
+                  : <span className="mia-site-search-page__image--empty" />}
               </span>
               <span className="mia-site-search-page__copy">
                 <small>{labels[item.type]}</small>
