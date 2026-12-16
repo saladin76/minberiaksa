@@ -2,7 +2,7 @@ import { googleAdsTargets, type GoogleAdsTarget } from "./google-ads-targets";
 import { configuredGoogleTagManager } from "./google-script-policy";
 import { resolveClarityConnection } from "./clarity-config";
 import { prisma } from "@/lib/prisma";
-import { publicExtraPixels, type PublicExtraPixel } from "./extra-pixels";
+import { publicExtraPixels, readStoredExtraPixels, type PublicExtraPixel } from "./extra-pixels";
 
 export const TRACKING_SETTINGS_COLLECTION = "TrackingSettings";
 
@@ -105,6 +105,20 @@ export async function getMetaCapiCredentialsFromSettings(): Promise<MetaCapiCred
     null;
   if (!pixelId || !accessToken) return null;
   return { pixelId, accessToken };
+}
+
+export type MetaExtraTarget = { pixelId: string; countryMode: "all" | "only" | "except"; countries: string[] };
+
+/**
+ * Enabled additional Meta pixels. The one Conversion API token saved for the
+ * primary pixel is reused for each of them, so server events reach every
+ * dataset the token can write to (a System User token with access to all).
+ */
+export async function getMetaExtraTargets(): Promise<MetaExtraTarget[]> {
+  const row = await getRawTrackingSettings().catch(() => null);
+  return readStoredExtraPixels(row?.extraPixels)
+    .filter((p) => p.platform === "meta" && p.enabled)
+    .map((p) => ({ pixelId: p.pixelId, countryMode: p.countryMode, countries: p.countries }));
 }
 
 export async function getGa4ServerCredentialsFromSettings(): Promise<Ga4ServerCredentials> {

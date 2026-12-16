@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import MetaPixelsCard from "./MetaPixelsCard";
 import { dashDir, dashIntl, dt } from "@/lib/dashboard/i18n";
 import { EXTRA_PIXEL_PLATFORMS, EXTRA_PIXEL_PLATFORM_LABELS, MAX_EXTRA_PIXEL_NAME_LENGTH, isValidPixelId, parseCountryList, parseExtraPixelsInput, type ExtraPixel, type ExtraPixelPlatform, type PixelCountryMode } from "@/lib/tracking/extra-pixels";
 
@@ -157,7 +158,7 @@ function countryNames(codes: string[]): string {
 /** Pixels that share one country rule sit together under that rule (the saved shape stays one rule per pixel). */
 function countryKey(pixel: ExtraPixel) { return pixel.countryMode === "all" ? "all" : `${pixel.countryMode}:${[...pixel.countries].sort().join(",")}`; }
 
-function ExtraPixelsCard({ pixels, onChange, disabled }: { pixels: ExtraPixel[]; onChange: (next: ExtraPixel[]) => void; disabled: boolean }) {
+function ExtraPixelsCard({ pixels, onChange, disabled, platforms = EXTRA_PIXEL_PLATFORMS }: { pixels: ExtraPixel[]; onChange: (next: ExtraPixel[]) => void; disabled: boolean; platforms?: readonly ExtraPixelPlatform[] }) {
   // Which group each pixel row belongs to. Fixed per row so editing a group's countries never re-sorts rows mid-typing.
   const [groupOf, setGroupOf] = useState<Record<string, string>>(() => Object.fromEntries(pixels.map((p) => [p.id, countryKey(p)])));
   // The raw text of each group's country box, so a half-typed code ("S") is not rewritten under the cursor.
@@ -190,14 +191,14 @@ function ExtraPixelsCard({ pixels, onChange, disabled }: { pixels: ExtraPixel[];
   const addPixel = (gid: string, template?: ExtraPixel) => {
     const id = newPixelKey();
     setGroupOf((m) => ({ ...m, [id]: gid }));
-    onChange([...pixels, { id, platform: "meta", pixelId: "", name: "", enabled: true, countryMode: template?.countryMode ?? "all", countries: template ? [...template.countries] : [] }]);
+    onChange([...pixels, { id, platform: platforms[0]!, pixelId: "", name: "", enabled: true, countryMode: template?.countryMode ?? "all", countries: template ? [...template.countries] : [] }]);
   };
   const addGroup = () => {
     const gid = `g${newPixelKey()}`;
     setCountryText((t) => ({ ...t, [gid]: "" }));
     const id = newPixelKey();
     setGroupOf((m) => ({ ...m, [id]: gid }));
-    onChange([...pixels, { id, platform: "meta", pixelId: "", name: "", enabled: true, countryMode: "only", countries: [] }]);
+    onChange([...pixels, { id, platform: platforms[0]!, pixelId: "", name: "", enabled: true, countryMode: "only", countries: [] }]);
   };
   const active = pixels.filter((p) => p.enabled).length;
   return <Card role="region" aria-label={dt("بكسلات إضافية")}>
@@ -223,7 +224,7 @@ function ExtraPixelsCard({ pixels, onChange, disabled }: { pixels: ExtraPixel[];
               return <div key={pixel.id} className="space-y-1 rounded-lg border bg-white p-3">
                 <div className="grid gap-3 md:grid-cols-[1.3fr_0.9fr_1.2fr_auto_auto] md:items-end">
                   <Field disabled={disabled} label={dt("اسم البكسل")} placeholder={dt("مثال: حملة رمضان - الخليج")} value={pixel.name} onChange={(v) => update(pixel.id, { name: v.slice(0, MAX_EXTRA_PIXEL_NAME_LENGTH) })} />
-                  <div className="space-y-1.5"><Label className="text-xs text-slate-600">{dt("المنصة")}</Label><select disabled={disabled} className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs" value={pixel.platform} onChange={(e) => update(pixel.id, { platform: e.target.value as ExtraPixelPlatform })}>{EXTRA_PIXEL_PLATFORMS.map((platform) => <option key={platform} value={platform}>{EXTRA_PIXEL_PLATFORM_LABELS[platform]}</option>)}</select></div>
+                  <div className="space-y-1.5"><Label className="text-xs text-slate-600">{dt("المنصة")}</Label><select disabled={disabled} className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs" value={pixel.platform} onChange={(e) => update(pixel.id, { platform: e.target.value as ExtraPixelPlatform })}>{platforms.map((platform) => <option key={platform} value={platform}>{EXTRA_PIXEL_PLATFORM_LABELS[platform]}</option>)}</select></div>
                   <Field disabled={disabled} label="Pixel ID" placeholder={PIXEL_ID_HINTS[pixel.platform]} value={pixel.pixelId} onChange={(v) => update(pixel.id, { pixelId: v.trim() })} />
                   <Toggle disabled={disabled} label={dt("مفعّل")} checked={pixel.enabled} onChange={(v) => update(pixel.id, { enabled: v })} />
                   <Button type="button" variant="outline" size="icon" disabled={disabled} aria-label={dt("حذف البكسل")} onClick={() => onChange(pixels.filter((p) => p.id !== pixel.id))}><Trash2 className="h-4 w-4 text-rose-600" /></Button>
@@ -253,7 +254,7 @@ function DiagnosticBadge({ state, label }: { state: string; label: string }) {
   return <span className={`rounded-full border px-2 py-0.5 ${cls}`}>{dt(label)}</span>;
 }
 
-export default function TrackingSettingsManager({ canManage, canTest }: { canManage: boolean; canTest: boolean }) {
+export default function TrackingSettingsManager({ canManage, canTest, section = "general" }: { canManage: boolean; canTest: boolean; section?: "general" | "meta" }) {
   const [settings, setSettings] = useState<Settings>(defaults);
   const [savedSettings, setSavedSettings] = useState<Settings | null>(null);
   const [diagnostics, setDiagnostics] = useState<Diagnostics>({});
@@ -307,6 +308,16 @@ export default function TrackingSettingsManager({ canManage, canTest }: { canMan
   }, [loadDiagnostics]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const metaPixels = settings.extraPixels.filter((p) => p.platform === "meta");
+  const otherPixels = settings.extraPixels.filter((p) => p.platform !== "meta");
+  /** Swap: the chosen additional pixel becomes the main one; the old main stays as an additional pixel for all countries. */
+  function promoteMetaPixel(pixel: ExtraPixel) {
+    const oldMain = (settings.facebookPixelId ?? "").trim();
+    const rest = settings.extraPixels.filter((p) => p.id !== pixel.id);
+    const demoted: ExtraPixel[] = oldMain ? [{ id: `px${Date.now().toString(36)}`, platform: "meta", pixelId: oldMain, name: dt("البكسل الرئيسي السابق"), enabled: true, countryMode: "all", countries: [] }] : [];
+    setSettings((cur) => ({ ...cur, facebookPixelId: pixel.pixelId.trim(), extraPixels: [...rest, ...demoted] }));
+  }
 
   function set<K extends keyof Settings>(key: K, value: Settings[K]) { setSettings((s) => ({ ...s, [key]: value })); }
 
@@ -487,7 +498,11 @@ export default function TrackingSettingsManager({ canManage, canTest }: { canMan
     {unsaved ? <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><span>{dt("تعديلات غير محفوظة")}</span>{canManage ? <Button type="button" variant="outline" onClick={save} disabled={saving}>{dt("حفظ الإعدادات")}</Button> : null}</div> : null}
     <div className="grid gap-3 md:grid-cols-5"><Status label="Meta" status={status.meta} /><Status label="GA4" status={status.ga4} /><Status label="Google Ads" status={status.google_ads} /><Status label="TikTok" status={status.tiktok} /><Status label="X" status={status.x} /></div>
 
-    <PlatformCard canTest={canTest} blocked={unsaved || saving || !savedSettings || testing !== null} title={dt("فيسبوك / Meta")} desc="Pixel + Conversion API" platform="meta" testing={testing} test={test}><Field disabled={!canManage || saving} label="Pixel ID" value={txt(settings.facebookPixelId)} onChange={(v) => set("facebookPixelId", v || null)} /><Field disabled={!canManage || saving} label={dt("Dataset ID اختياري")} value={txt(settings.metaDatasetId)} onChange={(v) => set("metaDatasetId", v || null)} />{secretField("facebookAccessToken", "Conversion API Access Token")}<Field disabled={!canManage || saving} label="Test Event Code" value={txt(settings.facebookTestEventCode)} onChange={(v) => set("facebookTestEventCode", v || null)} /><Field disabled={!canManage || saving} label="Donate Event Name" value={txt(settings.metaDonateEventName)} onChange={(v) => set("metaDonateEventName", v || "Donate")} /><TestBox platform="meta" /></PlatformCard>
+    {section === "meta" ? <>
+    <PlatformCard canTest={canTest} blocked={unsaved || saving || !savedSettings || testing !== null} title={dt("فيسبوك / Meta — البكسل الرئيسي")} desc={dt("البكسل الرئيسي + Conversion API واحد يغذّي كل بكسلات Meta (الرئيسي والإضافية). استخدم توكن System User له صلاحية على كل البكسلات.")} platform="meta" testing={testing} test={test}><Field disabled={!canManage || saving} label={dt("Pixel ID (الرئيسي)")} value={txt(settings.facebookPixelId)} onChange={(v) => set("facebookPixelId", v || null)} /><Field disabled={!canManage || saving} label={dt("Dataset ID اختياري")} value={txt(settings.metaDatasetId)} onChange={(v) => set("metaDatasetId", v || null)} />{secretField("facebookAccessToken", "Conversion API Access Token")}<Field disabled={!canManage || saving} label="Test Event Code" value={txt(settings.facebookTestEventCode)} onChange={(v) => set("facebookTestEventCode", v || null)} /><Field disabled={!canManage || saving} label="Donate Event Name" value={txt(settings.metaDonateEventName)} onChange={(v) => set("metaDonateEventName", v || "Donate")} /><TestBox platform="meta" /></PlatformCard>
+    <MetaPixelsCard mainPixelId={settings.facebookPixelId} pixels={metaPixels} disabled={!canManage || saving} onChange={(next) => set("extraPixels", [...otherPixels, ...next])} onPromote={promoteMetaPixel} />
+    </> : null}
+    {section === "general" ? <>
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <Card>
         <CardHeader><CardTitle>Microsoft Clarity</CardTitle><CardDescription>{dt("إدارة مشروع تسجيل الجلسات من الإعدادات المحفوظة دون إعادة البناء. لا يُحمّل المسجل في لوحة التحكم أو الصفحات الخاصة، ويُحترم منع التتبع.")}</CardDescription></CardHeader>
@@ -529,9 +544,10 @@ export default function TrackingSettingsManager({ canManage, canTest }: { canMan
     <PlatformCard canTest={canTest} blocked={unsaved || saving || !savedSettings || testing !== null} title="TikTok Pixel + Events API" desc="Pixel and server events" platform="tiktok" testing={testing} test={test}><Field disabled={!canManage || saving} label="Pixel Code" value={txt(settings.tiktokPixelId)} onChange={(v) => set("tiktokPixelId", v || null)} />{secretField("tiktokAccessToken", "Access Token")}<Field disabled={!canManage || saving} label={dt("Advertiser ID اختياري")} value={txt(settings.tiktokAdvertiserId)} onChange={(v) => set("tiktokAdvertiserId", v || null)} /><Field disabled={!canManage || saving} label={dt("Test Event Code اختياري")} value={txt(settings.tiktokTestEventCode)} onChange={(v) => set("tiktokTestEventCode", v || null)} /><Toggle disabled={!canManage || saving} label="Events API Enabled" checked={settings.tiktokEventsApiEnabled} onChange={(v) => set("tiktokEventsApiEnabled", v)} /><TestBox platform="tiktok" /></PlatformCard>
     <PlatformCard canTest={canTest} blocked={unsaved || saving || !savedSettings || testing !== null} title="X / Twitter Ads" desc="X Pixel and Conversions API" platform="x" testing={testing} test={test}><Field disabled={!canManage || saving} label="X Pixel ID" value={txt(settings.xPixelId)} onChange={(v) => set("xPixelId", v || null)} /><Field disabled={!canManage || saving} label="X Conversion Event ID" value={txt(settings.xConversionEventId)} onChange={(v) => set("xConversionEventId", v || null)} />{secretField("xAccessToken", "X Access Token")}<Field disabled={!canManage || saving} label="X Ad Account ID" value={txt(settings.xAdAccountId)} onChange={(v) => set("xAdAccountId", v || null)} /><Toggle disabled={!canManage || saving} label="X Conversions API Enabled" checked={settings.xConversionsApiEnabled} onChange={(v) => set("xConversionsApiEnabled", v)} /><TestBox platform="x" /></PlatformCard>
 
-    <ExtraPixelsCard pixels={settings.extraPixels} disabled={!canManage || saving} onChange={(next) => set("extraPixels", next)} />
+    <ExtraPixelsCard pixels={otherPixels} platforms={["tiktok", "x"]} disabled={!canManage || saving} onChange={(next) => set("extraPixels", [...metaPixels, ...next])} />
 
     <Card><CardHeader><CardTitle>{dt("خريطة الأحداث")}</CardTitle><CardDescription>{dt("ربط أحداث الموقع بأسماء الأحداث داخل المنصات.")}</CardDescription></CardHeader><CardContent className="overflow-x-auto"><table className="min-w-full text-start text-xs"><thead className="border-b bg-slate-50"><tr>{["Website Event", "Meta", "GA4", "Google Ads", "TikTok", "X"].map((h) => <th className="p-2" key={h}>{h}</th>)}</tr></thead><tbody>{eventRows.map((r) => <tr key={r[0]} className="border-b last:border-0">{r.map((c, i) => <td key={`${r[0]}-${i}`} className="p-2 font-mono">{c}</td>)}</tr>)}</tbody></table></CardContent></Card>
+    </> : null}
     {canManage ? <div className="sticky bottom-4 z-10 flex justify-end"><Button onClick={save} disabled={saving} className="gap-2 shadow-lg">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{dt("حفظ الإعدادات")}</Button></div> : null}
   </div>;
 }

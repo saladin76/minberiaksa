@@ -20,6 +20,7 @@ export function TrackingWorkspace({
   const [tab, setTab] = useState("overview");
   const tabs = [
     ["overview", "نظرة عامة"],
+    ["meta", "Meta"],
     ["pixels", "البكسلات والتحويلات"],
     ["ai", "الذكاء الاصطناعي"],
   ];
@@ -51,6 +52,11 @@ export function TrackingWorkspace({
                 "إعداد المعرفات ومراجعة أحداث المتصفح والخادم.",
               ],
               [
+                "meta",
+                "Meta: البكسل الرئيسي والدول",
+                "بكسل رئيسي وبكسلات إضافية لكل دولة، و Conversion API واحد يغذي الجميع.",
+              ],
+              [
                 "ai",
                 "اتصال الذكاء الاصطناعي",
                 "مفتاح ونموذج مركزيان للترجمة والتحرير والتحليل.",
@@ -71,6 +77,9 @@ export function TrackingWorkspace({
           </div>
           {children}
         </>
+      ) : null}
+      {tab === "meta" ? (
+        <PixelSettings canManage={canManage} canTest={canTest} section="meta" />
       ) : null}
       {tab === "pixels" ? (
         <PixelSettings canManage={canManage} canTest={canTest} />
