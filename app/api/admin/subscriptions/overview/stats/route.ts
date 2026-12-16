@@ -1,3 +1,4 @@
+import { adminCacheGet, adminCacheKey, adminCacheSet, isFreshRequest } from "@/lib/dashboard/admin-response-cache";
 import { subscriptionLifecycleWhere } from "@/lib/donations/subscription-lifecycle";
 import { recurringPlanTotals } from "@/lib/dashboard/recurring-plan-totals";
 import { NextRequest, NextResponse } from "next/server";
@@ -290,6 +291,11 @@ export async function GET(request: NextRequest) {
     if (denied) return denied;
 
     const searchParams = request.nextUrl.searchParams;
+    const cacheKey = adminCacheKey(searchParams);
+    if (!isFreshRequest(searchParams)) {
+      const hit = adminCacheGet<unknown>("sub-stats", cacheKey);
+      if (hit) return NextResponse.json(hit);
+    }
     const period = searchParams.get("period") || "all";
     const startParam = searchParams.get("start");
     const endParam = searchParams.get("end");
@@ -371,6 +377,8 @@ export async function GET(request: NextRequest) {
       paidByFrequency,
       newSubscriptionsInPeriod,
       totalSubscriptionsMatching,
+      donationsForSupportFees,
+      failedSubscriptionRows,
     ] = await Promise.all([
       prisma.campaign.count(),
       prisma.category.count(),
@@ -431,6 +439,16 @@ export async function GET(request: NextRequest) {
         where: { ...subBase, createdAt: { gte: startDate, lte: endDate } },
       }),
       prisma.subscription.count({ where: subBase }),
+      // These two used to run one after the other once everything above had finished; they
+      // do not depend on it, so they ride in the same batch (each database trip is ~130 ms).
+      prisma.donation.findMany({
+        where: donationPaidWhere,
+        select: { amountUSD: true, amount: true, currency: true, totalAmount: true, teamSupport: true, fees: true },
+        take: 100000,
+      }),
+      prisma.donation
+        .findMany({ where: donationFailedWhere, distinct: ["subscriptionId"], select: { subscriptionId: true }, take: 5000 })
+        .catch(() => []),
     ]);
 
     let totalAmount = totalAmountResult._sum?.amountUSD ?? 0;
@@ -495,11 +513,6 @@ export async function GET(request: NextRequest) {
     const campaignDonationsCount = campaignDonationsSum._count?.id ?? 0;
     const categoryDonationsCount = categoryDonationsSum._count?.id ?? 0;
 
-    const donationsForSupportFees = await prisma.donation.findMany({
-      where: donationPaidWhere,
-      select: { amountUSD: true, amount: true, currency: true, totalAmount: true, teamSupport: true, fees: true },
-      take: 100000,
-    });
     const toUSD = (
       rows: {
         amountUSD: number | null;
@@ -547,9 +560,7 @@ export async function GET(request: NextRequest) {
     const failedTotalAmount = failedTotalResult._sum?.amountUSD ?? 0;
     /* Every retry of one declined renewal is its own failed row, so the count alone read as 72 failures
        when 30-odd plans were behind them. The number of plans is the figure to act on (review, 2026-12-08). */
-    const failedSubscriptions = (await prisma.donation
-      .findMany({ where: donationFailedWhere, distinct: ["subscriptionId"], select: { subscriptionId: true }, take: 5000 })
-      .catch(() => [])).filter((row) => row.subscriptionId).length;
+    const failedSubscriptions = failedSubscriptionRows.filter((row) => row.subscriptionId).length;
 
     /** All successful subscription charges ever  ignores category/campaign/referral filters */
     const globalSubPaidWhere = { subscriptionId: { not: null }, ...recurringDonationWhere(null), ...PAID_CONTRIBUTING_FILTER };
@@ -561,7 +572,7 @@ export async function GET(request: NextRequest) {
       return n > 0 ? await donationUsdSumFallback(globalSubPaidWhere) : 0;
     });
 
-    return NextResponse.json({
+    const body = {
       totalCampaigns,
       totalCategories,
       totalUsers,
@@ -600,7 +611,9 @@ export async function GET(request: NextRequest) {
       recentDonations: recentDonationsFormatted,
       frequency: frequency ?? "all",
       byFrequency,
-    });
+    };
+    adminCacheSet("sub-stats", cacheKey, body, 30_000);
+    return NextResponse.json(body);
   } catch (error) {
     console.error("Error fetching subscription stats:", error);
     return NextResponse.json(

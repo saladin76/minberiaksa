@@ -1,3 +1,4 @@
+import { adminCacheGet, adminCacheKey, adminCacheSet, isFreshRequest } from "@/lib/dashboard/admin-response-cache";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
@@ -18,6 +19,11 @@ export async function GET(request: NextRequest) {
     const denied = requireAdminOrDashboardPermission(session, "revenue");
     if (denied) return denied;
 
+    const cacheKey = adminCacheKey(request.nextUrl.searchParams);
+    if (!isFreshRequest(request.nextUrl.searchParams)) {
+      const hit = adminCacheGet<unknown>("donor-countries", cacheKey);
+      if (hit) return NextResponse.json(hit);
+    }
     const referralId = request.nextUrl.searchParams.get("referralId");
     const where: Record<string, unknown> = {};
     if (referralId) where.referralId = referralId;
@@ -41,7 +47,9 @@ export async function GET(request: NextRequest) {
     }
     countries.sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
 
-    return NextResponse.json({ countries, unsetCount });
+    const body = { countries, unsetCount };
+    adminCacheSet("donor-countries", cacheKey, body, 10 * 60_000);
+    return NextResponse.json(body);
   } catch (error) {
     console.error("Error fetching donor countries:", error);
     return NextResponse.json(

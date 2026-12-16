@@ -16,6 +16,7 @@ function fixture(allowed = true, stale = false) {
     "@/lib/albaraka": { isAlbarakaRecurringEnabled: () => true, isAlbarakaRecurringCheckoutReady: () => true }, "@/lib/paypal": { isPayPalConfigured: () => true, isPayPalRecurringEnabled: () => true },
     "@/lib/dashboard/recurring-frequency-filter": { loadSubscriptionFrequencies: async () => () => "DAILY" }, "@/lib/donations/recurring-schedule-snapshot": { recurringScheduleSnapshot },
     "@/lib/donations/renewal-evidence": { renewalEvidence },
+    "@/lib/dashboard/admin-response-cache": { adminCacheGet: () => undefined, adminCacheSet: () => {} },
     "@/lib/prisma": { prisma: { donation: { findMany: async () => [] }, subscription: { findMany: async () => { reads++; return [row]; } }, auditLog: { findFirst: async () => ({ action: "RECURRING_CHARGES_CHECK", createdAt: new Date(Date.now() - (stale ? 7200000 : 1000)), messageAr: "Read-only test", metadata: { ok: true, privateFixture: "do-not-return" } }) } } },
   };
   const source = ts.transpileModule(fs.readFileSync("app/api/admin/subscriptions/health/route.ts", "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;

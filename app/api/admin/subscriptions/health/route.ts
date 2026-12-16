@@ -1,3 +1,4 @@
+import { adminCacheGet, adminCacheSet } from "@/lib/dashboard/admin-response-cache";
 import { renewalEvidence } from "@/lib/donations/renewal-evidence";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
@@ -11,8 +12,10 @@ import { type BillingReadiness } from "@/lib/donations/recurring-readiness";
 import { recurringScheduleSnapshot } from "@/lib/donations/recurring-schedule-snapshot";
 export const dynamic = "force-dynamic";
 /** Runtime configuration + ledger reads only. Never invokes a cron or payment provider. */
-export async function GET() {
+export async function GET(request?: Request) {
   const denied = requireAdminOrDashboardPermission(await getServerSession(authOptions), "monthly"); if (denied) return denied;
+  const query = request?.url?.split("?")[1] ?? "", cacheKey = "health", fresh = /(^|&)fresh=1(&|$)/.test(query);
+  if (!fresh) { const hit = adminCacheGet<unknown>("sub-health", cacheKey); if (hit) return NextResponse.json(hit, { headers: { "Cache-Control": "no-store" } }); }
   try {
     const now = new Date(), groups: Record<string, { provider: string; frequency: string; total: number; readiness: Partial<Record<BillingReadiness, number>>; failed: number }> = {};
     const schedule = recurringScheduleSnapshot(now);
@@ -38,6 +41,8 @@ export async function GET() {
       select: { provider: true, billingReason: true, providerTxnType: true, subscriptionId: true, paidAt: true, status: true, providerTxnResult: true, providerProcReturnCode: true, createdAt: true } });
     const renewalFrequency = await loadSubscriptionFrequencies(prisma, renewalRows.map(row => row.subscriptionId).filter((id): id is string => Boolean(id)));
     const renewals = renewalEvidence(renewalRows.slice(0, 1000), renewalFrequency, renewalSince, renewalRows.length <= 1000);
-    return NextResponse.json({ renewals, schedule: schedule.result(), schedulerState, checkedAt: now.toISOString(), readOnly: true, complete, groups: Object.values(groups), providers: { ALBARAKA: { enabled: isAlbarakaRecurringEnabled(), signupReady: isAlbarakaRecurringCheckoutReady() }, PAYPAL: { enabled: isPayPalConfigured() && isPayPalRecurringEnabled(), signupReady: isPayPalConfigured() && isPayPalRecurringEnabled() } }, lastCheck: lastCheck ? { createdAt: lastCheck.createdAt, action: lastCheck.action, messageAr: lastCheck.messageAr } : null }, { headers: { "Cache-Control": "no-store" } });
+    const body = { renewals, schedule: schedule.result(), schedulerState, checkedAt: now.toISOString(), readOnly: true, complete, groups: Object.values(groups), providers: { ALBARAKA: { enabled: isAlbarakaRecurringEnabled(), signupReady: isAlbarakaRecurringCheckoutReady() }, PAYPAL: { enabled: isPayPalConfigured() && isPayPalRecurringEnabled(), signupReady: isPayPalConfigured() && isPayPalRecurringEnabled() } }, lastCheck: lastCheck ? { createdAt: lastCheck.createdAt, action: lastCheck.action, messageAr: lastCheck.messageAr } : null };
+    adminCacheSet("sub-health", cacheKey, body, 60_000);
+    return NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
   } catch { return NextResponse.json({ error: "RECURRING_HEALTH_UNAVAILABLE" }, { status: 503 }); }
 }
