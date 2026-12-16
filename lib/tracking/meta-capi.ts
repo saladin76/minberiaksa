@@ -10,7 +10,9 @@
 import crypto from "crypto";
 import { normalizeTrackingClientIp } from "@/lib/tracking/client-ip";
 import { getMetaCapiCredentialsFromSettings, getMetaExtraTargets, type MetaCapiCredentials } from "@/lib/tracking/tracking-settings";
-import { pixelAppliesToCountry } from "@/lib/tracking/extra-pixels";
+import { hasCountryRules, pixelAppliesToCountry } from "@/lib/tracking/extra-pixels";
+import { resolveFanoutCountry } from "@/lib/tracking/fanout-country";
+import { lookupIpGeo } from "@/lib/geo/ip-lookup";
 
 const FB_API_VERSION = "v21.0";
 const MAX_EVENT_AGE_SECONDS = 7 * 24 * 60 * 60;
@@ -207,7 +209,10 @@ export async function sendMetaCapiEvent(event: MetaCapiEvent, creds?: MetaCapiCr
      primary pixel only. */
   if (!event.test_event_code) {
     const extras = await getMetaExtraTargets().catch(() => []);
-    const country = event.user_data.country_code;
+    // Same signal as the browser (IP country); the profile country is only the fallback.
+    const country = hasCountryRules(extras)
+      ? await resolveFanoutCountry(event.user_data.client_ip_address ?? event.user_data.client_ip, event.user_data.country_code, lookupIpGeo)
+      : event.user_data.country_code;
     const targets = extras.filter((t) => t.pixelId !== c.pixelId && pixelAppliesToCountry(t, country));
     if (targets.length) {
       const sent = await Promise.allSettled(targets.map((t) => postToPixel(t.pixelId, c.accessToken, payload, event)));
