@@ -5,9 +5,13 @@
  *
  *   cd ~/minberiaksa-release-final
  *   node --import tsx scripts/ping-meta-pixels.ts                          # dry run: lists the pixels, sends nothing
- *   node --import tsx scripts/ping-meta-pixels.ts --send --test-code TEST12345   # Test Events tab only, never real data
+ *   node --import tsx scripts/ping-meta-pixels.ts --send --test-code 1402727936885345=TEST111 --test-code 1068658354939165=TEST222
+ *                                                                          # Test Events tab only, never real data
  *   node --import tsx scripts/ping-meta-pixels.ts --send                   # one real PageView per pixel
  *   node --import tsx scripts/ping-meta-pixels.ts --send --events PageView,ViewContent
+ *
+ * Every pixel has its own Test Events code (Events Manager, Test Events tab), so test mode takes one
+ * `--test-code PIXEL_ID=CODE` per pixel. In test mode a pixel with no code is skipped, never sent for real.
  *
  * Meta only: TikTok and X extra pixels have no server token here, so they activate on real browser visits.
  * Only PageView and ViewContent are allowed. Donate/Purchase carry a value and would pollute revenue reports
@@ -23,13 +27,20 @@ loadEnvConfig(process.cwd(), false);
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(`--${name}`);
+const optionAll = (name: string) => args.flatMap((value, i) => (value === `--${name}` && args[i + 1] && !args[i + 1]!.startsWith("--") ? [args[i + 1]!] : []));
 const option = (name: string) => { const i = args.indexOf(`--${name}`); return i >= 0 && args[i + 1] && !args[i + 1]!.startsWith("--") ? args[i + 1]! : null; };
 const ALLOWED = ["PageView", "ViewContent"];
 const API_VERSION = "v21.0";
 
 async function main() {
   const send = flag("send");
-  const testCode = option("test-code");
+  const testCodes = new Map<string, string>();
+  for (const entry of optionAll("test-code")) {
+    const [pixelId, code] = entry.split("=");
+    if (!pixelId || !code || !/^\d{5,20}$/.test(pixelId) || !/^[A-Za-z0-9_-]{3,40}$/.test(code)) throw new Error("--test-code must look like PIXEL_ID=CODE (each pixel has its own code in Events Manager > Test Events)");
+    testCodes.set(pixelId, code);
+  }
+  const testMode = testCodes.size > 0;
   const events = (option("events") ?? "PageView").split(",").map(item => item.trim()).filter(Boolean);
   const rejected = events.filter(name => !ALLOWED.includes(name));
   if (!events.length || rejected.length) throw new Error(`--events accepts only ${ALLOWED.join(", ")} (got: ${rejected.join(", ") || "nothing"})`);
@@ -53,7 +64,9 @@ async function main() {
     const results: Array<Record<string, unknown>> = [];
     for (const pixel of pixels) {
       for (const eventName of events) {
-        if (!send) { results.push({ pixel: pixel.pixelId, role: pixel.role, rule: pixel.rule, event: eventName, status: "dry-run" }); continue; }
+        if (!send) { results.push({ pixel: pixel.pixelId, role: pixel.role, rule: pixel.rule, event: eventName, status: "dry-run", ...(testMode ? { testCode: testCodes.has(pixel.pixelId) ? "given" : "missing" } : {}) }); continue; }
+        const testCode = testCodes.get(pixel.pixelId);
+        if (testMode && !testCode) { results.push({ pixel: pixel.pixelId, role: pixel.role, rule: pixel.rule, event: eventName, status: "skipped-no-test-code" }); continue; }
         const payload: Record<string, unknown> = {
           data: [{
             event_name: eventName,
@@ -76,7 +89,7 @@ async function main() {
         }
       }
     }
-    console.log(JSON.stringify({ mode: !send ? "dry-run" : testCode ? "test-events-only" : "real", pixels: pixels.length, results }, null, 2));
+    console.log(JSON.stringify({ mode: !send ? "dry-run" : testMode ? "test-events-only" : "real", pixels: pixels.length, results }, null, 2));
   } finally {
     await prisma.$disconnect();
   }
