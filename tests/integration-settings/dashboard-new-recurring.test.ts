@@ -15,7 +15,8 @@ test("new subscriptions count only settled first charges in the Istanbul month",
   const route = fs.readFileSync("app/api/admin/dashboard-new-recurring/route.ts", "utf8");
   assert.match(route, /subscription\.findMany\(\{ where: \{ createdAt: \{ gte: monthStart/);
   assert.match(route, /status: "PAID", paidAt: \{ not: null \}/);
-  assert.match(route, /distinct: \["subscriptionId"\]/);
+  assert.match(route, /orderBy: \{ paidAt: "asc" \}/);
+  assert.match(route, /amountUSD/);
   assert.match(route, /requireAdminOrDashboardPermission\(session, "revenue"\)/);
 });
 
