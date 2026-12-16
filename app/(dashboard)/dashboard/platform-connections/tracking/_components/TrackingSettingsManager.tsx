@@ -154,51 +154,89 @@ function countryNames(codes: string[]): string {
   } catch { return codes.join(", "); }
 }
 
+/** Pixels that share one country rule sit together under that rule (the saved shape stays one rule per pixel). */
+function countryKey(pixel: ExtraPixel) { return pixel.countryMode === "all" ? "all" : `${pixel.countryMode}:${[...pixel.countries].sort().join(",")}`; }
+
 function ExtraPixelsCard({ pixels, onChange, disabled }: { pixels: ExtraPixel[]; onChange: (next: ExtraPixel[]) => void; disabled: boolean }) {
-  // The raw text of each country box, so a half-typed code ("S") is not rewritten under the cursor.
-  const [countryText, setCountryText] = useState<Record<string, string>>(() => Object.fromEntries(pixels.map((p) => [p.id, p.countries.join(", ")])));
-  const textFor = (pixel: ExtraPixel) => countryText[pixel.id] ?? pixel.countries.join(", ");
+  // Which group each pixel row belongs to. Fixed per row so editing a group's countries never re-sorts rows mid-typing.
+  const [groupOf, setGroupOf] = useState<Record<string, string>>(() => Object.fromEntries(pixels.map((p) => [p.id, countryKey(p)])));
+  // The raw text of each group's country box, so a half-typed code ("S") is not rewritten under the cursor.
+  const [countryText, setCountryText] = useState<Record<string, string>>(() => Object.fromEntries(pixels.map((p) => [countryKey(p), p.countries.join(", ")])));
+  const gidOf = (pixel: ExtraPixel) => groupOf[pixel.id] ?? countryKey(pixel);
+  const groups: { gid: string; rows: ExtraPixel[] }[] = [];
+  for (const pixel of pixels) {
+    const gid = gidOf(pixel);
+    const found = groups.find((g) => g.gid === gid);
+    if (found) found.rows.push(pixel); else groups.push({ gid, rows: [pixel] });
+  }
   const update = (key: string, patch: Partial<ExtraPixel>) => onChange(pixels.map((p) => (p.id === key ? { ...p, ...patch } : p)));
+  const updateGroup = (gid: string, patch: Partial<ExtraPixel>) => onChange(pixels.map((p) => (gidOf(p) === gid ? { ...p, ...patch } : p)));
+  const textFor = (group: { gid: string; rows: ExtraPixel[] }) => countryText[group.gid] ?? group.rows[0]!.countries.join(", ");
+  const groupError = (group: { gid: string; rows: ExtraPixel[] }): string | null => {
+    if (group.rows[0]!.countryMode === "all") return null;
+    const { codes, invalid } = parseCountryList(textFor(group));
+    if (invalid.length) return `${dt("رموز دول غير صحيحة")}: ${invalid.join(", ")}`;
+    if (!codes.length) return dt("أدخل رمزًا واحدًا على الأقل للدول (مثل SA, AE)");
+    return null;
+  };
   const rowError = (pixel: ExtraPixel, index: number): string | null => {
     const id = pixel.pixelId.trim();
     if (!pixel.name.trim()) return dt("اكتب اسمًا للبكسل حتى تعرفه لاحقًا");
     if (!id) return dt("أدخل معرّف البكسل");
     if (!isValidPixelId(pixel.platform, id)) return dt("صيغة المعرّف غير صحيحة لهذه المنصة");
     if (pixels.some((other, i) => i !== index && other.platform === pixel.platform && other.pixelId.trim().toLowerCase() === id.toLowerCase())) return dt("هذا البكسل مضاف مرتين");
-    if (pixel.countryMode !== "all") {
-      const { codes, invalid } = parseCountryList(textFor(pixel));
-      if (invalid.length) return `${dt("رموز دول غير صحيحة")}: ${invalid.join(", ")}`;
-      if (!codes.length) return dt("أدخل رمزًا واحدًا على الأقل للدول (مثل SA, AE)");
-    }
     return null;
+  };
+  const addPixel = (gid: string, template?: ExtraPixel) => {
+    const id = newPixelKey();
+    setGroupOf((m) => ({ ...m, [id]: gid }));
+    onChange([...pixels, { id, platform: "meta", pixelId: "", name: "", enabled: true, countryMode: template?.countryMode ?? "all", countries: template ? [...template.countries] : [] }]);
+  };
+  const addGroup = () => {
+    const gid = `g${newPixelKey()}`;
+    setCountryText((t) => ({ ...t, [gid]: "" }));
+    const id = newPixelKey();
+    setGroupOf((m) => ({ ...m, [id]: gid }));
+    onChange([...pixels, { id, platform: "meta", pixelId: "", name: "", enabled: true, countryMode: "only", countries: [] }]);
   };
   const active = pixels.filter((p) => p.enabled).length;
   return <Card role="region" aria-label={dt("بكسلات إضافية")}>
     <CardHeader>
       <CardTitle>{dt("بكسلات إضافية (عدد غير محدود)")}</CardTitle>
-      <CardDescription>{dt("أضف أي عدد من بكسلات Meta وTikTok وX إلى جانب البكسل الأساسي أعلاه، وسمِّ كل واحد لتعرف لأي حملة أو حساب يتبع، وحدّد إن شئت الدول التي يعمل فيها (بحسب دولة الزائر التقريبية من عنوانه). تعمل في متصفح الزائر وتستقبل نفس أحداث الموقع. الإرسال من الخادم (Conversions API) يبقى للبكسل الأساسي فقط لأنه الوحيد الذي له مفتاح.")}</CardDescription>
+      <CardDescription>{dt("اختر الدولة (أو مجموعة دول) أولًا، ثم أضف تحتها أي عدد من بكسلات Meta وTikTok وX، وسمِّ كل بكسل لتعرف لأي حملة أو حساب يتبع. تُطبَّق الدولة على كل بكسلات المجموعة بحسب دولة الزائر التقريبية من عنوانه. تعمل في متصفح الزائر وتستقبل نفس أحداث الموقع. الإرسال من الخادم (Conversions API) يبقى للبكسل الأساسي فقط لأنه الوحيد الذي له مفتاح.")}</CardDescription>
     </CardHeader>
-    <CardContent className="space-y-3">
+    <CardContent className="space-y-4">
       {pixels.length === 0 ? <p className="rounded-lg border border-dashed p-4 text-center text-xs text-slate-500">{dt("لا توجد بكسلات إضافية بعد.")}</p> : null}
-      {pixels.map((pixel, index) => {
-        const error = rowError(pixel, index);
-        return <div key={pixel.id} className="space-y-2 rounded-lg border p-3">
-          <div className="grid gap-3 md:grid-cols-[1.3fr_0.9fr_1.2fr_auto_auto] md:items-end">
-            <Field disabled={disabled} label={dt("اسم البكسل")} placeholder={dt("مثال: حملة رمضان - الخليج")} value={pixel.name} onChange={(v) => update(pixel.id, { name: v.slice(0, MAX_EXTRA_PIXEL_NAME_LENGTH) })} />
-            <div className="space-y-1.5"><Label className="text-xs text-slate-600">{dt("المنصة")}</Label><select disabled={disabled} className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs" value={pixel.platform} onChange={(e) => update(pixel.id, { platform: e.target.value as ExtraPixelPlatform })}>{EXTRA_PIXEL_PLATFORMS.map((platform) => <option key={platform} value={platform}>{EXTRA_PIXEL_PLATFORM_LABELS[platform]}</option>)}</select></div>
-            <Field disabled={disabled} label="Pixel ID" placeholder={PIXEL_ID_HINTS[pixel.platform]} value={pixel.pixelId} onChange={(v) => update(pixel.id, { pixelId: v.trim() })} />
-            <Toggle disabled={disabled} label={dt("مفعّل")} checked={pixel.enabled} onChange={(v) => update(pixel.id, { enabled: v })} />
-            <Button type="button" variant="outline" size="icon" disabled={disabled} aria-label={dt("حذف البكسل")} onClick={() => onChange(pixels.filter((p) => p.id !== pixel.id))}><Trash2 className="h-4 w-4 text-rose-600" /></Button>
-          </div>
+      {groups.map((group) => {
+        const first = group.rows[0]!;
+        const gError = groupError(group);
+        const codes = parseCountryList(textFor(group)).codes;
+        return <section key={group.gid} className="space-y-3 rounded-xl border bg-slate-50/50 p-3" aria-label={dt("مجموعة دولة")}>
           <div className="grid gap-3 md:grid-cols-[0.9fr_2fr] md:items-end">
-            <div className="space-y-1.5"><Label className="text-xs text-slate-600">{dt("الدول")}</Label><select disabled={disabled} className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs" value={pixel.countryMode} onChange={(e) => update(pixel.id, { countryMode: e.target.value as PixelCountryMode })}><option value="all">{dt("كل الدول")}</option><option value="only">{dt("هذه الدول فقط")}</option><option value="except">{dt("كل الدول ما عدا")}</option></select></div>
-            {pixel.countryMode !== "all" ? <div className="space-y-1.5"><Field disabled={disabled} label={dt("رموز الدول (ISO من حرفين، مفصولة بفاصلة)")} placeholder="SA, AE, KW, QA" value={textFor(pixel)} onChange={(v) => { setCountryText((t) => ({ ...t, [pixel.id]: v })); update(pixel.id, { countries: parseCountryList(v).codes }); }} />{parseCountryList(textFor(pixel)).codes.length ? <p className="text-[11px] text-slate-500">{countryNames(parseCountryList(textFor(pixel)).codes)}</p> : null}</div> : <p className="text-[11px] text-slate-500">{dt("يعمل لكل الزوار بغض النظر عن دولتهم.")}</p>}
+            <div className="space-y-1.5"><Label className="text-xs text-slate-600">{dt("الدول")}</Label><select disabled={disabled} className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs" value={first.countryMode} onChange={(e) => updateGroup(group.gid, { countryMode: e.target.value as PixelCountryMode })}><option value="all">{dt("كل الدول")}</option><option value="only">{dt("هذه الدول فقط")}</option><option value="except">{dt("كل الدول ما عدا")}</option></select></div>
+            {first.countryMode !== "all" ? <div className="space-y-1.5"><Field disabled={disabled} label={dt("رموز الدول (ISO من حرفين، مفصولة بفاصلة)")} placeholder="SA, AE, KW, QA" value={textFor(group)} onChange={(v) => { setCountryText((t) => ({ ...t, [group.gid]: v })); updateGroup(group.gid, { countries: parseCountryList(v).codes }); }} />{codes.length ? <p className="text-[11px] text-slate-500">{countryNames(codes)}</p> : null}</div> : <p className="text-[11px] text-slate-500">{dt("يعمل لكل الزوار بغض النظر عن دولتهم.")}</p>}
           </div>
-          {error ? <p role="alert" className="text-xs text-rose-600">{error}</p> : null}
-        </div>;
+          {gError ? <p role="alert" className="text-xs text-rose-600">{gError}</p> : null}
+          <div className="space-y-2">
+            {group.rows.map((pixel) => {
+              const error = rowError(pixel, pixels.indexOf(pixel));
+              return <div key={pixel.id} className="space-y-1 rounded-lg border bg-white p-3">
+                <div className="grid gap-3 md:grid-cols-[1.3fr_0.9fr_1.2fr_auto_auto] md:items-end">
+                  <Field disabled={disabled} label={dt("اسم البكسل")} placeholder={dt("مثال: حملة رمضان - الخليج")} value={pixel.name} onChange={(v) => update(pixel.id, { name: v.slice(0, MAX_EXTRA_PIXEL_NAME_LENGTH) })} />
+                  <div className="space-y-1.5"><Label className="text-xs text-slate-600">{dt("المنصة")}</Label><select disabled={disabled} className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs" value={pixel.platform} onChange={(e) => update(pixel.id, { platform: e.target.value as ExtraPixelPlatform })}>{EXTRA_PIXEL_PLATFORMS.map((platform) => <option key={platform} value={platform}>{EXTRA_PIXEL_PLATFORM_LABELS[platform]}</option>)}</select></div>
+                  <Field disabled={disabled} label="Pixel ID" placeholder={PIXEL_ID_HINTS[pixel.platform]} value={pixel.pixelId} onChange={(v) => update(pixel.id, { pixelId: v.trim() })} />
+                  <Toggle disabled={disabled} label={dt("مفعّل")} checked={pixel.enabled} onChange={(v) => update(pixel.id, { enabled: v })} />
+                  <Button type="button" variant="outline" size="icon" disabled={disabled} aria-label={dt("حذف البكسل")} onClick={() => onChange(pixels.filter((p) => p.id !== pixel.id))}><Trash2 className="h-4 w-4 text-rose-600" /></Button>
+                </div>
+                {error ? <p role="alert" className="text-xs text-rose-600">{error}</p> : null}
+              </div>;
+            })}
+          </div>
+          <Button type="button" variant="outline" size="sm" disabled={disabled} className="gap-2" onClick={() => addPixel(group.gid, first)}><Plus className="h-4 w-4" />{dt("إضافة بكسل لهذه الدولة")}</Button>
+        </section>;
       })}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button type="button" variant="outline" disabled={disabled} className="gap-2" onClick={() => onChange([...pixels, { id: newPixelKey(), platform: "meta", pixelId: "", name: "", enabled: true, countryMode: "all", countries: [] }])}><Plus className="h-4 w-4" />{dt("إضافة بكسل")}</Button>
+        <Button type="button" variant="outline" disabled={disabled} className="gap-2" onClick={addGroup}><Plus className="h-4 w-4" />{dt("إضافة دولة")}</Button>
         <span className="text-xs text-slate-500">{dt("المفعّل")}: {active} / {pixels.length}</span>
       </div>
     </CardContent>
