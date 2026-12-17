@@ -21,15 +21,10 @@ const URL_RE = /https:\/\/res\.cloudinary\.com\/([A-Za-z0-9_-]+)\/(image|video|r
 
 type Doc = Record<string, unknown>;
 const batchOf = (reply: unknown): Doc[] => {
-  const b = (reply as { cursor?: { firstBatch?: unknown; nextBatch?: unknown } } | null)?.cursor;
-  const arr = (b?.firstBatch ?? b?.nextBatch) as unknown;
+  const arr = (reply as { cursor?: { firstBatch?: unknown } } | null)?.cursor?.firstBatch as unknown;
   return Array.isArray(arr) ? (arr as Doc[]) : [];
 };
-const cursorId = (reply: unknown): string => {
-  const id = (reply as { cursor?: { id?: unknown } } | null)?.cursor?.id;
-  if (id && typeof id === "object" && "$numberLong" in id) return String((id as { $numberLong: unknown }).$numberLong);
-  return String(id ?? "0");
-};
+const PAGE = 300;
 
 async function main() {
   const listed = (await prisma.$runCommandRaw({ listCollections: 1, nameOnly: true } as never)) as { cursor?: { firstBatch?: Array<{ name: string }> } };
@@ -39,9 +34,12 @@ async function main() {
   const totals = new Map<string, Set<string>>();
   for (const name of names) {
     const perKey = new Map<string, { docs: number; urls: Set<string> }>();
-    let reply = (await prisma.$runCommandRaw({ find: name, filter: {}, batchSize: 500 } as never)) as unknown;
+    let after: unknown = undefined;
     for (;;) {
-      for (const doc of batchOf(reply)) {
+      // Page by _id instead of keeping a server cursor open (cursor ids exceed 2^53 and do not survive JSON).
+      const filter = after === undefined ? {} : { _id: { $gt: after } };
+      const docs = batchOf(await prisma.$runCommandRaw({ find: name, filter, sort: { _id: 1 }, limit: PAGE, batchSize: PAGE } as never));
+      for (const doc of docs) {
         const text = JSON.stringify(doc);
         if (!text.includes("res.cloudinary.com")) continue;
         const seen = new Set<string>();
@@ -53,9 +51,8 @@ async function main() {
           (totals.get(key) ?? totals.set(key, new Set()).get(key)!).add(m[0]);
         }
       }
-      const id = cursorId(reply);
-      if (id === "0") break;
-      reply = await prisma.$runCommandRaw({ getMore: { $numberLong: id }, collection: name, batchSize: 500 } as never);
+      if (docs.length < PAGE) break;
+      after = docs[docs.length - 1]!._id;
     }
     for (const [key, v] of perKey) {
       const [cloud, kind] = key.split("|");
