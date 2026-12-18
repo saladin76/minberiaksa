@@ -6,7 +6,7 @@ import { donorChannelEligibility } from "@/lib/communication/audience-service";
 import { resolveTriggerSendConfig, sendTriggerMessage } from "./dispatch";
 import { normalizeCooldownDays, normalizeLapseDays } from "./donation-lapsed";
 import { DEFAULT_RENEWAL_COOLDOWN_DAYS, DEFAULT_RENEWAL_DAYS_BEFORE } from "./catalog";
-import { bump, dayWindow } from "./subscription-renewal-upcoming-policy";
+import { DAY_MS, bump, dayWindow } from "./subscription-renewal-upcoming-policy";
 
 /**
  * SUBSCRIPTION_RENEWAL_UPCOMING  "your donation renews soon" reminder.
