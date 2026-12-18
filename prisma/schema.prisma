@@ -1925,6 +1925,11 @@ enum MessageTriggerEvent {
   /// Scheduled (not event-driven): the donor's last PAID donation is older than `lapseDays`.
   /// Evaluated daily by /api/cron/donation-reminders  see lib/events/donation-lapsed.ts.
   DONATION_LAPSED
+  /// Scheduled: an ACTIVE subscription's `nextBillingDate` is exactly `lapseDays` days away (the
+  /// field is reused here for "days before", not "days since"  see the model-level comment below).
+  /// Evaluated daily by /api/cron/subscription-renewal-reminders  see
+  /// lib/events/subscription-renewal-upcoming.ts.
+  SUBSCRIPTION_RENEWAL_UPCOMING
 }
 
 enum MessageChannel {
@@ -1941,9 +1946,12 @@ model MessageTrigger {
   /// and SmsTemplate.id when channel=SMS
   templateId   String              @db.ObjectId
   enabled      Boolean             @default(true)
-  /// DONATION_LAPSED only  days since the donor's last PAID donation before the reminder fires.
+  /// DONATION_LAPSED: days since the donor's last PAID donation before the reminder fires.
+  /// SUBSCRIPTION_RENEWAL_UPCOMING: days before `nextBillingDate` the reminder fires instead (same
+  /// field, opposite direction  kept as one column so this event needed no new migration).
   lapseDays    Int?
   /// DONATION_LAPSED only  minimum days before the same donor may be reminded again.
+  /// SUBSCRIPTION_RENEWAL_UPCOMING: minimum days before the same donor's renewal reminder may repeat.
   cooldownDays Int?
   createdById  String?             @db.ObjectId
   createdAt    DateTime            @default(now())

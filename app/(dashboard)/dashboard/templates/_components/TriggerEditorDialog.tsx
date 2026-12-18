@@ -13,7 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Zap } from "lucide-react";
 import { TemplateDialogShell, FieldLabel } from "./TemplateDialogShell";
-import { EVENT_CATALOG, DEFAULT_COOLDOWN_DAYS, DEFAULT_LAPSE_DAYS } from "@/lib/events/catalog";
+import { EVENT_CATALOG, DEFAULT_COOLDOWN_DAYS, DEFAULT_LAPSE_DAYS, defaultCooldownDaysFor, defaultLapseDaysFor } from "@/lib/events/catalog";
 import type { MessageTriggerEvent } from "@/lib/events/dispatch";
 import { dt } from "@/lib/dashboard/i18n";
 
@@ -65,6 +65,12 @@ export function TriggerEditorDialog({ open, onOpenChange }: Props) {
   React.useEffect(() => {
     setTemplateId("");
   }, [channel]);
+
+  React.useEffect(() => {
+    if (!event) return;
+    setLapseDays(String(defaultLapseDaysFor(event)));
+    setCooldownDays(String(defaultCooldownDaysFor(event)));
+  }, [event]);
 
   const eventDef = event ? EVENT_CATALOG.find((e) => e.event === event) : null;
   const templates = channel === "EMAIL" ? emailTemplates : channel === "WHATSAPP" ? whatsappTemplates : smsTemplates;
@@ -147,12 +153,14 @@ export function TriggerEditorDialog({ open, onOpenChange }: Props) {
         {isScheduled && (
           <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50/60 p-3">
             <p className="text-[11px] leading-relaxed text-amber-900">
-              {dt("هذا حدث مجدول  يُفحص يوميًا بدل أن يُطلق فورًا. يُرسل للمتبرّع الذي مضى على آخر تبرّع ناجح له المدة أدناه.")}</p>
+              {event === "SUBSCRIPTION_RENEWAL_UPCOMING"
+                ? dt("هذا حدث مجدول  يُفحص يوميًا بدل أن يُطلق فورًا. يُرسل للاشتراك النشط الذي يحين موعد تجديده بعد المدة أدناه بالضبط.")
+                : dt("هذا حدث مجدول  يُفحص يوميًا بدل أن يُطلق فورًا. يُرسل للمتبرّع الذي مضى على آخر تبرّع ناجح له المدة أدناه.")}</p>
             {/* Was grid-cols-2 unconditionally, which squeezed two number inputs plus their
                 Arabic labels into a narrow dialog on phones. */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="min-w-0 space-y-1.5">
-                <FieldLabel>{dt("يُرسل بعد (يوم)")}</FieldLabel>
+                <FieldLabel>{event === "SUBSCRIPTION_RENEWAL_UPCOMING" ? dt("يُرسل قبل التجديد بـ (يوم)") : dt("يُرسل بعد (يوم)")}</FieldLabel>
                 <Input type="number" min={1} max={3650} value={lapseDays} onChange={(e) => setLapseDays(e.target.value)} className="text-start" />
               </div>
               <div className="min-w-0 space-y-1.5">
