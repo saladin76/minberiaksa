@@ -106,6 +106,9 @@ export async function runSubscriptionRenewalReminders(
     // cooldown is keyed on the donor. A donor with two ACTIVE plans both due in the same window is
     // rare and, worst case, only gets one of the two reminders that day  harmless, and still better
     // than the no-reminder status quo this feature replaces.
+    // No .catch() here, deliberately: a failed lookup must NOT be treated as "nobody was reminded
+    // recently"  that would let a retried run resend inside the cooldown window. Let it throw and
+    // abort this run (matches donation-lapsed.ts, which does the same for the same reason).
     const cooldownCutoff = new Date(now.getTime() - cooldownDays * DAY_MS);
     const priorDeliveries = await prisma.communicationDelivery.findMany({
       where: {
@@ -115,7 +118,7 @@ export async function runSubscriptionRenewalReminders(
         createdAt: { gte: cooldownCutoff },
       },
       select: { recipientUserId: true },
-    }).catch(() => [] as { recipientUserId: string | null }[]);
+    });
     const remindedRecently = new Set(priorDeliveries.map((d) => d.recipientUserId).filter(Boolean) as string[]);
 
     const eligibleSubs = subscriptions.filter((s) => {
@@ -171,7 +174,10 @@ export async function runSubscriptionRenewalReminders(
         const ctx = await loadContextForSubscription(sub.id, sub.donorId);
         if (!ctx) { row.skipped += 1; summary.skipped += 1; bump(row.reasons, "NO_CONTEXT"); continue; }
         const locale = pickLocale({ override: null, recipientLang: ctx.user.preferredLang });
-        const result = await sendTriggerMessage(trigger, ctx, { event: "SUBSCRIPTION_RENEWAL_UPCOMING", locale, config, purpose: "UTILITY" });
+        // Must match what preflightTrigger() validated when this trigger was enabled: it checks
+        // TRANSACTIONAL routing for every event except DONATION_LAPSED (which uses MARKETING). A
+        // mismatch here would mean an activated trigger silently can't actually deliver.
+        const result = await sendTriggerMessage(trigger, ctx, { event: "SUBSCRIPTION_RENEWAL_UPCOMING", locale, config, purpose: "TRANSACTIONAL" });
         if (!result) { row.skipped += 1; summary.skipped += 1; bump(row.reasons, "TEMPLATE_MISSING"); continue; }
         if (result.outcome === "SENT") { row.sent += 1; summary.sent += 1; bump(row.reasons, "SENT"); }
         else if (result.outcome === "FAILED") { row.failed += 1; summary.failed += 1; bump(row.reasons, result.reason ?? "FAILED"); }
