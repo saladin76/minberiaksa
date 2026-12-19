@@ -121,6 +121,7 @@ async function runRetry(session: unknown, body: unknown, overrides: Record<strin
       create: async () => { writes++; return { id: OTHER, accessToken: CLONE_TOKEN }; },
     } } },
     "@/lib/donations/access-token": { mintDonationAccessToken: () => CLONE_TOKEN, donationTokenMatches },
+    "@/lib/donations/retry-chain-index": { ensureDonationRetryChainIndex: async () => true },
     "@/lib/audit-log": {
       writeAuditLog: async () => {}, auditActorFromSiteSession: () => ({ actorRole: "USER" }),
       auditStreamForRole: () => "SITE",

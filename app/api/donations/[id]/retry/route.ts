@@ -8,6 +8,7 @@ import {
   auditStreamForRole,
 } from "@/lib/audit-log";
 import { mintDonationAccessToken, donationTokenMatches } from "@/lib/donations/access-token";
+import { ensureDonationRetryChainIndex } from "@/lib/donations/retry-chain-index";
 
 /** How many rows one original order's retry chain may ever contain, in total. */
 const MAX_RETRIES_PER_CHAIN = 3;
@@ -112,6 +113,7 @@ export async function POST(
        constant, not a way back to unlimited attempts, and it is not worth a
        lock on a payment path. */
     const root = source.retryRootId ?? source.id;
+    await ensureDonationRetryChainIndex();
     const alreadyInChain = await prisma.donation.count({ where: { retryRootId: root } });
     if (alreadyInChain >= MAX_RETRIES_PER_CHAIN) {
       return NextResponse.json(

@@ -18,7 +18,7 @@ type Route = { POST: (req: unknown, ctx: { params: Promise<{ id: string }> }) =>
 const ID = "a".repeat(24);
 const DONOR = "d".repeat(24);
 
-function load(source: Record<string, unknown>, created: Record<string, unknown>[], chainCount = 0): Route {
+function load(source: Record<string, unknown>, created: Record<string, unknown>[], chainCount = 0, trace: string[] = []): Route {
   const loaded = { exports: {} as Route };
   const code = ts.transpileModule(readFileSync("app/api/donations/[id]/retry/route.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -31,13 +31,17 @@ function load(source: Record<string, unknown>, created: Record<string, unknown>[
       prisma: {
         donation: {
           findUnique: async () => source,
-          count: async () => chainCount,
+          count: async () => { trace.push("count"); return chainCount; },
           create: async ({ data }: { data: Record<string, unknown> }) => { created.push(data); return { ...data, id: "c".repeat(24) }; },
         },
       },
     },
     "@/lib/audit-log": { writeAuditLog: async () => {}, auditActorFromSiteSession: () => ({}), auditStreamForRole: () => "SITE" },
     "@/lib/donations/access-token": { mintDonationAccessToken: () => "minted-token", donationTokenMatches: () => true },
+    /* The `@@index([retryRootId])` in schema.prisma never reaches MongoDB — the
+       production build runs `prisma generate`, never `db push` — so the index the
+       count depends on is created at runtime instead. */
+    "@/lib/donations/retry-chain-index": { ensureDonationRetryChainIndex: async () => { trace.push("index"); return true; } },
   };
   new vm.Script(code).runInNewContext({
     module: loaded, exports: loaded.exports, console, URL, process: { env: {} },
@@ -96,4 +100,14 @@ test("a chain under the ceiling still goes through", async () => {
     assert.equal(result.status, 200, `a chain holding ${existing} should still be allowed`);
     assert.equal(created.length, 1);
   }
+});
+
+test("the chain index is ensured before the count that depends on it", async () => {
+  // Without the index that count scans the whole Donation collection, which on a
+  // site holding tens of thousands of failed card-testing rows is slow enough to
+  // be worth leaning on. Order matters, so it is asserted rather than assumed.
+  const trace: string[] = [];
+  const route = load(sourceRow(null), [], 0, trace);
+  await route.POST(request, { params: Promise.resolve({ id: ID }) });
+  assert.deepEqual(trace, ["index", "count"]);
 });

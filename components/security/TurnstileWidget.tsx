@@ -40,7 +40,11 @@ function loadTurnstileScript(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
   if (window.turnstile) return Promise.resolve();
   if (scriptPromise) return scriptPromise;
-  scriptPromise = new Promise((resolve, reject) => {
+  /* On failure the cached promise is cleared, so the next mount loads the script
+     again. Keeping a rejected promise here would mean one transient blip locked
+     every later attempt on the page out of getting a token — and with the key
+     set, no token is a refused donation. */
+  scriptPromise = new Promise<void>((resolve, reject) => {
     const existing = document.querySelector<HTMLScriptElement>(`script[src="${SCRIPT_SRC}"]`);
     if (existing) {
       existing.addEventListener("load", () => resolve());
@@ -54,6 +58,9 @@ function loadTurnstileScript(): Promise<void> {
     script.onload = () => resolve();
     script.onerror = () => reject(new Error("turnstile script failed"));
     document.head.appendChild(script);
+  }).catch((error) => {
+    scriptPromise = null;
+    throw error;
   });
   return scriptPromise;
 }

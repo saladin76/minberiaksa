@@ -9,12 +9,18 @@ import "server-only";
  * velocity rules in `./donation-guard.ts`, which are IP/device/email/phone
  * based and complement this, not replace it).
  *
- * Fail-open by design, consistent with the rest of this module: if
- * Cloudflare's verification endpoint errors or times out, the donation is
- * allowed through rather than blocking real donors because of an outage on
- * our side. A missing or malformed token from the browser, however, is
- * always rejected — a real visitor always gets one from the widget; its
- * absence is itself the bot signal.
+ * It fails open, but only where the attacker cannot cause the condition — a
+ * Cloudflare 5xx, a network failure, our own timeout, a secret we have
+ * misconfigured. Donations should not stop because Cloudflare is down. But a
+ * fail-open a bot can trigger on demand is not a safety valve, it is the way
+ * through: a 4xx (the token in that request is the visitor's), a 429 (rate
+ * limiting, driven by the flood itself) and a replayed token all block. The
+ * reasoning sits beside each branch below, because getting this boundary wrong
+ * is how the check quietly stops checking.
+ *
+ * A missing token blocks too, once the key is set: a real visitor always gets
+ * one from the widget, so its absence is itself the signal — and a bot would
+ * otherwise just leave the field out.
  */
 
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";

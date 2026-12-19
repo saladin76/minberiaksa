@@ -291,7 +291,7 @@ export default function DonationFailedPage() {
     } catch (error) {
       console.error("Could not prepare donation retry");
       /* The order has been cloned forward as far as it may go (see
-         MAX_RETRY_DEPTH in app/api/donations/[id]/retry/route.ts). Tell the
+         MAX_RETRIES_PER_CHAIN in app/api/donations/[id]/retry/route.ts). Tell the
          donor to start a fresh donation rather than leaving them on a generic
          failure they can only repeat. */
       const limitReached = axios.isAxiosError(error) && error.response?.data?.code === "RETRY_LIMIT_REACHED";
