@@ -8,7 +8,7 @@ import { miaPath, routeForPathname, type MinbarRoute } from "@/lib/minbar/routes
 import { addToCart, readCart, type CartFreqKey, type CartGiftDetails } from "@/lib/minbar/cart";
 import { useMinbarMoney } from "@/hooks/useMinbarMoney";
 import type { ConciergeAction, ConciergeIntent, ConciergeResponse, ConciergeStep, ConversationState, PageContext } from "@/lib/ai/concierge/schema";
-import { getConciergeSessionId, markConciergeAssisted, markConciergeTouched, reportConciergeEvents, type ClientConciergeEvent } from "@/lib/ai/concierge/client";
+import { getConciergeSessionId, markConciergeAssisted, markConciergeTouched, reportConciergeEvents, takePendingConciergeOpen, type ClientConciergeEvent } from "@/lib/ai/concierge/client";
 
 /**
  * Client state machine for the concierge. Talks to
@@ -299,6 +299,12 @@ export function useConcierge() {
       openPanel(detail);
     };
     window.addEventListener("mia:concierge-open", onOpen);
+    // The launcher is code-split and mounts after idle (LazyConciergeLauncher),
+    // so a visitor's tap on an "open concierge" CTA elsewhere on the page can
+    // land before this listener exists. Replay it once, here, so that tap
+    // isn't silently lost.
+    const pending = takePendingConciergeOpen();
+    if (pending) openPanel(pending as { message?: string; intent?: ConciergeIntent });
     return () => window.removeEventListener("mia:concierge-open", onOpen);
   }, [openPanel]);
 
