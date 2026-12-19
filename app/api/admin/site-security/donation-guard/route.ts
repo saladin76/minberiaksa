@@ -61,9 +61,9 @@ export async function GET() {
  *
  * The attempt rows themselves are kept — a key that goes straight back to failing is
  * caught again within minutes, so this forgives rather than whitelists — and they
- * have to be kept, because one row carries all four of that attempt's key hashes at
- * once. Deleting it to forgive an IP would also forgive the device, e-mail and phone
- * behind it.
+ * have to be kept, because one row carries every key hash from that attempt at once.
+ * Deleting it to forgive one of them would silently forgive the other three behind
+ * it, which is exactly wrong when an abuser shares a network with a real donor.
  *
  * Every release is audited. A frozen donor who called in is the ordinary case, and
  * the next person to look should be able to see who let them through and when.

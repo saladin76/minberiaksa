@@ -54,12 +54,23 @@ test("both codes reach the donor as a message, in every checkout", () => {
   assert.match(checkout, /DONATION_BLOCKED: "donationBlocked"/);
 });
 
-test("releasing a case is audited and deletes it, so the next attempt is judged afresh", () => {
+test("releasing a case is audited, and resets what the next attempt counts", () => {
   const r = read("app/api/admin/site-security/donation-guard/route.ts");
   assert.match(r, /requireAdminSession/, "admin only");
-  assert.match(r, /delete: GUARD_CASES/, "a release removes the case rather than flagging it");
+  assert.match(r, /\$unset: \{ phase/, "the case is cleared");
+  // The marker is what makes a release mean anything: the attempts that caused the
+  // freeze are still in the window, so the next try must not count them again.
+  assert.match(r, /releasedAt: Date\.now\(\)/, "a release records where counting restarts");
+  assert.doesNotMatch(r, /delete: GUARD_ATTEMPTS/, "attempt rows are never deleted: one row holds several keys");
   assert.match(r, /DONATION_GUARD_RELEASED/, "a release is audited");
   assert.match(r, /DONATION_GUARD_MODE_CHANGED/, "a mode change is audited");
+});
+
+test("the guard honours a release when it counts", () => {
+  const g = read("lib/site-security/donation-guard.ts");
+  assert.match(g, /releasedAt/, "the floor is read");
+  assert.match(g, /Math\.max\(now - s\.windowMinutes \* 60_000, releasedAt\)/, "the window starts no earlier than the release");
+  assert.match(g, /Math\.max\(state\.probationSince, releasedAt\)/, "probation counting respects it too");
 });
 
 test("only a verified PAID donation the browser may access issues the trusted-device mark", () => {
