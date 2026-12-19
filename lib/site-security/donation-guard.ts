@@ -104,9 +104,20 @@ async function evaluateKey(key: GuardKey, now: number, known: boolean, s: GuardS
   const state: GuardCaseState | null = existing && typeof existing.phase === "string"
     ? { phase: existing.phase as GuardCaseState["phase"], cooldownUntil: Number(existing.cooldownUntil), probationSince: Number(existing.probationSince), blockedAt: existing.blockedAt == null ? undefined : Number(existing.blockedAt) }
     : null;
+  /* A release (see the admin route) leaves a `releasedAt` marker instead of wiping
+     anything, and nothing before it counts for this key again. Without that floor a
+     release would be theatre: the attempts that caused the freeze are still inside
+     the window, so the donor's very next try re-freezes them on the spot — flagged
+     by the automated review on PR #434.
+
+     The attempt rows themselves must survive, which is why this is a floor and not
+     a delete: one row carries the hashes of all four keys at once (ip, device,
+     e-mail, phone), so deleting it to forgive one would silently forgive the other
+     three — exactly wrong when a bot shares an IP with a real donor. */
+  const releasedAt = typeof existing?.releasedAt === "number" ? Number(existing.releasedAt) : 0;
   const [inWindow, sinceProbation] = await Promise.all([
-    unpaidSince(key.hash, now - s.windowMinutes * 60_000),
-    state && state.phase !== "COOLDOWN" ? unpaidSince(key.hash, state.probationSince) : Promise.resolve(0),
+    unpaidSince(key.hash, Math.max(now - s.windowMinutes * 60_000, releasedAt)),
+    state && state.phase !== "COOLDOWN" ? unpaidSince(key.hash, Math.max(state.probationSince, releasedAt)) : Promise.resolve(0),
   ]);
   const d = decideGuard({ state, unpaidInWindow: inWindow, unpaidSinceProbation: sinceProbation, now, known, settings: s });
   if (d.transition === "CLEARED" && !d.next) await raw({ delete: GUARD_CASES, deletes: [{ q: { _id: key.hash }, limit: 1 }] });

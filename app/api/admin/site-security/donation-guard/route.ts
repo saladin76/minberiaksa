@@ -54,11 +54,16 @@ export async function GET() {
 /**
  * Release one case, or change the guard's mode.
  *
- * Releasing deletes the case rather than marking it cleared: the next attempt from
- * that key is then judged from scratch against the window, which is what "give them
- * another chance" has to mean. The attempt rows stay, so a key that immediately goes
- * back to failing is caught again within minutes — releasing forgives, it does not
- * whitelist.
+ * Releasing clears the case and leaves a `releasedAt` marker. The marker is the part
+ * that matters: the attempts that caused the freeze are still inside the counting
+ * window, so without a point to count from, the donor's very next try would re-freeze
+ * them on the spot and the release would mean nothing.
+ *
+ * The attempt rows themselves are kept — a key that goes straight back to failing is
+ * caught again within minutes, so this forgives rather than whitelists — and they
+ * have to be kept, because one row carries all four of that attempt's key hashes at
+ * once. Deleting it to forgive an IP would also forgive the device, e-mail and phone
+ * behind it.
  *
  * Every release is audited. A frozen donor who called in is the ordinary case, and
  * the next person to look should be able to see who let them through and when.
@@ -83,7 +88,11 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: found.length ? "KEY_AMBIGUOUS" : "KEY_NOT_FOUND" }, { status: found.length ? 409 : 404 });
       }
       const id = String(found[0]._id);
-      await raw({ delete: GUARD_CASES, deletes: [{ q: { _id: id }, limit: 1 }] });
+      await raw({ update: GUARD_CASES, updates: [{ q: { _id: id }, u: {
+        $set: { releasedAt: Date.now(), releasedBy: session.user?.id ?? null },
+        // No phase means no case: evaluateKey reads this row as a clean slate.
+        $unset: { phase: "", cooldownUntil: "", probationSince: "", blockedAt: "" },
+      } }] });
       await writeAuditLog({
         ...auditActorFromSiteSession(session),
         action: "DONATION_GUARD_RELEASED",

@@ -24,9 +24,13 @@ type Options = {
   unpaid?: number;
   /** An existing case for the key, as evaluateKey would read it. */
   openCase?: Record<string, unknown> | null;
+  /** Attempt rows older than this are not counted for the key (an admin release). */
+  releasedAt?: number;
   trustedCookie?: boolean;
   paidDonationForUser?: boolean;
   knownContact?: boolean;
+  /** When the recorded attempts happened. Defaults to now. */
+  attemptsAt?: number;
   secret?: string;
 };
 
@@ -40,8 +44,18 @@ function load(opts: Options = {}): Guard {
 
   const runCommandRaw = async (cmd: Record<string, unknown>) => {
     if (cmd.find === "DonationGuardSettings") return { cursor: { firstBatch: [{ mode: opts.mode ?? "ENFORCE" }] } };
-    if (cmd.find === "DonationGuardCase") return { cursor: { firstBatch: opts.openCase ? [opts.openCase] : [] } };
-    if (cmd.find === "DonationGuardAttempt") return { cursor: { firstBatch: unpaidIds.length ? [{ donationIds: unpaidIds }] : [] } };
+    if (cmd.find === "DonationGuardCase") {
+      const row = opts.openCase || (opts.releasedAt ? {} : null);
+      return { cursor: { firstBatch: row ? [{ ...row, ...(opts.releasedAt ? { releasedAt: opts.releasedAt } : {}) }] : [] } };
+    }
+    if (cmd.find === "DonationGuardAttempt") {
+      /* The real collection filters on `at >= from`; the attempts here all predate
+         a release, so a floor above them must return nothing. */
+      const from = Number((cmd.filter as { at?: { $gte?: number } })?.at?.$gte ?? 0);
+      const attemptsAt = opts.attemptsAt ?? Date.now();
+      const visible = attemptsAt >= from ? unpaidIds : [];
+      return { cursor: { firstBatch: visible.length ? [{ donationIds: visible }] : [] } };
+    }
     return { ok: 1 };
   };
 
@@ -137,4 +151,22 @@ test("a non-card donation is never evaluated at all", async () => {
     assert.equal(result.response, null, paymentMethod + " is outside the guard");
     assert.equal(result.keys, null);
   }
+});
+
+test("a released key starts counting from the release, so the donor is not re-frozen at once", async () => {
+  // The whole point of releasing. The attempts that caused the freeze are still
+  // inside the 30-minute window; without a floor the next try re-freezes instantly
+  // and the release means nothing (PR #434 review).
+  const now = Date.now();
+  const { checkDonationGuard } = load({ unpaid: 10, attemptsAt: now - 5 * 60_000, releasedAt: now - 60_000 });
+  const result = await checkDonationGuard(request, guest);
+  assert.equal(result.response, null, "a released donor gets a real second chance");
+});
+
+test("a release forgives the past, not the future: fresh failures still freeze", async () => {
+  const now = Date.now();
+  const { checkDonationGuard } = load({ unpaid: 10, attemptsAt: now, releasedAt: now - 60_000 });
+  const result = await checkDonationGuard(request, guest);
+  assert.ok(result.response, "attempts made after the release still count");
+  assert.equal(result.response.body.code, "DONATION_FROZEN");
 });
