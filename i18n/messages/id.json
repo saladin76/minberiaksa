@@ -2979,6 +2979,7 @@
     "invalidCardExpiry": "Tanggal kedaluwarsa tidak valid atau sudah lewat.",
     "invalidCardCvc": "Kode keamanan (CVC) tidak valid.",
     "tooManyPaymentAttempts": "Terlalu banyak percobaan pembayaran. Silakan coba lagi nanti.",
+    "turnstileFailed": "Kami tidak dapat memverifikasi bahwa Anda bukan robot. Muat ulang halaman dan coba lagi; jika terus terjadi, coba peramban lain atau matikan pemblokir iklan Anda.",
     "mixedDonationCadences": "Selesaikan frekuensi donasi yang berbeda melalui pembayaran terpisah. Periksa keranjang Anda."
   },
   "waqf": {

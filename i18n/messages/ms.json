@@ -1872,6 +1872,7 @@
     "invalidCardExpiry": "Tarikh luput tidak sah atau telah berlalu.",
     "invalidCardCvc": "Kod keselamatan (CVC) tidak sah.",
     "tooManyPaymentAttempts": "Terlalu banyak cubaan pembayaran. Sila cuba lagi kemudian.",
+    "turnstileFailed": "Kami tidak dapat mengesahkan bahawa anda bukan robot. Muat semula halaman dan cuba lagi; jika ia berterusan, cuba pelayar lain atau matikan penyekat iklan anda.",
     "mixedDonationCadences": "Lengkapkan kekerapan derma yang berbeza melalui pembayaran berasingan. Semak bakul anda."
   },
   "waqf": {

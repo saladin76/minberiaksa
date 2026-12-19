@@ -2979,6 +2979,7 @@
     "invalidCardExpiry": "Das Ablaufdatum ist ungültig oder abgelaufen.",
     "invalidCardCvc": "Der Sicherheitscode (CVC) ist ungültig.",
     "tooManyPaymentAttempts": "Zu viele Zahlungsversuche. Bitte versuchen Sie es später erneut.",
+    "turnstileFailed": "Wir konnten nicht bestätigen, dass Sie kein Roboter sind. Laden Sie die Seite neu und versuchen Sie es erneut; falls es weiterhin auftritt, nutzen Sie einen anderen Browser oder deaktivieren Sie Ihren Werbeblocker.",
     "mixedDonationCadences": "Schließen Sie verschiedene Spendenintervalle mit getrennten Zahlungen ab. Prüfen Sie Ihren Warenkorb."
   },
   "waqf": {

@@ -21,6 +21,11 @@ const CARD_ERROR_KEYS: Record<string, string> = {
   INVALID_CARD_EXPIRY: "invalidCardExpiry",
   INVALID_CARD_CVC: "invalidCardCvc",
   TOO_MANY_ATTEMPTS: "tooManyPaymentAttempts",
+  /* Without this the donor is sent to /donation-failed with no explanation when
+     the Turnstile check cannot pass — an ad blocker that blocks
+     challenges.cloudflare.com, a widget error, an expired token. They need to
+     know it is the robot check and that reloading usually fixes it. */
+  TURNSTILE_FAILED: "turnstileFailed",
   MIXED_DONATION_FREQUENCIES: "mixedDonationCadences",
 };
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
@@ -699,13 +704,16 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
         reason: cause instanceof Error ? cause.message : "unknown",
       });
       setActiveBankPayment(null);
-      /* The Turnstile token this attempt carried is spent whether the server
-         accepted it or refused the order for another reason (a changed payment
-         route, a declined card). Cloudflare answers a replay with
-         `timeout-or-duplicate`, so the retry needs a fresh one. */
-      turnstileRef.current?.reset();
       submitLock.current = false;
       setSubmitting(false);
+    } finally {
+      /* The Turnstile token this attempt carried is spent the moment the server
+         verifies it, whatever happens next: a changed payment route, a declined
+         Stripe card (which returns before the catch), any refusal. Cloudflare
+         answers a replay with `timeout-or-duplicate`, so every path that leaves
+         the donor on this page needs a fresh token — hence `finally` rather
+         than the catch. On the paths that navigate away this is a no-op. */
+      turnstileRef.current?.reset();
     }
   };
 

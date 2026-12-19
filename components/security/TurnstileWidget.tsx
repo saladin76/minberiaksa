@@ -6,10 +6,21 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
  * Cloudflare Turnstile (Managed mode), used only to keep the card-testing bot
  * (see app/api/cart/payment/route.ts) off the guest checkout. Renders nothing
  * visible for most visitors — Cloudflare only shows a challenge to traffic it
- * thinks is risky. If `NEXT_PUBLIC_TURNSTILE_SITE_KEY` isn't set, this quietly
- * does nothing and `onToken` is never called; the server treats a missing
- * token the same way it treats Turnstile being unconfigured there (see
- * lib/site-security/turnstile.ts), so checkout still works either way.
+ * thinks is risky.
+ *
+ * What a missing token means, precisely — an earlier version of this comment
+ * overstated it and the automated review on PR #432 was right to flag that.
+ * The server fails open on *its own* and Cloudflare's failures (an outage, an
+ * unparsable answer, a misconfigured secret: lib/site-security/turnstile.ts),
+ * and while `TURNSTILE_SECRET_KEY` is unset it checks nothing at all. But once
+ * that key is set, a guest card order carrying *no* token is refused — it has
+ * to be, or a bot would simply omit the field. So if this widget can't produce
+ * a token (no site key in the client build, the script blocked by an ad
+ * blocker, an `error-callback`, an expired token), that donor's card order is
+ * refused with `TURNSTILE_FAILED`. The three checkouts translate that code into
+ * the `validation.turnstileFailed` message and keep the donor on the page with
+ * a fresh token, rather than dropping them on a failure page with no
+ * explanation.
  */
 
 declare global {
@@ -81,7 +92,9 @@ export const TurnstileWidget = forwardRef<TurnstileHandle, { onToken: (token: st
           size: "flexible",
           callback: (token: string) => onToken(token),
           "expired-callback": () => onToken(null),
-          "error-callback": () => onToken(null), // fail-open server-side; never blocks checkout on our own outage
+          // Clears the token: the order is then refused with TURNSTILE_FAILED and
+          // the checkout shows the donor what happened (see the note above).
+          "error-callback": () => onToken(null),
         });
       })
       .catch(() => onToken(null));

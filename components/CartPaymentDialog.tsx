@@ -95,6 +95,7 @@ const CartPaymentDialog = ({
   const amount = cartItems.reduce((sum, item) => sum + (item.amount ?? item.amountUSD), 0);
   const t = useTranslations("DonationDialog");
   const tAuth = useTranslations("SignInDialog");
+  const tValidation = useTranslations("validation");
   const locale = useLocale();
   const isRTL = locale === "ar";
   const dir = isRTL ? "rtl" : "ltr";
@@ -679,6 +680,14 @@ const CartPaymentDialog = ({
       if (axios.isAxiosError(error) && error.response?.data?.code === "PAYMENT_ROUTING_CHANGED") {
         acceptServerRoute(error.response.data.gateway);
         toast.error(t("paymentRoutingChanged"));
+        return;
+      }
+      /* The robot check, not the payment, refused this. Say so and stay on the
+         dialog: the `finally` below hands the donor a fresh token, so retrying
+         usually works. Sending them to /donation-failed would tell a real donor
+         nothing about what to do. */
+      if (axios.isAxiosError(error) && error.response?.data?.code === "TURNSTILE_FAILED") {
+        toast.error(tValidation("turnstileFailed"));
         return;
       }
       console.error("Cart payment failed: request did not complete");

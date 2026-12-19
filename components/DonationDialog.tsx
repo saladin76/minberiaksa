@@ -2229,6 +2229,11 @@ const DonationDialog = ({
         toast.error(t("paymentRoutingChanged"));
         return;
       }
+      /* The robot check, not the payment, refused this — see CartPaymentDialog. */
+      if (axios.isAxiosError(error) && error.response?.data?.code === "TURNSTILE_FAILED") {
+        toast.error(tValidation("turnstileFailed"));
+        return;
+      }
       console.error("Payment failed: request did not complete");
       tracking?.trackPaymentFailed({
         value: donationAmount,
