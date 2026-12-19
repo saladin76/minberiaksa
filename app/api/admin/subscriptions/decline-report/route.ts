@@ -29,17 +29,23 @@ export async function GET(request: Request) {
   try {
     // 1) Decline-code distribution over failed recurring-renewal attempts (never the first,
     // signup charge  billingReason "subscription_cycle" or a RecurringSale txn type only).
+    // Excludes "subscription_test_cycle" rehearsal rows (lib/donations/recurring-rehearsal.ts),
+    // which also carry providerTxnType "RecurringSale" and would otherwise pollute a production
+    // distribution with synthetic test declines  same exclusion renewalEvidence() applies.
+    const FAILED_ROWS_LIMIT = 20000;
     const failedRows = await prisma.donation.findMany({
       where: {
         createdAt: { gte: since },
         subscriptionId: { not: null },
         status: "FAILED",
         providerTxnResult: "Failed",
+        billingReason: { not: "subscription_test_cycle" },
         OR: [{ billingReason: "subscription_cycle" }, { providerTxnType: "RecurringSale" }],
       },
       select: { providerProcReturnCode: true, providerErrorMessage: true, provider: true, amount: true, currency: true },
-      take: 20000,
+      take: FAILED_ROWS_LIMIT,
     });
+    const declineScanTruncated = failedRows.length >= FAILED_ROWS_LIMIT;
 
     const byCode = new Map<string, { code: string; kind: RecurringDeclineKind; count: number; providers: Set<string> }>();
     for (const row of failedRows) {
@@ -59,6 +65,7 @@ export async function GET(request: Request) {
     }, {});
 
     // 2) Subscriptions already stopped by the scheduler (PAYMENT_FAILED)  for manual outreach.
+    const STOPPED_LIMIT = 2000;
     const stopped = await prisma.subscription.findMany({
       where: { status: "PAYMENT_FAILED" },
       select: {
@@ -67,23 +74,36 @@ export async function GET(request: Request) {
         donor: { select: { id: true, email: true, name: true, phone: true } },
       },
       orderBy: { lastBillingDate: "desc" },
-      take: 2000,
+      take: STOPPED_LIMIT,
     });
+    const stoppedTruncated = stopped.length >= STOPPED_LIMIT;
     const frequencyOf = await loadSubscriptionFrequencies(prisma, stopped.map((s) => s.id));
 
-    // Last FAILED donation per stopped subscription, for its decline code (best-effort, one query).
+    // Last FAILED donation per stopped subscription, for its decline code. groupBy's per-subscription
+    // max(createdAt), then one lookup for the exact rows at those timestamps  accurate regardless of
+    // how many failed attempts exist overall (a flat take-N over all of them, ordered globally, could
+    // let a handful of subscriptions with many recent failures crowd out an older subscription's own
+    // most recent one, reporting it as null).
     const subIds = stopped.map((s) => s.id);
     const lastFailedByPlan = new Map<string, string | null>();
     if (subIds.length) {
-      const lastFailed = await prisma.donation.findMany({
+      const latestPerPlan = await prisma.donation.groupBy({
+        by: ["subscriptionId"],
         where: { subscriptionId: { in: subIds }, status: "FAILED" },
-        select: { subscriptionId: true, providerProcReturnCode: true, createdAt: true },
-        orderBy: { createdAt: "desc" },
-        take: 5000,
+        _max: { createdAt: true },
       });
-      for (const row of lastFailed) {
-        if (row.subscriptionId && !lastFailedByPlan.has(row.subscriptionId)) {
-          lastFailedByPlan.set(row.subscriptionId, row.providerProcReturnCode || null);
+      const pairs = latestPerPlan
+        .filter((g): g is typeof g & { subscriptionId: string; _max: { createdAt: Date } } => Boolean(g.subscriptionId && g._max.createdAt))
+        .map((g) => ({ subscriptionId: g.subscriptionId, createdAt: g._max.createdAt }));
+      if (pairs.length) {
+        const rows = await prisma.donation.findMany({
+          where: { OR: pairs.map((p) => ({ subscriptionId: p.subscriptionId, createdAt: p.createdAt })) },
+          select: { subscriptionId: true, providerProcReturnCode: true, createdAt: true },
+        });
+        for (const row of rows) {
+          if (row.subscriptionId && !lastFailedByPlan.has(row.subscriptionId)) {
+            lastFailedByPlan.set(row.subscriptionId, row.providerProcReturnCode || null);
+          }
         }
       }
     }
@@ -109,9 +129,11 @@ export async function GET(request: Request) {
       since: since.toISOString(),
       days,
       attemptsScanned: failedRows.length,
+      declineScanTruncated,
       declineCodes,
       byKind,
       stoppedSubscriptionsCount: stoppedSubscriptions.length,
+      stoppedTruncated,
       stoppedSubscriptions,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
