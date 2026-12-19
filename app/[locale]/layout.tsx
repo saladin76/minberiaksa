@@ -1,17 +1,25 @@
 import { notFound } from "next/navigation";
 import { preload } from "react-dom";
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import { LOCALES, LOCALE_SEO, OG_LOCALE_MAP, OG_IMAGE, SITE_URL, buildHreflang, isVercelDeployment } from "@/lib/seo";
 import type { Locale } from "@/lib/seo";
 import { Suspense } from "react";
 import { getPublicServerSession } from "@/lib/auth/public-session";
 import Header from "@/components/minbar/shell/Header";
-import MobileBottomNav from "@/components/minbar/shell/MobileBottomNav";
 import CartPendingCheck from "@/components/minbar/checkout/CartPendingCheck";
 import NavProgress from "@/components/minbar/shell/NavProgress";
 import MinbarFooter from "@/components/minbar/shell/Footer";
-import ConciergeLauncher from "@/components/minbar/concierge/ConciergeLauncher";
 import CartReminder from "@/components/CartReminder";
+
+/* Code-split out of the shell's main chunk, same reasoning as the footer below
+   (PERFORMANCE_BUDGET.md): each is sizeable client JS that competes with the
+   visitor's first interaction (Clarity: INP ~780-910ms sitewide, 2026-12-19
+   audit). `ssr: true` (the default) is kept so there is no visual change or
+   layout shift  the HTML is unchanged, only the JS arrives as its own chunk
+   instead of inflating the shell bundle every page hydrates. */
+const MobileBottomNav = dynamic(() => import("@/components/minbar/shell/MobileBottomNav"));
+const ConciergeLauncher = dynamic(() => import("@/components/minbar/concierge/ConciergeLauncher"));
 import DonationPauseBanner from "@/components/minbar/shell/DonationPauseBanner";
 import FieldGallery from "@/components/minbar/shell/FieldGallery";
 import { CurrencyFromUrlSync } from "@/components/CurrencyFromUrlSync";

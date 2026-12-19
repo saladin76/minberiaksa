@@ -3,6 +3,7 @@ import { heroPosterSources } from "@/lib/minbar/hero-poster";
 import { buildManagedPageMetadata } from "@/lib/content-editor/page-seo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import dynamic from "next/dynamic";
 import { SUPPORTED_LOCALES } from "@/lib/locales";
 import { unstable_cache } from "next/cache";
 import { getPublicServerSession } from "@/lib/auth/public-session";
@@ -17,7 +18,6 @@ import MinbarMessages from "@/components/minbar/MinbarMessages";
 import HomePage from "@/components/minbar/home/HomePage";
 import PageBanners from "@/components/minbar/banners/PageBanners";
 import { publicRamadanSettings } from "@/lib/minbar/ramadan-settings-service";
-import { RamadanHomeSection } from "@/components/minbar/ramadan/RamadanHome";
 import { withLatn } from "@/lib/i18n/latn";
 import { jsonLdString } from "@/lib/seo/json-ld";
 
@@ -27,6 +27,14 @@ import { jsonLdString } from "@/lib/seo/json-ld";
  * and the 'Ibādan Lanā banner's Al-Isra 5).
  */
 const NAMESPACES = ["homepage", "achievements", "quran"] as const;
+
+/* Code-split: only rendered for visitors Ramadan is switched on for, and the
+   rest of the year not at all. Same reasoning as app/[locale]/layout.tsx's
+   deferred shell widgets (Clarity, 2026-12-19 LCP/INP audit)  `ssr: true`
+   (default) keeps the server-rendered HTML identical. */
+const RamadanHomeSection = dynamic(() =>
+  import("@/components/minbar/ramadan/RamadanHome").then((m) => m.RamadanHomeSection)
+);
 
 /**
  * Everything the homepage shows except the visitor's session, read together
