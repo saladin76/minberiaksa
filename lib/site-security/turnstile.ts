@@ -20,6 +20,15 @@ import "server-only";
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const TIMEOUT_MS = 4000;
 
+/**
+ * Cloudflare error codes that are *our* problem or Cloudflare's, never the visitor's.
+ * These fail open: a misconfigured secret or a Cloudflare incident must not stop
+ * donations. Everything else Cloudflare reports — `invalid-input-response`,
+ * `missing-input-response`, `bad-request` and above all `timeout-or-duplicate`
+ * (a replayed token) — is a real visitor-side failure and blocks.
+ */
+const FAIL_OPEN_CODES = new Set(["internal-error", "invalid-input-secret", "missing-input-secret"]);
+
 export type TurnstileCheck =
   | { ok: true }
   | { ok: false; reason: "missing_token" | "invalid_token" };
@@ -53,8 +62,24 @@ export async function verifyTurnstileToken(token: unknown, remoteIp?: string | n
       body: params,
       signal: controller.signal,
     }).finally(() => clearTimeout(timer));
-    const data = (await res.json().catch(() => null)) as { success?: boolean } | null;
+
+    // A 5xx (or any non-2xx) from Cloudflare is an outage on their side, not a bad
+    // token: fail open rather than rejecting real donors. Same for a body we can't parse.
+    if (!res.ok) {
+      console.error(`[turnstile] verification skipped (fail-open): siteverify HTTP ${res.status}`);
+      return { ok: true };
+    }
+    const data = (await res.json().catch(() => null)) as { success?: boolean; "error-codes"?: unknown } | null;
     if (data?.success === true) return { ok: true };
+    if (data == null) {
+      console.error("[turnstile] verification skipped (fail-open): unparsable siteverify body");
+      return { ok: true };
+    }
+    const codes = Array.isArray(data["error-codes"]) ? data["error-codes"].map(String) : [];
+    if (codes.some((code) => FAIL_OPEN_CODES.has(code))) {
+      console.error(`[turnstile] verification skipped (fail-open): ${codes.join(", ")}`);
+      return { ok: true };
+    }
     return { ok: false, reason: "invalid_token" };
   } catch (error) {
     console.error("[turnstile] verification skipped (fail-open):", error instanceof Error ? error.message : "unknown");

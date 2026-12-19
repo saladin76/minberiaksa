@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 /**
  * Cloudflare Turnstile (Managed mode), used only to keep the card-testing bot
@@ -47,10 +47,28 @@ function loadTurnstileScript(): Promise<void> {
   return scriptPromise;
 }
 
-export function TurnstileWidget({ onToken }: { onToken: (token: string | null) => void }) {
+/**
+ * A Turnstile token may be redeemed exactly once: Cloudflare answers a second
+ * verification of the same token with `timeout-or-duplicate`. So every checkout
+ * that submits and comes back (a changed payment route, a declined card, any
+ * server-side rejection) has to ask the widget for a fresh one before retrying —
+ * that is what `reset()` is for. Callers do it after each submit attempt.
+ */
+export type TurnstileHandle = { reset: () => void };
+
+export const TurnstileWidget = forwardRef<TurnstileHandle, { onToken: (token: string | null) => void }>(function TurnstileWidget({ onToken }, ref) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | undefined>(undefined);
   const [siteKey] = useState(() => process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "");
+
+  useImperativeHandle(ref, () => ({
+    reset: () => {
+      onToken(null);
+      if (widgetIdRef.current && window.turnstile) {
+        try { window.turnstile.reset(widgetIdRef.current); } catch { /* widget already gone */ }
+      }
+    },
+  }));
 
   useEffect(() => {
     if (!siteKey || !containerRef.current) return;
@@ -76,4 +94,4 @@ export function TurnstileWidget({ onToken }: { onToken: (token: string | null) =
 
   if (!siteKey) return null;
   return <div ref={containerRef} className="flex justify-center" />;
-}
+});

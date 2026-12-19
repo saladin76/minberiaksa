@@ -4,7 +4,7 @@ import { usePaymentRouting } from "@/hooks/usePaymentRouting";
 import { PaymentCurrencyNotice } from "@/components/PaymentCurrencyNotice";
 import { SavedCardPicker } from "@/components/minbar/checkout/SavedCardPicker";
 import { rememberGuestDonationAccess } from "@/lib/donations/guest-access-client";
-import { TurnstileWidget } from "@/components/security/TurnstileWidget";
+import { TurnstileWidget, type TurnstileHandle } from "@/components/security/TurnstileWidget";
 
 import Image from "next/image";
 import { publicCampaignImage } from "@/lib/minbar/project-image-fallback";
@@ -200,6 +200,7 @@ const CartPaymentDialog = ({
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   // Guest CARD checkout only — see app/api/cart/payment/route.ts and components/security/TurnstileWidget.tsx.
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileHandle | null>(null);
 
   const payforPopupRef = useRef<Window | null>(null);
   const payforPollRef  = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -686,7 +687,13 @@ const CartPaymentDialog = ({
       setRedirecting(true);
       router.push(appendCurrencyQuery("/donation-failed", getCurrencyCodeForLinks()));
     } finally {
-      if (!isRedirecting) setLoading(false);
+      /* The Turnstile token is spent by this attempt either way (a changed
+         payment route, a declined card, a server refusal); Cloudflare answers a
+         replay with `timeout-or-duplicate`, so a retry needs a fresh one. */
+      if (!isRedirecting) {
+        turnstileRef.current?.reset();
+        setLoading(false);
+      }
     }
   };
 
@@ -1006,7 +1013,7 @@ const CartPaymentDialog = ({
         )}
 
         {paymentMethod === "CARD" && useGuestCheckout && (
-          <TurnstileWidget onToken={setTurnstileToken} />
+          <TurnstileWidget ref={turnstileRef} onToken={setTurnstileToken} />
         )}
 
         <div className="flex justify-between gap-4">

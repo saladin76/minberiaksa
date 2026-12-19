@@ -80,6 +80,7 @@ import { gatewayAnalyticsName, resolveGateway } from "@/lib/payment-gateway";
 import { useTranslations, useLocale } from "next-intl";
 import { useSession } from "next-auth/react";
 import SearchablePhoneInput from "@/components/SearchablePhoneInput";
+import { TurnstileWidget, type TurnstileHandle } from "@/components/security/TurnstileWidget";
 import { useIpCountry } from "@/hooks/useIpCountry";
 
 type DonationType = "ONE_TIME" | "MONTHLY";
@@ -361,6 +362,9 @@ const DonationDialog = ({
     birthdate?: string | null;
   } | null>(null);
   const { data: session, status: sessionStatus } = useSession();
+  /* Guest card checkout only — see components/security/TurnstileWidget.tsx. */
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileHandle | null>(null);
   const [hasSkippedAuth, setHasSkippedAuth] = useState(false);
   const useGuestCheckout = (guestMode || hasSkippedAuth) && !session?.user?.id;
   // While /api/users/[id] is still in flight we don't yet know which profile fields
@@ -1803,6 +1807,10 @@ const DonationDialog = ({
             <PaymentCurrencyNotice gateway={gateway} currency={getCurrency()} amount={totalAmount} phone={phoneValue} />
               {paymentIssue ? <p id={paymentErrorId} role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{paymentIssue.text}</p> : null}
 
+            {paymentMethod === "CARD" && useGuestCheckout ? (
+              <TurnstileWidget ref={turnstileRef} onToken={setTurnstileToken} />
+            ) : null}
+
             <div dir={dir} className="flex justify-between gap-4">
               <Button
                 variant="outline"
@@ -2002,6 +2010,7 @@ const DonationDialog = ({
         cardDetails: null,
         locale,
         attribution: getDonationAttributionPayload(),
+        ...(paymentMethod === "CARD" && useGuestCheckout && turnstileToken ? { turnstileToken } : {}),
         ...(useGuestCheckout && {
           guest: {
             firstName: guestFirstName.trim() || undefined,
@@ -2237,7 +2246,13 @@ const DonationDialog = ({
         appendCurrencyQuery("/donation-failed", getCurrencyCodeForLinks()),
       );
     } finally {
-      if (!isRedirecting) setLoading(false);
+      /* The Turnstile token is spent by this attempt either way; Cloudflare
+         answers a replay with `timeout-or-duplicate`, so a donor who stays on
+         this dialog to retry needs a fresh one. */
+      if (!isRedirecting) {
+        turnstileRef.current?.reset();
+        setLoading(false);
+      }
     }
   };
 
