@@ -9,8 +9,8 @@ import {
 } from "@/lib/audit-log";
 import { mintDonationAccessToken, donationTokenMatches } from "@/lib/donations/access-token";
 
-/** How many times one order may be cloned forward before the donor has to start again. */
-const MAX_RETRY_DEPTH = 3;
+/** How many rows one original order's retry chain may ever contain, in total. */
+const MAX_RETRIES_PER_CHAIN = 3;
 
 /**
  * POST /api/donations/[id]/retry
@@ -95,24 +95,36 @@ export async function POST(
       );
     }
 
-    /* Cap the chain. Each retry clones the previous row and hands back the
-       clone's own access token, so without a ceiling one cleared Turnstile
-       check buys unlimited card attempts: fail a card, retry, fail, retry
-       (flagged on PR #432 while a card-testing bot was hitting the site).
+    /* Cap the chain. Each retry clones a row and hands back the clone's own
+       access token, so without a ceiling one cleared Turnstile check buys
+       unlimited card attempts (flagged on PR #432 while a card-testing bot was
+       hitting the site). Counting depth alone is not enough: the same source
+       can be asked for clone after clone, each one depth 1. So the ceiling is
+       on the whole chain — every row that descends from the original order —
+       which bounds it whatever shape it takes.
+
        A donor whose card genuinely fails has the basket restored on the
-       checkout page instead — /donation-failed only reaches this route for
-       the non-card rails — so a small ceiling costs real donors nothing. */
-    const depth = (source.retryDepth ?? 0) + 1;
-    if (depth > MAX_RETRY_DEPTH) {
+       checkout page instead (/donation-failed only reaches this route for the
+       non-card rails), so a small ceiling costs real donors nothing.
+
+       Two concurrent retries can both read the count before either writes, so
+       a determined caller may get one or two past the ceiling. That is a small
+       constant, not a way back to unlimited attempts, and it is not worth a
+       lock on a payment path. */
+    const root = source.retryRootId ?? source.id;
+    const alreadyInChain = await prisma.donation.count({ where: { retryRootId: root } });
+    if (alreadyInChain >= MAX_RETRIES_PER_CHAIN) {
       return NextResponse.json(
         { error: "This donation has been retried too many times. Please start a new donation.", code: "RETRY_LIMIT_REACHED" },
         { status: 429 },
       );
     }
+    const depth = (source.retryDepth ?? 0) + 1;
 
     const clone = await prisma.donation.create({
       data: {
         retryOfDonationId: source.id,
+        retryRootId: root,
         retryDepth: depth,
         accessToken: mintDonationAccessToken(),
         amount: source.amount,

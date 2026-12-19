@@ -917,12 +917,17 @@ model Donation {
   referralId       String?   @db.ObjectId
   referral         Referral? @relation(fields: [referralId], references: [id])
 
-  /// Set only on a row created by POST /api/donations/[id]/retry: the donation it
-  /// was cloned from, and how many retries deep this clone sits (the first retry
-  /// of an original order is 1). The depth caps a chain — a card-testing bot that
-  /// clears the Turnstile check once must not be able to keep cloning its way to
-  /// unlimited card attempts. Absent on every row created by normal checkout.
+  /// Set only on a row created by POST /api/donations/[id]/retry.
+  /// `retryOfDonationId` is the row this one was cloned from and `retryDepth` how
+  /// many retries deep it sits (a first retry is 1); both are for reading a chain
+  /// back. `retryRootId` is the original order the whole chain descends from, and
+  /// it is what the route actually enforces on: counting rows under one root caps
+  /// the chain however it is shaped, so a card-testing bot that clears the
+  /// Turnstile check once cannot clone its way to unlimited card attempts — not by
+  /// going deeper, and not by asking the same source for clone after clone.
+  /// Absent on every row created by normal checkout.
   retryOfDonationId String? @db.ObjectId
+  retryRootId       String? @db.ObjectId
   retryDepth        Int?
 
   subscriptionId String?       @db.ObjectId
@@ -973,6 +978,8 @@ model Donation {
 
   @@index([donorId, status, paidAt])
   @@index([status, paidAt, donorId])
+  /// Every retry counts the rows already under its chain's root before cloning.
+  @@index([retryRootId])
 }
 
 model Subscription {

@@ -18,7 +18,7 @@ type Route = { POST: (req: unknown, ctx: { params: Promise<{ id: string }> }) =>
 const ID = "a".repeat(24);
 const DONOR = "d".repeat(24);
 
-function load(source: Record<string, unknown>, created: Record<string, unknown>[]): Route {
+function load(source: Record<string, unknown>, created: Record<string, unknown>[], chainCount = 0): Route {
   const loaded = { exports: {} as Route };
   const code = ts.transpileModule(readFileSync("app/api/donations/[id]/retry/route.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -31,6 +31,7 @@ function load(source: Record<string, unknown>, created: Record<string, unknown>[
       prisma: {
         donation: {
           findUnique: async () => source,
+          count: async () => chainCount,
           create: async ({ data }: { data: Record<string, unknown> }) => { created.push(data); return { ...data, id: "c".repeat(24) }; },
         },
       },
@@ -46,39 +47,53 @@ function load(source: Record<string, unknown>, created: Record<string, unknown>[
 }
 
 const request = { json: async () => ({ t: "token" }), url: `https://example.org/api/donations/${ID}/retry` };
-const sourceRow = (retryDepth: number | null) => ({
+const sourceRow = (retryDepth: number | null, retryRootId: string | null = null) => ({
   id: ID, donorId: DONOR, accessToken: "token", paidAt: null, subscriptionId: null,
-  retryDepth, items: [], categoryItems: [], amount: 100, currency: "USD", teamSupport: 0,
-  coverFees: false, fees: 0, totalAmount: 100, paymentMethod: "CARD", status: "FAILED",
+  retryDepth, retryRootId, items: [], categoryItems: [], amount: 100, currency: "USD",
+  teamSupport: 0, coverFees: false, fees: 0, totalAmount: 100, paymentMethod: "CARD",
+  status: "FAILED",
 });
 
-test("a first retry of an original order is allowed and records depth 1", async () => {
+test("a first retry of an original order is allowed, and roots the chain at it", async () => {
   const created: Record<string, unknown>[] = [];
-  const route = load(sourceRow(null), created);
+  const route = load(sourceRow(null), created, 0);
   const result = await route.POST(request, { params: Promise.resolve({ id: ID }) });
   assert.equal(result.status, 200);
   assert.equal(created.length, 1);
   assert.equal(created[0].retryDepth, 1);
   assert.equal(created[0].retryOfDonationId, ID);
+  assert.equal(created[0].retryRootId, ID, "the original order is the chain's root");
 });
 
-test("the chain keeps going up to the ceiling, counting each clone", async () => {
-  for (const [depth, expected] of [[1, 2], [2, 3]] as const) {
+test("a deeper retry carries the same root forward and counts up", async () => {
+  const ROOT = "f".repeat(24);
+  const created: Record<string, unknown>[] = [];
+  const route = load(sourceRow(1, ROOT), created, 1);
+  const result = await route.POST(request, { params: Promise.resolve({ id: ID }) });
+  assert.equal(result.status, 200);
+  assert.equal(created[0].retryRootId, ROOT, "the root is inherited, not reset to the parent");
+  assert.equal(created[0].retryDepth, 2);
+});
+
+test("the ceiling counts the whole chain, so retrying the same source again is refused too", async () => {
+  // The hole a depth-only cap left (PR #432 review): asking the original order
+  // for clone after clone, each one depth 1, is unlimited card attempts.
+  for (const existing of [3, 4, 99]) {
     const created: Record<string, unknown>[] = [];
-    const route = load(sourceRow(depth), created);
+    const route = load(sourceRow(null), created, existing);
     const result = await route.POST(request, { params: Promise.resolve({ id: ID }) });
-    assert.equal(result.status, 200, `depth ${depth} should still be allowed`);
-    assert.equal(created[0].retryDepth, expected);
+    assert.equal(result.status, 429, `a chain already holding ${existing} should be refused`);
+    assert.equal(result.body.code, "RETRY_LIMIT_REACHED");
+    assert.equal(created.length, 0, "a refused retry must not create a donation row");
   }
 });
 
-test("past the ceiling the chain is refused and nothing is created", async () => {
-  for (const depth of [3, 4, 99]) {
+test("a chain under the ceiling still goes through", async () => {
+  for (const existing of [0, 1, 2]) {
     const created: Record<string, unknown>[] = [];
-    const route = load(sourceRow(depth), created);
+    const route = load(sourceRow(null), created, existing);
     const result = await route.POST(request, { params: Promise.resolve({ id: ID }) });
-    assert.equal(result.status, 429, `depth ${depth} should be refused`);
-    assert.equal(result.body.code, "RETRY_LIMIT_REACHED");
-    assert.equal(created.length, 0, "a refused retry must not create a donation row");
+    assert.equal(result.status, 200, `a chain holding ${existing} should still be allowed`);
+    assert.equal(created.length, 1);
   }
 });
