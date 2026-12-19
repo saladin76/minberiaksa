@@ -32,20 +32,24 @@ export async function GET(request: Request) {
     // Excludes "subscription_test_cycle" rehearsal rows (lib/donations/recurring-rehearsal.ts),
     // which also carry providerTxnType "RecurringSale" and would otherwise pollute a production
     // distribution with synthetic test declines  same exclusion renewalEvidence() applies.
+    // Filtering out the test-cycle rows in JS (not via a Prisma `not` filter) deliberately: on this
+    // Mongo connector, `{ not: "X" }` on an optional field can exclude null/missing values too (the
+    // bot review caught this), which would silently drop every legitimate row whose billingReason
+    // was never set. Mirrors how renewalEvidence() does the same check.
     const FAILED_ROWS_LIMIT = 20000;
-    const failedRows = await prisma.donation.findMany({
+    const rawFailedRows = await prisma.donation.findMany({
       where: {
         createdAt: { gte: since },
         subscriptionId: { not: null },
         status: "FAILED",
         providerTxnResult: "Failed",
-        billingReason: { not: "subscription_test_cycle" },
         OR: [{ billingReason: "subscription_cycle" }, { providerTxnType: "RecurringSale" }],
       },
-      select: { providerProcReturnCode: true, providerErrorMessage: true, provider: true, amount: true, currency: true },
+      select: { providerProcReturnCode: true, providerErrorMessage: true, provider: true, amount: true, currency: true, billingReason: true },
       take: FAILED_ROWS_LIMIT,
     });
-    const declineScanTruncated = failedRows.length >= FAILED_ROWS_LIMIT;
+    const declineScanTruncated = rawFailedRows.length >= FAILED_ROWS_LIMIT;
+    const failedRows = rawFailedRows.filter((row) => row.billingReason !== "subscription_test_cycle");
 
     const byCode = new Map<string, { code: string; kind: RecurringDeclineKind; count: number; providers: Set<string> }>();
     for (const row of failedRows) {
