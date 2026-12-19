@@ -1,0 +1,121 @@
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/app/api/auth/[...nextauth]/options";
+import { requireAdminOrDashboardPermission } from "@/lib/dashboard/api-auth";
+import { prisma } from "@/lib/prisma";
+import { classifyRecurringDecline, type RecurringDeclineKind } from "@/lib/donations/recurring-schedule";
+import { loadSubscriptionFrequencies } from "@/lib/dashboard/recurring-frequency-filter";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Read-only report for the "why are recurring renewals failing" investigation (2026-12-18/19):
+ *   1. How FAILED recurring-renewal attempts break down by decline code and kind
+ *      (hard / security / merchant / soft  see classifyRecurringDecline).
+ *   2. Every subscription the scheduler has already given up on (PAYMENT_FAILED), for manual
+ *      donor outreach, with its last known decline code and attempt count.
+ *
+ * Ledger reads only  never invokes a cron or a payment provider, never writes anything. Mirrors
+ * /api/admin/subscriptions/health's safety contract.
+ */
+export async function GET(request: Request) {
+  const denied = requireAdminOrDashboardPermission(await getServerSession(authOptions), "monthly");
+  if (denied) return denied;
+
+  const url = new URL(request.url);
+  const days = Math.min(Math.max(Number(url.searchParams.get("days")) || 90, 1), 365);
+  const since = new Date(Date.now() - days * 86400000);
+
+  try {
+    // 1) Decline-code distribution over failed recurring-renewal attempts (never the first,
+    // signup charge  billingReason "subscription_cycle" or a RecurringSale txn type only).
+    const failedRows = await prisma.donation.findMany({
+      where: {
+        createdAt: { gte: since },
+        subscriptionId: { not: null },
+        status: "FAILED",
+        providerTxnResult: "Failed",
+        OR: [{ billingReason: "subscription_cycle" }, { providerTxnType: "RecurringSale" }],
+      },
+      select: { providerProcReturnCode: true, providerErrorMessage: true, provider: true, amount: true, currency: true },
+      take: 20000,
+    });
+
+    const byCode = new Map<string, { code: string; kind: RecurringDeclineKind; count: number; providers: Set<string> }>();
+    for (const row of failedRows) {
+      const code = (row.providerProcReturnCode || "UNKNOWN").trim() || "UNKNOWN";
+      const kind = code === "UNKNOWN" ? "soft" : classifyRecurringDecline(code, row.providerErrorMessage || "");
+      const entry = byCode.get(code) || { code, kind, count: 0, providers: new Set<string>() };
+      entry.count += 1;
+      entry.providers.add(row.provider || "UNKNOWN");
+      byCode.set(code, entry);
+    }
+    const declineCodes = [...byCode.values()]
+      .map((e) => ({ code: e.code, kind: e.kind, count: e.count, providers: [...e.providers] }))
+      .sort((a, b) => b.count - a.count);
+    const byKind = declineCodes.reduce<Record<string, number>>((acc, e) => {
+      acc[e.kind] = (acc[e.kind] || 0) + e.count;
+      return acc;
+    }, {});
+
+    // 2) Subscriptions already stopped by the scheduler (PAYMENT_FAILED)  for manual outreach.
+    const stopped = await prisma.subscription.findMany({
+      where: { status: "PAYMENT_FAILED" },
+      select: {
+        id: true, amount: true, currency: true, provider: true, chargeAttempts: true, lastChargeError: true,
+        lastBillingDate: true, nextBillingDate: true,
+        donor: { select: { id: true, email: true, name: true, phone: true } },
+      },
+      orderBy: { lastBillingDate: "desc" },
+      take: 2000,
+    });
+    const frequencyOf = await loadSubscriptionFrequencies(prisma, stopped.map((s) => s.id));
+
+    // Last FAILED donation per stopped subscription, for its decline code (best-effort, one query).
+    const subIds = stopped.map((s) => s.id);
+    const lastFailedByPlan = new Map<string, string | null>();
+    if (subIds.length) {
+      const lastFailed = await prisma.donation.findMany({
+        where: { subscriptionId: { in: subIds }, status: "FAILED" },
+        select: { subscriptionId: true, providerProcReturnCode: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+        take: 5000,
+      });
+      for (const row of lastFailed) {
+        if (row.subscriptionId && !lastFailedByPlan.has(row.subscriptionId)) {
+          lastFailedByPlan.set(row.subscriptionId, row.providerProcReturnCode || null);
+        }
+      }
+    }
+
+    const stoppedSubscriptions = stopped.map((s) => ({
+      subscriptionId: s.id,
+      donorId: s.donor.id,
+      donorEmail: s.donor.email,
+      donorName: s.donor.name,
+      donorPhone: s.donor.phone,
+      amount: s.amount,
+      currency: s.currency,
+      provider: s.provider,
+      frequency: frequencyOf(s.id),
+      chargeAttempts: s.chargeAttempts,
+      lastChargeError: s.lastChargeError,
+      lastBillingDate: s.lastBillingDate,
+      lastDeclineCode: lastFailedByPlan.get(s.id) ?? null,
+    }));
+
+    return NextResponse.json({
+      readOnly: true,
+      since: since.toISOString(),
+      days,
+      attemptsScanned: failedRows.length,
+      declineCodes,
+      byKind,
+      stoppedSubscriptionsCount: stoppedSubscriptions.length,
+      stoppedSubscriptions,
+    }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    console.error("decline-report failed", error);
+    return NextResponse.json({ error: "DECLINE_REPORT_UNAVAILABLE" }, { status: 503 });
+  }
+}
