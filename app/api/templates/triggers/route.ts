@@ -6,12 +6,13 @@ import { requireAdminOrDashboardPermission } from "@/lib/dashboard/api-auth";
 import { prisma } from "@/lib/prisma";
 import { auditActorFromDashboardSession, writeAuditLog } from "@/lib/audit-log";
 import {
-  DEFAULT_COOLDOWN_DAYS,
-  DEFAULT_LAPSE_DAYS,
   MAX_COOLDOWN_DAYS,
   MAX_LAPSE_DAYS,
   MIN_COOLDOWN_DAYS,
   MIN_LAPSE_DAYS,
+  defaultCooldownDaysFor,
+  defaultLapseDaysFor,
+  isScheduledEvent,
 } from "@/lib/events/catalog";
 import { preflightTrigger } from "@/lib/communication/trigger-preflight";
 
@@ -24,6 +25,7 @@ const EVENT_VALUES = [
   "SUBSCRIPTION_PAYMENT",
   "SUBSCRIPTION_CANCELLED",
   "DONATION_LAPSED",
+  "SUBSCRIPTION_RENEWAL_UPCOMING",
 ] as const;
 
 const createSchema = z.object({
@@ -106,7 +108,7 @@ export async function POST(request: NextRequest) {
     );
   }
   const { event, channel, templateId, enabled, lapseDays, cooldownDays } = parsed.data;
-  const scheduled = event === "DONATION_LAPSED";
+  const scheduled = isScheduledEvent(event);
 
   // Validate the templateId actually exists in the matching channel's table.
   const exists =
@@ -136,8 +138,8 @@ export async function POST(request: NextRequest) {
       channel,
       templateId,
       enabled: enabled ?? true,
-      lapseDays: scheduled ? lapseDays ?? DEFAULT_LAPSE_DAYS : null,
-      cooldownDays: scheduled ? cooldownDays ?? DEFAULT_COOLDOWN_DAYS : null,
+      lapseDays: scheduled ? lapseDays ?? defaultLapseDaysFor(event) : null,
+      cooldownDays: scheduled ? cooldownDays ?? defaultCooldownDaysFor(event) : null,
       createdById: actor.actorId,
     },
   });

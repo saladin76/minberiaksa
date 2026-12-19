@@ -5,7 +5,8 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/options";
 import { requireAdminOrDashboardPermission } from "@/lib/dashboard/api-auth";
 import { prisma } from "@/lib/prisma";
 import { auditActorFromDashboardSession, writeAuditLog } from "@/lib/audit-log";
-import { MAX_COOLDOWN_DAYS, MAX_LAPSE_DAYS, MIN_COOLDOWN_DAYS, MIN_LAPSE_DAYS } from "@/lib/events/catalog";
+import { MAX_COOLDOWN_DAYS, MAX_LAPSE_DAYS, MIN_COOLDOWN_DAYS, MIN_LAPSE_DAYS, isScheduledEvent } from "@/lib/events/catalog";
+import type { MessageTriggerEvent } from "@/lib/events/dispatch";
 import { preflightTrigger } from "@/lib/communication/trigger-preflight";
 
 const updateSchema = z.object({
@@ -63,7 +64,7 @@ export async function PATCH(
   }
 
   // Timing only applies to scheduled events; silently ignore it on event-driven triggers.
-  const scheduled = existing.event === "DONATION_LAPSED";
+  const scheduled = isScheduledEvent(existing.event as MessageTriggerEvent);
 
   const updated = await prisma.messageTrigger.update({
     where: { id },
