@@ -45,12 +45,14 @@ function loadTurnstileScript(): Promise<void> {
      every later attempt on the page out of getting a token — and with the key
      set, no token is a refused donation. */
   scriptPromise = new Promise<void>((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>(`script[src="${SCRIPT_SRC}"]`);
-    if (existing) {
-      existing.addEventListener("load", () => resolve());
-      existing.addEventListener("error", () => reject(new Error("turnstile script failed")));
-      return;
-    }
+    /* Always a fresh element. Reaching here means no load is in flight (that
+       would have returned the cached promise) and none has succeeded
+       (`window.turnstile` would be set), so any element still in the document
+       is one that already failed — and a failed script has fired its error
+       event for the last time, so listening to it would wait for ever. That
+       was the bug in the first version of this retry: the cached rejection was
+       cleared but the dead element was kept, so the "retry" never retried. */
+    document.querySelectorAll(`script[src="${SCRIPT_SRC}"]`).forEach((node) => node.remove());
     const script = document.createElement("script");
     script.src = SCRIPT_SRC;
     script.async = true;
