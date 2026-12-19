@@ -101,7 +101,7 @@ test("the actual order driver remembers only the returned credential without cha
   }
 });
 
-async function runRetry(session: unknown, body: unknown, overrides: Record<string, unknown> = {}) {
+async function runRetry(session: unknown, body: unknown, overrides: Record<string, unknown> = {}, chainCount = 0) {
   let writes = 0;
   const source = {
     id: ID, accessToken: TOKEN, donorId: "owner", paidAt: null, subscriptionId: null,
@@ -114,6 +114,10 @@ async function runRetry(session: unknown, body: unknown, overrides: Record<strin
     "@/app/api/auth/[...nextauth]/options": { authOptions: {} },
     "@/lib/prisma": { prisma: { donation: {
       findUnique: async () => source,
+      /* How many rows already descend from this chain's root; the route refuses
+         once the chain is full, so one Turnstile solve cannot be turned into
+         unlimited card attempts (PR #432). */
+      count: async () => chainCount,
       create: async () => { writes++; return { id: OTHER, accessToken: CLONE_TOKEN }; },
     } } },
     "@/lib/donations/access-token": { mintDonationAccessToken: () => CLONE_TOKEN, donationTokenMatches },
@@ -141,6 +145,16 @@ test("a legitimate guest can prepare a retry and receives only the new credentia
   assert.equal(result.writes, 1);
   assert.equal(result.body.accessToken, CLONE_TOKEN);
   assert.doesNotMatch(JSON.stringify(result.body), new RegExp(TOKEN));
+});
+test("a chain that has reached its ceiling is refused, however the retries were shaped", async () => {
+  // Both the deep case (a clone of a clone) and the wide one (the same original
+  // asked again and again) land here, because the route counts the whole chain.
+  for (const source of [{}, { retryRootId: ID, retryDepth: 2 }]) {
+    const result = await runRetry(null, { t: TOKEN }, source, 3);
+    assert.equal(result.status, 429);
+    assert.equal(result.body.code, "RETRY_LIMIT_REACHED");
+    assert.equal(result.writes, 0);
+  }
 });
 test("settled and subscription donations still cannot be cloned", async () => {
   for (const extra of [{ paidAt: new Date().toISOString() }, { subscriptionId: "subscription" }]) {
