@@ -29,6 +29,13 @@ const TIMEOUT_MS = 4000;
  */
 const FAIL_OPEN_CODES = new Set(["internal-error", "invalid-input-secret", "missing-input-secret"]);
 
+/**
+ * Cloudflare caps a token at 2048 characters. The value is attacker-controlled, so
+ * anything longer is refused here rather than forwarded: an oversized or malformed
+ * body can make siteverify answer 4xx, and a 4xx must never read as a pass (below).
+ */
+const MAX_TOKEN_LENGTH = 2048;
+
 export type TurnstileCheck =
   | { ok: true }
   | { ok: false; reason: "missing_token" | "invalid_token" };
@@ -49,6 +56,7 @@ export function turnstileConfigured(): boolean {
 export async function verifyTurnstileToken(token: unknown, remoteIp?: string | null): Promise<TurnstileCheck> {
   if (!turnstileConfigured()) return { ok: true }; // not configured yet: never block on a half-finished rollout
   if (typeof token !== "string" || token.trim().length < 10) return { ok: false, reason: "missing_token" };
+  if (token.length > MAX_TOKEN_LENGTH) return { ok: false, reason: "invalid_token" };
 
   const params = new URLSearchParams({ secret: secret(), response: token });
   if (remoteIp) params.set("remoteip", remoteIp);
@@ -63,11 +71,18 @@ export async function verifyTurnstileToken(token: unknown, remoteIp?: string | n
       signal: controller.signal,
     }).finally(() => clearTimeout(timer));
 
-    // A 5xx (or any non-2xx) from Cloudflare is an outage on their side, not a bad
-    // token: fail open rather than rejecting real donors. Same for a body we can't parse.
+    /* Only Cloudflare's own trouble fails open: 5xx, and 429 when we are being rate
+       limited. A 4xx means siteverify rejected the *request*, and since the token in
+       it is attacker-controlled (an oversized or malformed one can draw a 400 or
+       413), treating that as a pass would hand a bot a way straight through the gate
+       — which is what an earlier version of this did, flagged on PR #432. */
     if (!res.ok) {
-      console.error(`[turnstile] verification skipped (fail-open): siteverify HTTP ${res.status}`);
-      return { ok: true };
+      if (res.status >= 500 || res.status === 429) {
+        console.error(`[turnstile] verification skipped (fail-open): siteverify HTTP ${res.status}`);
+        return { ok: true };
+      }
+      console.error(`[turnstile] rejecting token: siteverify HTTP ${res.status}`);
+      return { ok: false, reason: "invalid_token" };
     }
     const data = (await res.json().catch(() => null)) as { success?: boolean; "error-codes"?: unknown } | null;
     if (data?.success === true) return { ok: true };

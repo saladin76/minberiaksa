@@ -70,12 +70,34 @@ test("a visitor-side failure blocks: a bad token, and a replayed one", async () 
   }
 });
 
+test("a 4xx from siteverify blocks: the token in that request is the visitor's", async () => {
+  // An oversized or malformed token can draw a 400/413. Reading that as a pass
+  // would let a bot through the gate by sending junk (PR #432 review).
+  for (const status of [400, 403, 404, 413, 422]) {
+    const { verifyTurnstileToken } = load(answer("<html>bad request</html>", status));
+    const result = await verifyTurnstileToken("a-real-looking-token");
+    assert.equal(result.ok, false, `expected HTTP ${status} to block`);
+    assert.equal(result.reason, "invalid_token");
+  }
+});
+
+test("an oversized token is refused without calling Cloudflare", async () => {
+  let called = false;
+  const { verifyTurnstileToken } = load((async () => { called = true; throw new Error("should not be called"); }) as unknown as typeof fetch);
+  const result = await verifyTurnstileToken("x".repeat(2049));
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "invalid_token");
+  assert.equal(called, false);
+});
+
 test("Cloudflare's own trouble fails open rather than stopping donations", async () => {
   // A 5xx, an unparsable body, a Cloudflare internal error, and our own
   // misconfigured secret: none of these are the donor's fault.
   const cases: Array<[string, typeof fetch]> = [
     ["HTTP 500", answer("<html>bad gateway</html>", 500)],
     ["HTTP 502", answer("", 502)],
+    ["HTTP 503", answer("", 503)],
+    ["HTTP 429 (we are being rate limited, not the donor's fault)", answer("", 429)],
     ["unparsable body", (async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError("not json"); } })) as unknown as typeof fetch],
     ["internal-error", answer({ success: false, "error-codes": ["internal-error"] })],
     ["invalid-input-secret", answer({ success: false, "error-codes": ["invalid-input-secret"] })],

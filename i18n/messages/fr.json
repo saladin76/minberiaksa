@@ -118,6 +118,7 @@
       "oneTime": "Ponctuel",
       "securedBy": "Paiement sécurisé.",
       "failed": "Nous n'avons pas pu relancer votre don. Réessayez ou utilisez le virement bancaire ci-dessous.",
+      "limitReached": "Ce don a déjà été relancé plusieurs fois. Veuillez démarrer un nouveau don depuis la page du projet.",
       "payforHint": "Veuillez saisir à nouveau votre carte sur la page du projet pour finaliser le don."
     },
     "noDonation": {

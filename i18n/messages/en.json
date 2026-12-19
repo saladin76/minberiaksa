@@ -38,6 +38,7 @@
       "oneTime": "One-time",
       "securedBy": "Secure checkout powered by Stripe.",
       "failed": "We couldn't restart your donation. Please try again or use the bank transfer below.",
+      "limitReached": "This donation has been retried several times. Please start a new donation from the project page.",
       "payforHint": "Please re-enter your card on the campaign page to complete the donation."
     },
     "noDonation": {

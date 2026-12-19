@@ -9,6 +9,9 @@ import {
 } from "@/lib/audit-log";
 import { mintDonationAccessToken, donationTokenMatches } from "@/lib/donations/access-token";
 
+/** How many times one order may be cloned forward before the donor has to start again. */
+const MAX_RETRY_DEPTH = 3;
+
 /**
  * POST /api/donations/[id]/retry
  *
@@ -92,8 +95,25 @@ export async function POST(
       );
     }
 
+    /* Cap the chain. Each retry clones the previous row and hands back the
+       clone's own access token, so without a ceiling one cleared Turnstile
+       check buys unlimited card attempts: fail a card, retry, fail, retry
+       (flagged on PR #432 while a card-testing bot was hitting the site).
+       A donor whose card genuinely fails has the basket restored on the
+       checkout page instead — /donation-failed only reaches this route for
+       the non-card rails — so a small ceiling costs real donors nothing. */
+    const depth = (source.retryDepth ?? 0) + 1;
+    if (depth > MAX_RETRY_DEPTH) {
+      return NextResponse.json(
+        { error: "This donation has been retried too many times. Please start a new donation.", code: "RETRY_LIMIT_REACHED" },
+        { status: 429 },
+      );
+    }
+
     const clone = await prisma.donation.create({
       data: {
+        retryOfDonationId: source.id,
+        retryDepth: depth,
         accessToken: mintDonationAccessToken(),
         amount: source.amount,
         amountUSD: source.amountUSD ?? undefined,

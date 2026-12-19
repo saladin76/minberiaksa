@@ -288,9 +288,14 @@ export default function DonationFailedPage() {
       const url = checkout.data?.url as string | undefined;
       if (!url) throw new Error("stripe returned no url");
       window.location.href = url;
-    } catch {
+    } catch (error) {
       console.error("Could not prepare donation retry");
-      toast.error(t("retry.failed"));
+      /* The order has been cloned forward as far as it may go (see
+         MAX_RETRY_DEPTH in app/api/donations/[id]/retry/route.ts). Tell the
+         donor to start a fresh donation rather than leaving them on a generic
+         failure they can only repeat. */
+      const limitReached = axios.isAxiosError(error) && error.response?.data?.code === "RETRY_LIMIT_REACHED";
+      toast.error(t(limitReached ? "retry.limitReached" : "retry.failed"));
       setRetrying(false);
     }
   };

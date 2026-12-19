@@ -38,6 +38,7 @@
       "oneTime": "Einmalig",
       "securedBy": "Sichere Zahlung.",
       "failed": "Wir konnten Ihre Spende nicht neu starten. Bitte versuchen Sie es erneut oder nutzen Sie die Banküberweisung unten.",
+      "limitReached": "Diese Spende wurde bereits mehrfach erneut versucht. Bitte starten Sie eine neue Spende auf der Projektseite.",
       "payforHint": "Bitte geben Sie Ihre Karte auf der Projektseite erneut ein, um die Spende abzuschließen."
     },
     "noDonation": {

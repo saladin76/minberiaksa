@@ -115,6 +115,7 @@
       "oneTime": "Tek seferlik",
       "securedBy": "Güvenli ödeme sayfası üzerinden.",
       "failed": "Bağışınızı yeniden başlatamadık. Lütfen tekrar deneyin ya da aşağıdaki banka havalesini kullanın.",
+      "limitReached": "Bu bağış birkaç kez yeniden denendi. Lütfen proje sayfasından yeni bir bağış başlatın.",
       "payforHint": "Bağışı tamamlamak için lütfen proje sayfasında kart bilgilerinizi yeniden girin."
     },
     "noDonation": {
