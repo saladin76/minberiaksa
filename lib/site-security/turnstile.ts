@@ -71,13 +71,21 @@ export async function verifyTurnstileToken(token: unknown, remoteIp?: string | n
       signal: controller.signal,
     }).finally(() => clearTimeout(timer));
 
-    /* Only Cloudflare's own trouble fails open: 5xx, and 429 when we are being rate
-       limited. A 4xx means siteverify rejected the *request*, and since the token in
-       it is attacker-controlled (an oversized or malformed one can draw a 400 or
-       413), treating that as a pass would hand a bot a way straight through the gate
-       — which is what an earlier version of this did, flagged on PR #432. */
+    /* The rule for failing open: do it only where the *attacker cannot cause the
+       condition*. A 5xx means Cloudflare itself broke, and blocking every donation
+       through an outage of theirs would be the wrong trade. Everything else here
+       blocks:
+
+       - 4xx means siteverify rejected the request, and the token in it is
+         attacker-controlled (an oversized or malformed one can draw a 400 or 413).
+       - 429 is rate limiting, which is driven by our own call volume — and under
+         the card-testing attack this exists to stop, that volume is the bot's. A
+         fail-open an attacker can trigger by flooding is not a safety valve, it is
+         the bypass: flood until siteverify answers 429 and the gate opens for
+         everyone. Both were flagged on PR #432; this one by the second review,
+         after the first fix covered 4xx but let 429 through. */
     if (!res.ok) {
-      if (res.status >= 500 || res.status === 429) {
+      if (res.status >= 500) {
         console.error(`[turnstile] verification skipped (fail-open): siteverify HTTP ${res.status}`);
         return { ok: true };
       }
@@ -97,6 +105,14 @@ export async function verifyTurnstileToken(token: unknown, remoteIp?: string | n
     }
     return { ok: false, reason: "invalid_token" };
   } catch (error) {
+    /* A network failure or our own 4s timeout. This stays fail-open, and it is the
+       one place where the rule above ("only where the attacker cannot cause the
+       condition") does not hold cleanly: enough flooding could in principle slow
+       siteverify until this timer fires. It is kept open deliberately — a timeout
+       is just as often our own network or a latency blip, and failing closed would
+       take guest card donations down every time one happens. If this line ever
+       starts firing in volume, that is the signal to revisit it; the velocity
+       rules in ./donation-guard.ts are the layer meant to carry that load. */
     console.error("[turnstile] verification skipped (fail-open):", error instanceof Error ? error.message : "unknown");
     return { ok: true };
   }

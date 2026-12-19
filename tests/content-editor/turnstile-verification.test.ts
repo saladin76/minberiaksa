@@ -70,10 +70,13 @@ test("a visitor-side failure blocks: a bad token, and a replayed one", async () 
   }
 });
 
-test("a 4xx from siteverify blocks: the token in that request is the visitor's", async () => {
+test("a 4xx or 429 from siteverify blocks: an attacker must not be able to open the gate", async () => {
   // An oversized or malformed token can draw a 400/413. Reading that as a pass
   // would let a bot through the gate by sending junk (PR #432 review).
-  for (const status of [400, 403, 404, 413, 422]) {
+  // 429 is in this list deliberately: rate limiting follows our own call volume,
+  // which under this attack is the bot's, so a bot could flood until siteverify
+  // answers 429 and the gate opened for everyone (PR #432, second review).
+  for (const status of [400, 403, 404, 413, 422, 429]) {
     const { verifyTurnstileToken } = load(answer("<html>bad request</html>", status));
     const result = await verifyTurnstileToken("a-real-looking-token");
     assert.equal(result.ok, false, `expected HTTP ${status} to block`);
@@ -97,7 +100,6 @@ test("Cloudflare's own trouble fails open rather than stopping donations", async
     ["HTTP 500", answer("<html>bad gateway</html>", 500)],
     ["HTTP 502", answer("", 502)],
     ["HTTP 503", answer("", 503)],
-    ["HTTP 429 (we are being rate limited, not the donor's fault)", answer("", 429)],
     ["unparsable body", (async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError("not json"); } })) as unknown as typeof fetch],
     ["internal-error", answer({ success: false, "error-codes": ["internal-error"] })],
     ["invalid-input-secret", answer({ success: false, "error-codes": ["invalid-input-secret"] })],
