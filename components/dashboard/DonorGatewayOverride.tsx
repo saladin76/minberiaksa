@@ -5,7 +5,7 @@ import { dt } from "@/lib/dashboard/i18n";
 
 /**
  * The donor-scoped half of the "security" page's gateway-pinning tool
- * (`app/(dashboard)/dashboard/security/DonorGatewayOverrides.tsx`  same API,
+ * (`app/(dashboard)/dashboard/payments/routing/DonorGatewayOverrides.tsx`  same API,
  * same rules), embedded directly on a donor's own file so the team doesn't
  * need to leave the profile and search for the donor again there.
  *
