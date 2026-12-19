@@ -1872,6 +1872,7 @@
     "invalidCardExpiry": "La data di scadenza non è valida o è già passata.",
     "invalidCardCvc": "Il codice di sicurezza (CVC) non è valido.",
     "tooManyPaymentAttempts": "Troppi tentativi di pagamento. Riprova più tardi.",
+    "turnstileFailed": "Non siamo riusciti a verificare che non sei un robot. Aggiorna la pagina e riprova; se il problema persiste, prova un altro browser o disattiva il blocco degli annunci.",
     "mixedDonationCadences": "Completa le diverse frequenze di donazione con pagamenti separati. Controlla il carrello."
   },
   "waqf": {

@@ -1872,6 +1872,7 @@
     "invalidCardExpiry": "Data e skadimit është e pavlefshme ose ka kaluar.",
     "invalidCardCvc": "Kodi i sigurisë (CVC) nuk është i vlefshëm.",
     "tooManyPaymentAttempts": "Shumë përpjekje pagese. Ju lutem provoni më vonë.",
+    "turnstileFailed": "Nuk arritëm të verifikojmë se nuk jeni robot. Rifreskoni faqen dhe provoni sërish; nëse vazhdon, provoni një shfletues tjetër ose çaktivizoni bllokuesin e reklamave.",
     "mixedDonationCadences": "Përfundoni frekuencat e ndryshme të dhurimit me pagesa të veçanta. Kontrolloni shportën."
   },
   "waqf": {

@@ -44,6 +44,7 @@ import { isPayPalConfigured, isPayPalRecurringEnabled } from "@/lib/paypal";
 import { mintDonationAccessToken } from "@/lib/donations/access-token";
 import { giftCardData, giftLineData, parseGiftOrder, type GiftOrderInput } from "@/lib/donations/gift-order";
 import { recordConciergeEvents } from "@/lib/ai/concierge/events";
+import { verifyTurnstileToken } from "@/lib/site-security/turnstile";
 
 /**
  * Analytics-only marker sent by the checkout when the basket went through the
@@ -222,6 +223,18 @@ export async function POST(request: NextRequest) {
        dashboard's "مصدر التبرع" column and the ad conversion events read it. */
     const clientIp = getTrackingClientIp(request.headers);
     const userAgent = request.headers.get("user-agent")?.slice(0, 500) || undefined;
+
+    // Guest CARD checkouts only: a 2026-12-19 card-testing bot flooded this endpoint with
+    // thousands of failed $100/month attempts from a very large, distributed set of IPs (so
+    // IP-based blocking alone wasn't viable). Signed-in donors are left alone — they already
+    // cleared a real sign-in and are far less likely to be the bot. See lib/site-security/turnstile.ts.
+    if (paymentMethod === "CARD" && !session?.user?.id) {
+      const turnstile = await verifyTurnstileToken(body.turnstileToken, clientIp);
+      if (!turnstile.ok) {
+        return NextResponse.json({ error: "Verification failed. Please reload the page and try again.", code: "TURNSTILE_FAILED" }, { status: 400 });
+      }
+    }
+
     const adAttribution = sanitizeDonationAttribution({
       ...(body.attribution && typeof body.attribution === "object" && !Array.isArray(body.attribution)
         ? (body.attribution as Record<string, unknown>)

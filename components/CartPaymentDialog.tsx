@@ -4,6 +4,7 @@ import { usePaymentRouting } from "@/hooks/usePaymentRouting";
 import { PaymentCurrencyNotice } from "@/components/PaymentCurrencyNotice";
 import { SavedCardPicker } from "@/components/minbar/checkout/SavedCardPicker";
 import { rememberGuestDonationAccess } from "@/lib/donations/guest-access-client";
+import { TurnstileWidget, type TurnstileHandle } from "@/components/security/TurnstileWidget";
 
 import Image from "next/image";
 import { publicCampaignImage } from "@/lib/minbar/project-image-fallback";
@@ -94,6 +95,7 @@ const CartPaymentDialog = ({
   const amount = cartItems.reduce((sum, item) => sum + (item.amount ?? item.amountUSD), 0);
   const t = useTranslations("DonationDialog");
   const tAuth = useTranslations("SignInDialog");
+  const tValidation = useTranslations("validation");
   const locale = useLocale();
   const isRTL = locale === "ar";
   const dir = isRTL ? "rtl" : "ltr";
@@ -197,6 +199,9 @@ const CartPaymentDialog = ({
   const [guestEmail, setGuestEmail]         = useState("");
   const [savedCards, setSavedCards] = useState<{ id: string; last4: string; cardType: string; expiryDate: string; cardholderName?: string | null; isDefault: boolean; nickname?: string | null }[]>([]);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  // Guest CARD checkout only — see app/api/cart/payment/route.ts and components/security/TurnstileWidget.tsx.
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileHandle | null>(null);
 
   const payforPopupRef = useRef<Window | null>(null);
   const payforPollRef  = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -517,6 +522,7 @@ const CartPaymentDialog = ({
         type: "ONE_TIME",
         paymentMethod,
         locale,
+        ...(paymentMethod === "CARD" && useGuestCheckout && turnstileToken ? { turnstileToken } : {}),
         ...(useGuestCheckout && {
           guest: {
             firstName:   guestFirstName.trim() || undefined,
@@ -676,13 +682,27 @@ const CartPaymentDialog = ({
         toast.error(t("paymentRoutingChanged"));
         return;
       }
+      /* The robot check, not the payment, refused this. Say so and stay on the
+         dialog: the `finally` below hands the donor a fresh token, so retrying
+         usually works. Sending them to /donation-failed would tell a real donor
+         nothing about what to do. */
+      if (axios.isAxiosError(error) && error.response?.data?.code === "TURNSTILE_FAILED") {
+        toast.error(tValidation("turnstileFailed"));
+        return;
+      }
       console.error("Cart payment failed: request did not complete");
       // Send to the explanatory failure page rather than relying on a transient toast.
       isRedirecting = true;
       setRedirecting(true);
       router.push(appendCurrencyQuery("/donation-failed", getCurrencyCodeForLinks()));
     } finally {
-      if (!isRedirecting) setLoading(false);
+      /* The Turnstile token is spent by this attempt either way (a changed
+         payment route, a declined card, a server refusal); Cloudflare answers a
+         replay with `timeout-or-duplicate`, so a retry needs a fresh one. */
+      if (!isRedirecting) {
+        turnstileRef.current?.reset();
+        setLoading(false);
+      }
     }
   };
 
@@ -999,6 +1019,10 @@ const CartPaymentDialog = ({
                 inputClassName="w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent" required />
             </div>
           </div>
+        )}
+
+        {paymentMethod === "CARD" && useGuestCheckout && (
+          <TurnstileWidget ref={turnstileRef} onToken={setTurnstileToken} />
         )}
 
         <div className="flex justify-between gap-4">

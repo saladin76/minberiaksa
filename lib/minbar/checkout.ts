@@ -77,6 +77,13 @@ export interface CreateDonationInput {
   /** Referral code from the visit, if the campaign-link layer captured one. */
   referralCode?: string | null;
   /**
+   * Cloudflare Turnstile token for a guest card checkout. The server rejects a
+   * guest CARD order without one once `TURNSTILE_SECRET_KEY` is set (see
+   * `app/api/cart/payment/route.ts`), so the checkout page must pass the token
+   * its widget produced. Single-use: a retry needs a fresh one.
+   */
+  turnstileToken?: string | null;
+  /**
    * Bank transfer only: the published account the donor was shown and the
    * currency of the IBAN they picked, so the finance review knows where to
    * look for the money.
@@ -314,6 +321,7 @@ export async function createDonation(input: CreateDonationInput): Promise<Create
       paymentMethod: input.method,
       locale: input.locale,
       ...(input.referralCode ? { referralCode: input.referralCode } : {}),
+      ...(input.turnstileToken ? { turnstileToken: input.turnstileToken } : {}),
       ...(input.method === "BANK_TRANSFER" && input.bank
         ? { bankSlug: input.bank.slug, bankCurrency: input.bank.currency }
         : {}),

@@ -36,6 +36,10 @@ function orderFixture() {
     "@/lib/donations/mixed-cart": mixed,
     "@/lib/donations/payment-routing-server": { resolveNewCardPaymentRoute: async () => null },
     "@/lib/tracking/client-ip": { getTrackingClientIp: () => null },
+    /* These fixtures are signed-in or non-CARD orders, so the route's guest-CARD
+       Turnstile gate never runs; the stub is here because this harness refuses
+       any import it was not told about. */
+    "@/lib/site-security/turnstile": { verifyTurnstileToken: async () => ({ ok: true }) },
     "next/server": { NextResponse: { json: (body: Row, init?: Row) => ({ body, status: init?.status ?? 200 }) } },
     "next-auth": { getServerSession: async () => ({ user: { id: donorId, name: "Fixture", role: "DONOR" } }) },
     "../../auth/[...nextauth]/options": { authOptions: {} },

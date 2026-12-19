@@ -1872,6 +1872,7 @@
     "invalidCardExpiry": "De vervaldatum is ongeldig of verstreken.",
     "invalidCardCvc": "De beveiligingscode (CVC) is ongeldig.",
     "tooManyPaymentAttempts": "Te veel betaalpogingen. Probeer het later opnieuw.",
+    "turnstileFailed": "We konden niet verifiëren dat u geen robot bent. Ververs de pagina en probeer het opnieuw; blijft dit gebeuren, probeer dan een andere browser of schakel uw adblocker uit.",
     "mixedDonationCadences": "Rond verschillende donatiefrequenties af met afzonderlijke betalingen. Controleer uw mandje."
   },
   "waqf": {

@@ -1872,6 +1872,7 @@
     "invalidCardExpiry": "Udløbsdatoen er ugyldig eller overskredet.",
     "invalidCardCvc": "Sikkerhedskoden (CVC) er ugyldig.",
     "tooManyPaymentAttempts": "For mange betalingsforsøg. Prøv igen senere.",
+    "turnstileFailed": "Vi kunne ikke bekræfte, at du ikke er en robot. Opdater siden, og prøv igen; hvis det fortsætter, prøv en anden browser eller slå din annonceblokering fra.",
     "mixedDonationCadences": "Gennemfør forskellige donationsintervaller med separate betalinger. Kontroller din kurv."
   },
   "waqf": {

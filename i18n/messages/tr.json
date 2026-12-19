@@ -115,6 +115,7 @@
       "oneTime": "Tek seferlik",
       "securedBy": "Güvenli ödeme sayfası üzerinden.",
       "failed": "Bağışınızı yeniden başlatamadık. Lütfen tekrar deneyin ya da aşağıdaki banka havalesini kullanın.",
+      "limitReached": "Bu bağış birkaç kez yeniden denendi. Lütfen proje sayfasından yeni bir bağış başlatın.",
       "payforHint": "Bağışı tamamlamak için lütfen proje sayfasında kart bilgilerinizi yeniden girin."
     },
     "noDonation": {
@@ -2979,6 +2980,7 @@
     "invalidCardExpiry": "Son kullanma tarihi geçersiz veya geçmiş.",
     "invalidCardCvc": "Güvenlik kodu (CVC) geçersiz.",
     "tooManyPaymentAttempts": "Çok fazla ödeme denemesi. Lütfen daha sonra tekrar deneyin.",
+    "turnstileFailed": "Robot olmadığınızı doğrulayamadık. Sayfayı yenileyip tekrar deneyin; sorun sürerse başka bir tarayıcı deneyin veya reklam engelleyicinizi kapatın.",
     "mixedDonationCadences": "Farklı bağış sıklıkları için ayrı ödeme yapın. Sepetinizi kontrol edin."
   },
   "waqf": {

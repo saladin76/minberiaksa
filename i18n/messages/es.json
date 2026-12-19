@@ -115,6 +115,7 @@
       "oneTime": "One-time",
       "securedBy": "Secure checkout powered by Stripe.",
       "failed": "We couldn't restart your donation. Please try again or use the bank transfer below.",
+      "limitReached": "Esta donación se ha reintentado varias veces. Inicia una nueva donación desde la página del proyecto.",
       "payforHint": "Please re-enter your card on the campaign page to complete the donation."
     },
     "noDonation": {
@@ -2979,6 +2980,7 @@
     "invalidCardExpiry": "La fecha de caducidad no es válida o ya ha pasado.",
     "invalidCardCvc": "El código de seguridad (CVC) no es válido.",
     "tooManyPaymentAttempts": "Demasiados intentos de pago. Inténtalo más tarde.",
+    "turnstileFailed": "No pudimos verificar que no eres un robot. Actualiza la página e inténtalo de nuevo; si continúa, prueba con otro navegador o desactiva tu bloqueador de anuncios.",
     "mixedDonationCadences": "Realiza un pago separado para cada frecuencia de donación. Revisa tu cesta."
   },
   "waqf": {

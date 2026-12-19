@@ -1872,6 +1872,7 @@
     "invalidCardExpiry": "Utgångsdatumet är ogiltigt eller har passerat.",
     "invalidCardCvc": "Säkerhetskoden (CVC) är ogiltig.",
     "tooManyPaymentAttempts": "För många betalningsförsök. Försök igen senare.",
+    "turnstileFailed": "Vi kunde inte verifiera att du inte är en robot. Uppdatera sidan och försök igen; om det fortsätter, prova en annan webbläsare eller stäng av din annonsblockerare.",
     "mixedDonationCadences": "Slutför olika donationsintervall med separata betalningar. Kontrollera din varukorg."
   },
   "waqf": {

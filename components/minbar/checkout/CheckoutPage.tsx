@@ -21,6 +21,11 @@ const CARD_ERROR_KEYS: Record<string, string> = {
   INVALID_CARD_EXPIRY: "invalidCardExpiry",
   INVALID_CARD_CVC: "invalidCardCvc",
   TOO_MANY_ATTEMPTS: "tooManyPaymentAttempts",
+  /* Without this the donor is sent to /donation-failed with no explanation when
+     the Turnstile check cannot pass — an ad blocker that blocks
+     challenges.cloudflare.com, a widget error, an expired token. They need to
+     know it is the robot check and that reloading usually fixes it. */
+  TURNSTILE_FAILED: "turnstileFailed",
   MIXED_DONATION_FREQUENCIES: "mixedDonationCadences",
 };
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
@@ -38,6 +43,7 @@ import { useMinbarMoney } from "@/hooks/useMinbarMoney";
 import { useDonationAmount, useHealLegacyRows } from "@/hooks/useDonationAmount";
 import type { MinbarCartItem } from "@/lib/minbar/cart";
 import { formatIban, type MinbarBank } from "@/lib/minbar/banks";
+import { TurnstileWidget, type TurnstileHandle } from "@/components/security/TurnstileWidget";
 import {
   browserTimezone,
   chargeWithStripe,
@@ -166,6 +172,11 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
 
   const router = useRouter();
   const { data: session } = useSession();
+  /* Guest card checkout only: the server rejects a guest CARD order without a
+     valid Turnstile token once TURNSTILE_SECRET_KEY is set. The token is
+     single-use, so `turnstileRef.reset()` runs after every failed attempt. */
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileHandle | null>(null);
   const tCards = useTranslations("DonationDialog");
   const [savedCards, setSavedCards] = useState<Array<{ id: string; last4: string; cardType: string; expiryDate: string; cardholderName?: string | null; isDefault: boolean }>>([]);
   const [selectedCardId, setSelectedCardId] = useState("");
@@ -532,6 +543,7 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
         teamSupportLocal: teamSupportCharged > 0 ? teamSupportLocal : undefined,
         teamSupportRecurring: teamRecurring,
         referralCode: readReferralCode(),
+        ...(method === "card" && !signedIn ? { turnstileToken } : {}),
         bank:
           method === "bank" && selectedBank
             ? { slug: selectedBank.id, currency: chosenBankCurrency ?? currency }
@@ -694,6 +706,14 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
       setActiveBankPayment(null);
       submitLock.current = false;
       setSubmitting(false);
+    } finally {
+      /* The Turnstile token this attempt carried is spent the moment the server
+         verifies it, whatever happens next: a changed payment route, a declined
+         Stripe card (which returns before the catch), any refusal. Cloudflare
+         answers a replay with `timeout-or-duplicate`, so every path that leaves
+         the donor on this page needs a fresh token — hence `finally` rather
+         than the catch. On the paths that navigate away this is a no-op. */
+      turnstileRef.current?.reset();
     }
   };
 
@@ -1157,6 +1177,10 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
                   : method === "bank" ? t("ctaBankContinue") : t("ctaComplete")}
               </button>
             )}
+
+            {method === "card" && !session?.user ? (
+              <TurnstileWidget ref={turnstileRef} onToken={setTurnstileToken} />
+            ) : null}
 
             {activeBankPayment && <PaymentResultWatcher donationId={activeBankPayment.id} token={activeBankPayment.token} locale={locale} />}
             {error ? (

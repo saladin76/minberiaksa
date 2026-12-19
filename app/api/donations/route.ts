@@ -76,6 +76,7 @@ import { resolveDonationRelationFilterIds } from "@/lib/dashboard/donation-relat
 import { accountingDateWhere, canUseAccountingDate } from "@/lib/dashboard/accounting-date-where";
 import { dashboardLocaleWhere, dashboardCountryWhere } from "@/lib/dashboard/donation-location-scope";
 import { dashboardDonationDateSortField } from "@/lib/dashboard/donation-ledger-date";
+import { verifyTurnstileToken } from "@/lib/site-security/turnstile";
 
 // GET /api/donations - Get all donations (admin) or user's donations
 export async function GET(request: NextRequest) {
@@ -476,6 +477,14 @@ export async function POST(request: NextRequest) {
     const amountProblem = validateOrderAmounts({ items, categoryItems, teamSupport });
     if (amountProblem) {
       return NextResponse.json({ error: amountProblem, code: "INVALID_AMOUNT" }, { status: 400 });
+    }
+
+    // Guest CARD checkouts only — see app/api/cart/payment/route.ts for why.
+    if (paymentMethod === "CARD" && !session?.user?.id) {
+      const turnstile = await verifyTurnstileToken(body.turnstileToken, clientIp);
+      if (!turnstile.ok) {
+        return NextResponse.json({ error: "Verification failed. Please reload the page and try again.", code: "TURNSTILE_FAILED" }, { status: 400 });
+      }
     }
 
     const paymentRoute = await resolveNewCardPaymentRoute(request.headers, { method: paymentMethod, type: "ONE_TIME", currency: normalizeDonationCurrencyCode(currency), phone: body.routingPhone ?? guest?.phone, userId: session?.user?.id });

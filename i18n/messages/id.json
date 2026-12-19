@@ -115,6 +115,7 @@
       "oneTime": "One-time",
       "securedBy": "Secure checkout powered by Stripe.",
       "failed": "We couldn't restart your donation. Please try again or use the bank transfer below.",
+      "limitReached": "Donasi ini sudah dicoba ulang beberapa kali. Silakan mulai donasi baru dari halaman proyek.",
       "payforHint": "Please re-enter your card on the campaign page to complete the donation."
     },
     "noDonation": {
@@ -2979,6 +2980,7 @@
     "invalidCardExpiry": "Tanggal kedaluwarsa tidak valid atau sudah lewat.",
     "invalidCardCvc": "Kode keamanan (CVC) tidak valid.",
     "tooManyPaymentAttempts": "Terlalu banyak percobaan pembayaran. Silakan coba lagi nanti.",
+    "turnstileFailed": "Kami tidak dapat memverifikasi bahwa Anda bukan robot. Muat ulang halaman dan coba lagi; jika terus terjadi, coba peramban lain atau matikan pemblokir iklan Anda.",
     "mixedDonationCadences": "Selesaikan frekuensi donasi yang berbeda melalui pembayaran terpisah. Periksa keranjang Anda."
   },
   "waqf": {
