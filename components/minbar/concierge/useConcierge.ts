@@ -296,13 +296,18 @@ export function useConcierge() {
   useEffect(() => {
     const onOpen = (e: Event) => {
       const detail = (e as CustomEvent<{ message?: string; intent?: ConciergeIntent }>).detail ?? {};
+      // The event just delivered this request live, so the latch (if
+      // openConcierge() set one) is already handled: clear it, or a later
+      // re-run of this effect (openPanel's identity can change while the
+      // panel is open) would replay it and submit the same intent twice.
+      takePendingConciergeOpen();
       openPanel(detail);
     };
     window.addEventListener("mia:concierge-open", onOpen);
     // The launcher is code-split and mounts after idle (LazyConciergeLauncher),
     // so a visitor's tap on an "open concierge" CTA elsewhere on the page can
-    // land before this listener exists. Replay it once, here, so that tap
-    // isn't silently lost.
+    // land before this listener existed to catch it (no "live" onOpen call
+    // above happened for it). Replay it once, here, so that tap isn't lost.
     const pending = takePendingConciergeOpen();
     if (pending) openPanel(pending as { message?: string; intent?: ConciergeIntent });
     return () => window.removeEventListener("mia:concierge-open", onOpen);
