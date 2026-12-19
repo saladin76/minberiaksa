@@ -4,6 +4,7 @@ import { usePaymentRouting } from "@/hooks/usePaymentRouting";
 import { PaymentCurrencyNotice } from "@/components/PaymentCurrencyNotice";
 import { SavedCardPicker } from "@/components/minbar/checkout/SavedCardPicker";
 import { rememberGuestDonationAccess } from "@/lib/donations/guest-access-client";
+import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 
 import Image from "next/image";
 import { publicCampaignImage } from "@/lib/minbar/project-image-fallback";
@@ -197,6 +198,8 @@ const CartPaymentDialog = ({
   const [guestEmail, setGuestEmail]         = useState("");
   const [savedCards, setSavedCards] = useState<{ id: string; last4: string; cardType: string; expiryDate: string; cardholderName?: string | null; isDefault: boolean; nickname?: string | null }[]>([]);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  // Guest CARD checkout only — see app/api/cart/payment/route.ts and components/security/TurnstileWidget.tsx.
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 
   const payforPopupRef = useRef<Window | null>(null);
   const payforPollRef  = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -517,6 +520,7 @@ const CartPaymentDialog = ({
         type: "ONE_TIME",
         paymentMethod,
         locale,
+        ...(paymentMethod === "CARD" && useGuestCheckout && turnstileToken ? { turnstileToken } : {}),
         ...(useGuestCheckout && {
           guest: {
             firstName:   guestFirstName.trim() || undefined,
@@ -999,6 +1003,10 @@ const CartPaymentDialog = ({
                 inputClassName="w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent" required />
             </div>
           </div>
+        )}
+
+        {paymentMethod === "CARD" && useGuestCheckout && (
+          <TurnstileWidget onToken={setTurnstileToken} />
         )}
 
         <div className="flex justify-between gap-4">
