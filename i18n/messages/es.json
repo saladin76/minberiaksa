@@ -2981,6 +2981,8 @@
     "invalidCardCvc": "El código de seguridad (CVC) no es válido.",
     "tooManyPaymentAttempts": "Demasiados intentos de pago. Inténtalo más tarde.",
     "turnstileFailed": "No pudimos verificar que no eres un robot. Actualiza la página e inténtalo de nuevo; si continúa, prueba con otro navegador o desactiva tu bloqueador de anuncios.",
+    "donationFrozen": "Hemos pausado los intentos unos minutos tras varios pagos incompletos. Espera y vuelve a intentarlo, o usa una transferencia bancaria.",
+    "donationBlocked": "Las donaciones con tarjeta desde este dispositivo están pausadas. Contáctanos y te ayudaremos, o dona por transferencia bancaria.",
     "mixedDonationCadences": "Realiza un pago separado para cada frecuencia de donación. Revisa tu cesta."
   },
   "waqf": {

@@ -1873,6 +1873,8 @@
     "invalidCardCvc": "安全码（CVC）无效。",
     "tooManyPaymentAttempts": "付款尝试次数过多，请稍后再试。",
     "turnstileFailed": "我们无法验证您不是机器人。请刷新页面后重试；如果问题持续，请换一个浏览器或关闭广告拦截器。",
+    "donationFrozen": "由于多次付款未完成，我们已暂停尝试几分钟。请稍后重试，或改用银行转账。",
+    "donationBlocked": "此设备的银行卡捐款已暂停。请联系我们，我们会提供帮助，或改用银行转账捐款。",
     "mixedDonationCadences": "请分别支付不同频率的捐款，并检查您的捐款清单。"
   },
   "waqf": {

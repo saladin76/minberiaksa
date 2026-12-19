@@ -1873,6 +1873,8 @@
     "invalidCardCvc": "Kod keselamatan (CVC) tidak sah.",
     "tooManyPaymentAttempts": "Terlalu banyak cubaan pembayaran. Sila cuba lagi kemudian.",
     "turnstileFailed": "Kami tidak dapat mengesahkan bahawa anda bukan robot. Muat semula halaman dan cuba lagi; jika ia berterusan, cuba pelayar lain atau matikan penyekat iklan anda.",
+    "donationFrozen": "Kami menjeda percubaan beberapa minit selepas beberapa pembayaran tidak lengkap. Tunggu sebentar dan cuba lagi, atau gunakan pemindahan bank.",
+    "donationBlocked": "Dermaan kad dari peranti ini dijeda. Hubungi kami dan kami akan membantu, atau derma melalui pemindahan bank.",
     "mixedDonationCadences": "Lengkapkan kekerapan derma yang berbeza melalui pembayaran berasingan. Semak bakul anda."
   },
   "waqf": {

@@ -2234,6 +2234,15 @@ const DonationDialog = ({
         toast.error(tValidation("turnstileFailed"));
         return;
       }
+      /* The donation guard refused this one: too many unpaid card attempts from
+         this device, e-mail, phone or IP (lib/site-security/donation-guard.ts).
+         A freeze lifts itself in minutes, a block needs a person — so say which,
+         and stay on the dialog either way rather than dropping the donor on a
+         failure page. */
+      if (axios.isAxiosError(error) && (error.response?.data?.code === "DONATION_FROZEN" || error.response?.data?.code === "DONATION_BLOCKED")) {
+        toast.error(tValidation(error.response.data.code === "DONATION_FROZEN" ? "donationFrozen" : "donationBlocked"));
+        return;
+      }
       console.error("Payment failed: request did not complete");
       tracking?.trackPaymentFailed({
         value: donationAmount,

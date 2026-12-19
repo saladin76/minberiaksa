@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac } from "node:crypto";
-import type { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { securityClientIp } from "@/lib/site-security/policy";
@@ -11,16 +12,23 @@ import {
 import { TRUST_COOKIE, verifyTrustMark } from "@/lib/site-security/donation-trust";
 
 /**
- * Donation guard — batch 1: OBSERVE ONLY.
- * Every card checkout is evaluated against the owner's freeze rule and the outcome
- * is recorded for review, but nothing is ever blocked yet ("ENFORCE" ships with the
- * donor-facing freeze screen and release requests in batch 2).
- * Fail-open: any error or timeout lets the donation through and is logged.
+ * Donation guard — batch 2: ENFORCING.
+ *
+ * Every card checkout is evaluated against the owner's freeze rule. In MONITOR the
+ * outcome is only recorded; in ENFORCE a frozen or blocked key is refused with a
+ * message the donor can act on. Batch 1 ran in observe-only for a month and the
+ * record is what justified turning it on: through the card-testing attack of
+ * 2026-12-19 it identified the attacker by *device* (the IPs were spread too wide
+ * to be useful) and would have stopped it, while every case it opened belonged to
+ * an unknown visitor — none to a previous donor.
+ *
+ * Fail-open everywhere: any error or timeout lets the donation through and is
+ * logged. A guard that is unsure must never cost a real donation.
  * Stores only HMAC-hashed identity keys, never raw IPs, e-mails or phones.
  */
 export const GUARD_SETTINGS = "DonationGuardSettings", GUARD_ATTEMPTS = "DonationGuardAttempt",
   GUARD_CASES = "DonationGuardCase", GUARD_EVENTS = "DonationGuardEvent";
-const ENFORCEMENT_AVAILABLE = false; // batch 2 flips this together with the freeze screen.
+export const ENFORCEMENT_AVAILABLE = true;
 
 type KeyType = "ip" | "device" | "email" | "phone";
 type GuardKey = { type: KeyType; hash: string };
@@ -39,6 +47,31 @@ export async function readGuardSettings(): Promise<GuardSettings> {
   const value = normalizeGuardSettings(rows(r)[0], process.env.DONATION_GUARD_MODE ?? null);
   settingsCache = { at: Date.now(), value };
   return value;
+}
+
+/**
+ * What a refused donor gets back. The checkout turns `code` into a message in their
+ * own language (`validation.donationFrozen` / `validation.donationBlocked`), so the
+ * English text here is only a fallback for anything reading the API directly.
+ *
+ * A freeze carries `retryAt` because it ends by itself and saying when is the whole
+ * difference between "try again in a few minutes" and a dead end. A block does not:
+ * it ends when a person releases it, and inventing a time would be a lie.
+ *
+ * 429 rather than 403: this is "too many attempts, not now", not "never".
+ */
+function guardRefusal(decision: GuardDecision): NextResponse {
+  const frozen = decision.action === "COOLDOWN";
+  return NextResponse.json(
+    {
+      error: frozen
+        ? "Too many card attempts. Please wait a few minutes and try again."
+        : "Card donations from this device are paused. Please contact us so we can help.",
+      code: frozen ? "DONATION_FROZEN" : "DONATION_BLOCKED",
+      ...(frozen && decision.retryAt ? { retryAt: new Date(decision.retryAt).toISOString() } : {}),
+    },
+    { status: 429, headers: { "Cache-Control": "private, no-store" } },
+  );
 }
 
 async function isTrusted(request: NextRequest, userId: string | null): Promise<boolean> {
@@ -90,8 +123,10 @@ async function evaluateKey(key: GuardKey, now: number, known: boolean, s: GuardS
 }
 
 /**
- * Call before any donor or donation write in a card checkout. Batch 1 never returns a
- * response (observe only). Pass the result to recordDonationGuardAttempt after creation.
+ * Call before any donor or donation write in a card checkout. In ENFORCE a frozen or
+ * blocked key gets a 429 the checkout turns into a message; otherwise `response` is
+ * null and the donation proceeds. Pass the result to recordDonationGuardAttempt after
+ * creation either way — the counting is what the next decision reads.
  */
 export async function checkDonationGuard(request: NextRequest, ctx: {
   paymentMethod: string; userId: string | null; email?: unknown; phone?: unknown; deviceId?: unknown;
@@ -112,8 +147,12 @@ export async function checkDonationGuard(request: NextRequest, ctx: {
     if (!keys.length) return PASS;
     const now = Date.now(), known = await isKnownContact(email, phone);
     const decision = strictest(await Promise.all(keys.map((k) => evaluateKey(k, now, known, s))));
-    void decision; // batch 1: recorded above, never enforced.
-    return { response: null, keys };
+    /* MONITOR records the decision and lets the donation through — the mode batch 1
+       ran in, and still the way to watch a rule change before it can cost anything. */
+    if (s.mode !== "ENFORCE" || !ENFORCEMENT_AVAILABLE || decision.action === "ALLOW") {
+      return { response: null, keys };
+    }
+    return { response: guardRefusal(decision), keys };
   })();
   try {
     return await Promise.race([work, new Promise<DonationGuardResult>((_, rej) => setTimeout(() => rej(new Error("GUARD_TIMEOUT")), 2500))]);
