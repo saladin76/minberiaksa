@@ -41,8 +41,26 @@ const rows = (r: unknown) => ((r as { cursor?: { firstBatch?: Record<string, unk
 const raw = (cmd: Record<string, unknown>) => prisma.$runCommandRaw(cmd as Prisma.InputJsonObject);
 
 let settingsCache: { at: number; value: GuardSettings } | null = null;
-export async function readGuardSettings(): Promise<GuardSettings> {
-  if (settingsCache && Date.now() - settingsCache.at < 5000) return settingsCache.value;
+
+/**
+ * Drops this worker's cached settings. Call it after a write, so the worker
+ * that wrote does not keep answering with the mode it just replaced.
+ */
+export function clearGuardSettingsCache() { settingsCache = null; }
+
+/**
+ * The guard's settings, cached five seconds.
+ *
+ * `fresh` skips the cache, and the dashboard always asks for a fresh read.
+ * The site runs two PM2 workers with a cache each, so a cached answer right
+ * after a change is a coin toss between the new mode and the old one — and a
+ * console that says "protecting" when the site is not, or the reverse, is
+ * worse than no console at all (vercel[bot] on PR #436). One uncached read per
+ * admin page view costs nothing; the donation path keeps the cache, which is
+ * what it was for.
+ */
+export async function readGuardSettings(options?: { fresh?: boolean }): Promise<GuardSettings> {
+  if (!options?.fresh && settingsCache && Date.now() - settingsCache.at < 5000) return settingsCache.value;
   const r = await raw({ find: GUARD_SETTINGS, filter: { _id: "default" }, limit: 1, maxTimeMS: 1000 });
   const value = normalizeGuardSettings(rows(r)[0], process.env.DONATION_GUARD_MODE ?? null);
   settingsCache = { at: Date.now(), value };

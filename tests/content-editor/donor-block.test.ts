@@ -33,9 +33,11 @@ const hash = (type: "email" | "phone", value: string) =>
   createHmac("sha256", SECRET).update(`mdb:${type}:${value}`).digest("hex").slice(0, 40);
 
 const written: Record<string, unknown>[] = [];
+const reads: Record<string, unknown>[] = [];
 
 function load(rows: Record<string, unknown>[], options: { fail?: "throw" | "hang" } = {}): Module {
   written.length = 0;
+  reads.length = 0;
   const loaded = { exports: {} as Module };
   const code = ts.transpileModule(readFileSync("lib/site-security/donor-block.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -43,6 +45,7 @@ function load(rows: Record<string, unknown>[], options: { fail?: "throw" | "hang
 
   const runCommandRaw = async (cmd: Record<string, unknown>) => {
     if (cmd.find === "DonorBlock") {
+      reads.push(cmd);
       if (options.fail === "throw") throw new Error("MONGO_DOWN");
       if (options.fail === "hang") await new Promise((resolve) => setTimeout(resolve, 5000));
       return { cursor: { firstBatch: rows } };
@@ -160,6 +163,33 @@ test("a database that never answers blocks nobody, and does not hang the donatio
 test("a row with no hashes at all catches nobody by accident", async () => {
   const { isDonorBlocked } = load([{ _id: "u:x", userId: null, emailHash: null, phoneHash: null, reason: "", blockedBy: "", blockedAt: "" }]);
   assert.equal(await isDonorBlocked({ userId: USER, email: "abuser@example.org", phone: "905551112233" }), false);
+});
+
+test("the whole list is read, not MongoDB's first 101 documents", async () => {
+  /* `find` hands back a cursor whose first batch is 101 documents by default,
+     and this code reads that batch and never asks for more. Without the two
+     options below, block number 102 would be stored, reported as saved, and
+     silently never enforced. */
+  const { isDonorBlocked } = load([blockedRow]);
+  await isDonorBlocked({ userId: USER });
+  const find = reads[0];
+  assert.equal(find.singleBatch, true, "one batch, and the cursor closed");
+  assert.ok(Number(find.batchSize) >= Number(find.limit), "the batch must be able to hold the whole limit");
+});
+
+test("a list far past one batch is all enforced", async () => {
+  const many = Array.from({ length: 300 }, (_, i) => ({
+    ...blockedRow,
+    _id: `u:${String(i).padStart(24, "0")}`,
+    userId: String(i).padStart(24, "0"),
+    emailHash: hash("email", `abuser${i}@example.org`),
+    phoneHash: null,
+  }));
+  const { isDonorBlocked } = load(many);
+  for (const i of [0, 100, 101, 150, 299]) {
+    assert.equal(await isDonorBlocked({ userId: String(i).padStart(24, "0") }), true, `block #${i}`);
+    assert.equal(await isDonorBlocked({ email: `abuser${i}@example.org` }), true, `block #${i} as a guest`);
+  }
 });
 
 /* ── what the donor is told ───────────────────────────────────────────────── */

@@ -94,6 +94,14 @@ export async function readDonorBlocks(): Promise<BlockIndex> {
         find: DONOR_BLOCK_COLLECTION,
         filter: {},
         limit: MAX_BLOCKS,
+        /* `find` answers with a cursor whose first batch holds 101 documents by
+           default, and this reads that batch and never asks for more. Without
+           these two, block number 102 would be stored, shown as saved, and
+           quietly never enforced (vercel[bot] on PR #436). `singleBatch` makes
+           the server return one batch and close the cursor, and `batchSize`
+           makes that batch big enough to be the whole list. */
+        batchSize: MAX_BLOCKS,
+        singleBatch: true,
         maxTimeMS: READ_TIMEOUT_MS,
       } as Prisma.InputJsonObject),
       new Promise<never>((_, reject) =>

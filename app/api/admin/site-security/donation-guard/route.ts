@@ -4,7 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
 import { requireAdminSession } from "@/lib/dashboard/api-auth";
 import { prisma } from "@/lib/prisma";
-import { ENFORCEMENT_AVAILABLE, GUARD_ATTEMPTS, GUARD_CASES, GUARD_EVENTS, GUARD_SETTINGS, readGuardSettings } from "@/lib/site-security/donation-guard";
+import { clearGuardSettingsCache, ENFORCEMENT_AVAILABLE, GUARD_ATTEMPTS, GUARD_CASES, GUARD_EVENTS, GUARD_SETTINGS, readGuardSettings } from "@/lib/site-security/donation-guard";
 import { auditActorFromSiteSession, writeAuditLog } from "@/lib/audit-log";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export async function GET() {
   try {
     const now = Date.now(), week = now - 7 * 864e5;
     const [settings, events, recent, cases, openList, attempts] = await Promise.all([
-      readGuardSettings(),
+      readGuardSettings({ fresh: true }),
       raw({ aggregate: GUARD_EVENTS, pipeline: [{ $match: { at: { $gte: week } } }, { $group: { _id: { t: "$transition", k: "$keyType", known: "$known" }, n: { $sum: 1 } } }], cursor: {}, maxTimeMS: 3000 }),
       raw({ find: GUARD_EVENTS, filter: {}, sort: { at: -1 }, limit: 50, projection: { _id: 0, expiresAt: 0 }, maxTimeMS: 3000 }),
       raw({ aggregate: GUARD_CASES, pipeline: [{ $group: { _id: "$phase", n: { $sum: 1 } } }], cursor: {}, maxTimeMS: 3000 }),
@@ -111,8 +111,14 @@ export async function POST(request: Request) {
       if (mode !== "OFF" && mode !== "MONITOR" && mode !== "ENFORCE") {
         return NextResponse.json({ error: "INVALID_MODE" }, { status: 400 });
       }
-      const current = await readGuardSettings();
+      const current = await readGuardSettings({ fresh: true });
       await raw({ update: GUARD_SETTINGS, updates: [{ q: { _id: "default" }, upsert: true, u: { $set: { ...current, mode, updatedAt: Date.now() } } }] });
+      /* The read above refilled this worker's cache with the mode being
+         replaced, and the donation path reads from that cache. Clearing it
+         means this worker starts enforcing the new mode at once instead of in
+         five seconds; the other worker catches up on its own. The dashboard
+         reads fresh either way. */
+      clearGuardSettingsCache();
       await writeAuditLog({
         ...auditActorFromSiteSession(session),
         action: "DONATION_GUARD_MODE_CHANGED",

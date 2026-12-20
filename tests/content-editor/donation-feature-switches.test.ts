@@ -228,6 +228,11 @@ test("every path that creates a donation or a plan consults the switches", () =>
     "app/api/donations/route.ts",
     "app/api/ramadan/plans/route.ts",
     "app/api/stripe/intent/route.ts",
+    /* The retry route clones a failed order into a fresh donation row, so it
+       creates donations as surely as the checkout does. Missed on the first
+       pass: without it a blocked donor keeps one door per failed order they
+       ever made (vercel[bot] on PR #436). */
+    "app/api/donations/[id]/retry/route.ts",
   ];
   for (const path of paths) {
     const source = readFileSync(path, "utf8");
@@ -256,6 +261,7 @@ test("the gate is loaded lazily and fails open at every call site", () => {
     "app/api/donations/route.ts",
     "app/api/ramadan/plans/route.ts",
     "app/api/stripe/intent/route.ts",
+    "app/api/donations/[id]/retry/route.ts",
   ]) {
     const source = readFileSync(path, "utf8");
     /* Both gates are reached through a dynamic import, never a top-level one:

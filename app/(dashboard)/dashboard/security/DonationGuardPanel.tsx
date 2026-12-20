@@ -100,6 +100,10 @@ export default function DonationGuardPanel({ onChanged }: { onChanged?: () => vo
     try {
       await axios.post(API, { action: "mode", mode }, { timeout: 15000 });
       toast.success(dt("تم تغيير الوضع. يسري خلال ثوانٍ."));
+      /* The reload is trustworthy because the admin endpoint reads the settings
+         uncached; a cached read is a coin toss between the two workers right
+         after a change, and this screen must never claim the site is protected
+         when it is not. */
       await load();
       onChanged?.();
     } catch {

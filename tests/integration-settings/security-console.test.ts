@@ -63,6 +63,17 @@ test("a guard that is not enforcing says so, rather than looking fine", () => {
   assert.match(panel, /هيسجّله ومش هيوقفه/, "MONITOR says plainly that nothing is being stopped");
 });
 
+test("the console reads the guard's mode uncached, so it cannot show the wrong one", () => {
+  /* The settings are cached five seconds per worker and the site runs two of
+     them, so a cached read right after a change is a coin toss between the new
+     mode and the old. A screen that says "protecting" when the site is not is
+     worse than no screen (vercel[bot] on PR #436). */
+  const route = fs.readFileSync("app/api/admin/site-security/donation-guard/route.ts", "utf8");
+  assert.equal((route.match(/readGuardSettings\(\{ fresh: true \}\)/g) ?? []).length, 2, "the overview and the pre-write read");
+  assert.doesNotMatch(route, /readGuardSettings\(\)/, "no cached read on the admin path");
+  assert.match(route, /clearGuardSettingsCache\(\)/, "and the writing worker starts enforcing at once");
+});
+
 test("leaving ENFORCE asks first; entering it does not", () => {
   /* Turning protection on is safe and should be one click. Turning it off
      during an attack is the mistake worth a confirmation. */
