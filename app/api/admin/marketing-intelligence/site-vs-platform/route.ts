@@ -5,6 +5,7 @@ import { requireAdminOrDashboardPermission } from "@/lib/dashboard/api-auth";
 import { prisma } from "@/lib/prisma";
 import { PAID_DONATION_FILTER, donationRowUsdApprox } from "@/lib/dashboard/donation-usd-revenue";
 import { rawCommand } from "@/lib/prisma-raw-command";
+import { numberParam } from "@/lib/marketing/query-params";
 
 export const dynamic = "force-dynamic";
 
@@ -48,11 +49,6 @@ function readString(value: unknown): string | null {
 
 function normalize(value: unknown) {
   return readString(value)?.trim().toLowerCase() || null;
-}
-
-function numberParam(request: NextRequest, key: string, fallback: number, min: number, max: number) {
-  const raw = Number(request.nextUrl.searchParams.get(key));
-  return Number.isFinite(raw) ? Math.max(min, Math.min(max, Math.floor(raw))) : fallback;
 }
 
 function dateKey(date: Date) {
@@ -156,6 +152,20 @@ export async function GET(request: NextRequest) {
     }),
   ]);
 
+  /* The site's own totals for the window, counted independently of the platform
+     rows below. Every figure in `summary` is derived from `rows`, and `rows` is
+     built from the platform metrics — so with nothing synced the whole answer
+     used to come back as zeros, including the site's own donations. That reads
+     as "the site took no money", which is the opposite of what it means. */
+  const siteTotals = donations.reduce(
+    (acc, donation) => {
+      acc.donations += 1;
+      acc.revenue += donationRowUsdApprox(donation);
+      return acc;
+    },
+    { donations: 0, revenue: 0 },
+  );
+
   const rows = metrics.map((metric, index) => {
     const site: SiteAgg = { donations: 0, revenue: 0, strong: 0, medium: 0, weak: 0 };
     for (const donation of donations) {
@@ -221,6 +231,20 @@ export async function GET(request: NextRequest) {
     ok: true,
     range: { from: dateKey(from), to: dateKey(to), days },
     platform,
+    /* Whether there is anything to compare against, said plainly. This page
+       exists to answer "does the platform see what the site sees", and it can
+       only answer that when a platform connection has been set up and synced.
+       Without one it has to say so, not show a table of zeros. */
+    platformData: {
+      available: metrics.length > 0,
+      metricRows: metrics.length,
+      reason: metrics.length > 0 ? null : "NO_PLATFORM_METRICS",
+      noticeAr: metrics.length > 0
+        ? null
+        : "لا توجد بيانات من المنصات لهذه الفترة، فلا يمكن المقارنة. اربط حساب الإعلانات من صفحة اتصالات المنصات ثم شغّل المزامنة. أرقام الموقع أدناه صحيحة ومستقلة عن ذلك.",
+    },
+    /* The site's side, true whether or not the platform side exists. */
+    site: { donations: siteTotals.donations, revenue: siteTotals.revenue },
     summary: {
       ...summary,
       platformRoas: summary.spend > 0 ? summary.platformRevenue / summary.spend : 0,

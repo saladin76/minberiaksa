@@ -35,7 +35,16 @@ function fixture(deployExit = 0, metadataExit = 0, wait = false) {
     const r = spawnSync(process.execPath, [runner, "status", ...args], { cwd: app, env, encoding: "utf8" });
     assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout);
   };
-  return { dir, app, jobs, sha, env, start, state, until, status, calls: () => existsSync(join(app, "calls")) ? readFileSync(join(app, "calls"), "utf8") : "" };
+  const calls = () => existsSync(join(app, "calls")) ? readFileSync(join(app, "calls"), "utf8") : "";
+  /* The runner writes DEPLOYING and then spawns the deploy script, so observing
+     that phase does not mean the script has appended its line yet. On a busy
+     machine that gap is wide enough to fail the assertion. Wait for the file
+     rather than assuming the order (seen on a 2-core box, 2026-12-21). */
+  async function untilCalls(predicate: (value: string) => boolean) {
+    for (let attempt = 0; attempt < 100; attempt++) { const value = calls(); if (predicate(value)) return value; await delay(50); }
+    assert.fail(`Release fixture never recorded the expected calls: ${JSON.stringify(calls())}`);
+  }
+  return { dir, app, jobs, sha, env, start, state, until, untilCalls, status, calls };
 }
 test("detached release completes after its SSH-like parent receives SIGHUP", async () => {
   const f = fixture(0, 0, true);
@@ -69,7 +78,7 @@ test("repeating the same commit follows the existing release without creating an
   try {
     const first = f.start(); await f.until(first, value => value.phase === "DEPLOYING");
     const second = f.start();
-    assert.equal(second, first); assert.equal(f.state(first).phase, "DEPLOYING"); assert.equal(f.calls(), "deploy\n");
+    assert.equal(second, first); assert.equal(f.state(first).phase, "DEPLOYING"); assert.equal(await f.untilCalls(value => value === "deploy\n"), "deploy\n");
     writeFileSync(join(f.app, "continue"), "continue");
     assert.equal((await f.until(first, value => terminal.has(value.phase))).phase, "SUCCEEDED");
     assert.equal(f.calls().match(/metadata/g)?.length, 1);

@@ -109,6 +109,9 @@ test("link-generator endpoint includes only active major sections with locale sl
       "@/i18n/routing.config": { routing: { locales: ["ar", "tr", "en"] } },
       "@/lib/currency-link": { URL_CURRENCY_CODES_ORDERED: ["DEFAULT", "USD"] },
       "@/lib/slug": { pickLocaleSlug },
+      // The route reads `limit` through the shared query-params helper; the real
+      // module is pure, so the sandbox serves it rather than a stub.
+      "@/lib/marketing/query-params": require("../../lib/marketing/query-params"),
     };
     vm.runInNewContext(ts.transpileModule(source, { compilerOptions: {
       module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
@@ -142,6 +145,9 @@ function routeFixture(authorized = true) {
     "@/lib/marketing/tracking-link-policy": policy,
     "@/lib/marketing/campaign-links/campaign-link-registry-service": { readCampaignLinkPayload: (body: unknown) => body, createOrUpdateCampaignLink: async (input: unknown) => { writes.push(input); return { id: "fixture-link" }; } },
     "@/lib/prisma": { prisma: {} }, "@/lib/prisma-raw-command": { rawCommand: () => assert.fail("unexpected write") },
+    // GET reads `limit` through the shared query-params helper; the real module
+    // is pure, so the sandbox serves it rather than refusing the import.
+    "@/lib/marketing/query-params": require("../../lib/marketing/query-params"),
   };
   const source = ts.transpileModule(fs.readFileSync("app/api/admin/marketing-intelligence/campaign-links/route.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(source, { module: loaded, exports: loaded.exports, require: (name: string) => { assert.ok(name in imports, name); return imports[name]; }, Headers, URLSearchParams, Date });
