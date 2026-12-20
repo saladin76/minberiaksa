@@ -2981,6 +2981,8 @@
     "invalidCardCvc": "Kode keamanan (CVC) tidak valid.",
     "tooManyPaymentAttempts": "Terlalu banyak percobaan pembayaran. Silakan coba lagi nanti.",
     "turnstileFailed": "Kami tidak dapat memverifikasi bahwa Anda bukan robot. Muat ulang halaman dan coba lagi; jika terus terjadi, coba peramban lain atau matikan pemblokir iklan Anda.",
+    "donationFrozen": "Kami menjeda percobaan beberapa menit setelah beberapa pembayaran tidak selesai. Tunggu sebentar lalu coba lagi, atau gunakan transfer bank.",
+    "donationBlocked": "Donasi kartu dari perangkat ini dijeda. Hubungi kami dan kami akan membantu, atau berdonasi lewat transfer bank.",
     "mixedDonationCadences": "Selesaikan frekuensi donasi yang berbeda melalui pembayaran terpisah. Periksa keranjang Anda."
   },
   "waqf": {

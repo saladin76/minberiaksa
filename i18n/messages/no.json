@@ -1873,6 +1873,8 @@
     "invalidCardCvc": "Sikkerhetskoden (CVC) er ugyldig.",
     "tooManyPaymentAttempts": "For mange betalingsforsøk. Prøv igjen senere.",
     "turnstileFailed": "Vi kunne ikke bekrefte at du ikke er en robot. Oppdater siden og prøv igjen; hvis det fortsetter, prøv en annen nettleser eller slå av annonseblokkereren.",
+    "donationFrozen": "Vi har satt forsøkene på pause i noen minutter etter flere ufullstendige betalinger. Vent litt og prøv igjen, eller bruk bankoverføring.",
+    "donationBlocked": "Kortgaver fra denne enheten er satt på pause. Kontakt oss, så hjelper vi deg, eller gi via bankoverføring.",
     "mixedDonationCadences": "Fullfør ulike donasjonsintervaller med separate betalinger. Kontroller handlekurven."
   },
   "waqf": {

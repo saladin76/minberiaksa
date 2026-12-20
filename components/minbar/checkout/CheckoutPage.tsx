@@ -26,6 +26,11 @@ const CARD_ERROR_KEYS: Record<string, string> = {
      challenges.cloudflare.com, a widget error, an expired token. They need to
      know it is the robot check and that reloading usually fixes it. */
   TURNSTILE_FAILED: "turnstileFailed",
+  /* The donation guard refused this one (lib/site-security/donation-guard.ts): too
+     many unpaid card attempts from this device, e-mail, phone or IP. A freeze lifts
+     itself in minutes; a block needs a person to release it. */
+  DONATION_FROZEN: "donationFrozen",
+  DONATION_BLOCKED: "donationBlocked",
   MIXED_DONATION_FREQUENCIES: "mixedDonationCadences",
 };
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";

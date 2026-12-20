@@ -2981,6 +2981,8 @@
     "invalidCardCvc": "Der Sicherheitscode (CVC) ist ungültig.",
     "tooManyPaymentAttempts": "Zu viele Zahlungsversuche. Bitte versuchen Sie es später erneut.",
     "turnstileFailed": "Wir konnten nicht bestätigen, dass Sie kein Roboter sind. Laden Sie die Seite neu und versuchen Sie es erneut; falls es weiterhin auftritt, nutzen Sie einen anderen Browser oder deaktivieren Sie Ihren Werbeblocker.",
+    "donationFrozen": "Nach mehreren unvollständigen Zahlungen haben wir die Versuche für einige Minuten pausiert. Bitte warten Sie und versuchen Sie es erneut, oder nutzen Sie eine Banküberweisung.",
+    "donationBlocked": "Kartenspenden von diesem Gerät sind pausiert. Bitte kontaktieren Sie uns, wir helfen Ihnen — oder spenden Sie per Banküberweisung.",
     "mixedDonationCadences": "Schließen Sie verschiedene Spendenintervalle mit getrennten Zahlungen ab. Prüfen Sie Ihren Warenkorb."
   },
   "waqf": {

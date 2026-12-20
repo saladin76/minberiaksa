@@ -2981,6 +2981,8 @@
     "invalidCardCvc": "Güvenlik kodu (CVC) geçersiz.",
     "tooManyPaymentAttempts": "Çok fazla ödeme denemesi. Lütfen daha sonra tekrar deneyin.",
     "turnstileFailed": "Robot olmadığınızı doğrulayamadık. Sayfayı yenileyip tekrar deneyin; sorun sürerse başka bir tarayıcı deneyin veya reklam engelleyicinizi kapatın.",
+    "donationFrozen": "Birkaç tamamlanmamış ödemeden sonra denemeler kısa süreliğine durduruldu. Lütfen birkaç dakika bekleyip tekrar deneyin veya banka havalesini kullanın.",
+    "donationBlocked": "Bu cihazdan kartla bağış duraklatıldı. Lütfen bizimle iletişime geçin, yardımcı olalım; ya da banka havalesiyle bağış yapın.",
     "mixedDonationCadences": "Farklı bağış sıklıkları için ayrı ödeme yapın. Sepetinizi kontrol edin."
   },
   "waqf": {

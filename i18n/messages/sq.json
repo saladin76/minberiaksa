@@ -1873,6 +1873,8 @@
     "invalidCardCvc": "Kodi i sigurisë (CVC) nuk është i vlefshëm.",
     "tooManyPaymentAttempts": "Shumë përpjekje pagese. Ju lutem provoni më vonë.",
     "turnstileFailed": "Nuk arritëm të verifikojmë se nuk jeni robot. Rifreskoni faqen dhe provoni sërish; nëse vazhdon, provoni një shfletues tjetër ose çaktivizoni bllokuesin e reklamave.",
+    "donationFrozen": "I kemi ndalur përkohësisht përpjekjet pas disa pagesave të papërfunduara. Prisni pak dhe provoni sërish, ose përdorni transfertën bankare.",
+    "donationBlocked": "Dhurimet me kartë nga kjo pajisje janë ndalur. Na kontaktoni dhe do t'ju ndihmojmë, ose dhuroni me transfertë bankare.",
     "mixedDonationCadences": "Përfundoni frekuencat e ndryshme të dhurimit me pagesa të veçanta. Kontrolloni shportën."
   },
   "waqf": {

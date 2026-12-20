@@ -1873,6 +1873,8 @@
     "invalidCardCvc": "De beveiligingscode (CVC) is ongeldig.",
     "tooManyPaymentAttempts": "Te veel betaalpogingen. Probeer het later opnieuw.",
     "turnstileFailed": "We konden niet verifiëren dat u geen robot bent. Ververs de pagina en probeer het opnieuw; blijft dit gebeuren, probeer dan een andere browser of schakel uw adblocker uit.",
+    "donationFrozen": "We hebben de pogingen enkele minuten gepauzeerd na meerdere onvoltooide betalingen. Wacht even en probeer het opnieuw, of gebruik een bankoverschrijving.",
+    "donationBlocked": "Kaartdonaties vanaf dit apparaat zijn gepauzeerd. Neem contact met ons op, dan helpen we u, of doneer via bankoverschrijving.",
     "mixedDonationCadences": "Rond verschillende donatiefrequenties af met afzonderlijke betalingen. Controleer uw mandje."
   },
   "waqf": {
