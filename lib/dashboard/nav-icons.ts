@@ -5,7 +5,7 @@ import {
   Megaphone, MessageCircle, MessageSquare, PenLine, Plug, Radar, Repeat, ScrollText, Send,
   Server, Settings, Target, Ticket, TrendingUp, UserCog, Users, Webhook,
   Video, ListVideo, GraduationCap, FileText, BookOpen, HelpCircle, AlertTriangle, Layers, Receipt, ShoppingCart,
-  Sparkles, MessagesSquare, Bot,
+  Sparkles, MessagesSquare, Bot, Route,
   type LucideIcon,
 } from "lucide-react";
 
@@ -14,6 +14,7 @@ import {
 // components (the team permissions page) can import without dragging in icon components.
 export const NAV_ICONS = {
   shield: ShieldCheck,
+  route: Route,
   activity: Activity,
   archive: Archive,
   award: Award,

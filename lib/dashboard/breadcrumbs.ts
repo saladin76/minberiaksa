@@ -72,6 +72,9 @@ const SEGMENT_LABELS: Record<string, string> = {
   get monthly() { return dt("التبرعات الشهرية"); },
   get general() { return dt("عام"); },
   get "payment-gateways"() { return dt("بوابات الدفع"); },
+  /* `routing` already has a label above (the communication routing rules), and it
+     reads correctly here too: /dashboard/payments/routing → المدفوعات · التوجيه. */
+  get payments() { return dt("المدفوعات"); },
 };
 
 /** Mongo ObjectId, cuid, uuid  anything that is an opaque record id rather than a route name. */

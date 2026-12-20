@@ -135,8 +135,16 @@ test("wiring: lazy fail-safe router hook, legacy Saudi only before the move, adm
   const a = fs.readFileSync("app/api/admin/donor-gateway-override/route.ts", "utf8");
   assert.equal((a.match(/requireAdminSession\(session\)/g) ?? []).length, 2);
   assert.match(a, /reason\.length < 3/); assert.match(a, /COUNTRY_GATEWAY_RULE/); assert.match(a, /DONOR_GATEWAY_OVERRIDE/);
-  assert.match(fs.readFileSync("app/(dashboard)/dashboard/security/page.tsx", "utf8"), /<SiteSecurityManager \/>\s*<DonorGatewayOverrides \/>/);
-  const ui = fs.readFileSync("app/(dashboard)/dashboard/security/DonorGatewayOverrides.tsx", "utf8");
+  /* The overrides moved out of site security to /dashboard/payments/routing, beside
+     the Saudi rule they interact with. Both must be on that page, and neither left
+     behind on the security page. */
+  const routingPage = fs.readFileSync("app/(dashboard)/dashboard/payments/routing/page.tsx", "utf8");
+  assert.match(routingPage, /<SaudiRouting \/>\s*<DonorGatewayOverrides \/>/, "broadest rule first, then its exceptions");
+  assert.doesNotMatch(fs.readFileSync("app/(dashboard)/dashboard/security/page.tsx", "utf8"), /DonorGatewayOverrides/, "not left behind on the security page");
+  // Client-only for the same reason it always was: ICU country names and dates
+  // differ between server and browser, and a server-drawn copy never matched.
+  assert.match(fs.readFileSync("app/(dashboard)/dashboard/payments/routing/ClientOnly.tsx", "utf8"), /ssr: false/);
+  const ui = fs.readFileSync("app/(dashboard)/dashboard/payments/routing/DonorGatewayOverrides.tsx", "utf8");
   for (const lang of ["en", "tr"]) {
     const cat = JSON.parse(fs.readFileSync(`lib/dashboard/i18n/catalog/${lang}.json`, "utf8")) as Record<string, string>;
     for (const m of ui.matchAll(/dt\("([^"]+)"/g)) assert.ok(cat[m[1]], `${lang}: ${m[1]}`);

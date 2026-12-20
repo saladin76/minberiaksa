@@ -166,6 +166,11 @@ const PATH_RULES: { prefix: string; key: DashboardPermissionKey }[] = [
   { prefix: "/dashboard/pixels", key: "pixels" },
   { prefix: "/dashboard/donations", key: "revenue" },
   { prefix: "/dashboard/general", key: "generalSettings" },
+  /* Payment routing is a settings page that happens not to sit under /general.
+     Without its own rule it fell through to the "/dashboard → revenue" catch-all
+     below — the same trap /dashboard/inbox hit above — so the route guard would
+     have demanded `revenue` while the sidebar entry checks `generalSettings`. */
+  { prefix: "/dashboard/payments", key: "generalSettings" },
   { prefix: "/dashboard/ai-concierge", key: "aiConcierge" },
   { prefix: "/dashboard/telegram", key: "platformConnectionsAdmin" },
   { prefix: "/dashboard", key: "revenue" },
