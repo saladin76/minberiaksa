@@ -20,37 +20,7 @@
   ]
  },
  {
-  "ar": "أصبح الدفع المباشر (2D) هو الافتراضي لبنك البركة",
-  "missing": [
-   "en",
-   "tr"
-  ],
-  "sources": [
-   "app/(dashboard)/dashboard/general/payment-gateways/page.tsx"
-  ]
- },
- {
-  "ar": "أصبح التحقق البنكي (3D) هو الافتراضي لبنك البركة",
-  "missing": [
-   "en",
-   "tr"
-  ],
-  "sources": [
-   "app/(dashboard)/dashboard/general/payment-gateways/page.tsx"
-  ]
- },
- {
   "ar": "افتراضي التحقق في بنك البركة (دفعة واحدة)",
-  "missing": [
-   "en",
-   "tr"
-  ],
-  "sources": [
-   "app/(dashboard)/dashboard/general/payment-gateways/page.tsx"
-  ]
- },
- {
-  "ar": "الدفع المباشر (2D) بدل التحقق البنكي (3D)",
   "missing": [
    "en",
    "tr"

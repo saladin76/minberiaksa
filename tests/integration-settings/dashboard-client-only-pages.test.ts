@@ -9,7 +9,10 @@ import fs from "node:fs";
  * panel added later cannot quietly skip it.
  */
 const CLIENT_ONLY: Array<{ page: string; clientOnly: string; from: RegExp; panels: number }> = [
-  { page: "app/(dashboard)/dashboard/security/page.tsx", clientOnly: "app/(dashboard)/dashboard/security/ClientOnly.tsx", from: /from "\.\/ClientOnly"/, panels: 2 },
+  /* One entry since the security console landed: the page takes the console,
+     and the console imports its panels directly. They are all inside a tree
+     that is already browser-only, so one `ssr: false` covers the lot. */
+  { page: "app/(dashboard)/dashboard/security/page.tsx", clientOnly: "app/(dashboard)/dashboard/security/ClientOnly.tsx", from: /from "\.\/ClientOnly"/, panels: 1 },
   // The gateway overrides moved here from site security, and the Saudi routing rule
   // came with them; both show country names and dates.
   { page: "app/(dashboard)/dashboard/payments/routing/page.tsx", clientOnly: "app/(dashboard)/dashboard/payments/routing/ClientOnly.tsx", from: /from "\.\/ClientOnly"/, panels: 2 },

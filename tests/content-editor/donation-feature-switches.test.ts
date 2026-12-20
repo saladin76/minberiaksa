@@ -260,12 +260,12 @@ test("the gate is loaded lazily and fails open at every call site", () => {
     const source = readFileSync(path, "utf8");
     /* Both gates are reached through a dynamic import, never a top-level one:
        they must not be on the cold-start path of a payment route. */
-    for (const module of ["feature-switches", "donor-block"]) {
-      assert.match(source, new RegExp(`import\\("@/lib/site-security/${module}"\\)`), `${path} should load ${module} lazily`);
+    for (const gate of ["feature-switches", "donor-block"]) {
+      assert.match(source, new RegExp(`import\\("@/lib/site-security/${gate}"\\)`), `${path} should load ${gate} lazily`);
       assert.doesNotMatch(
         source,
-        new RegExp(`^import[^\\n]*@/lib/site-security/${module}"`, "m"),
-        `${path} should not import ${module} at the top level`,
+        new RegExp(`^import[^\\n]*@/lib/site-security/${gate}"`, "m"),
+        `${path} should not import ${gate} at the top level`,
       );
     }
     /* Both blocks must end in a catch that yields null, so a fault in this
