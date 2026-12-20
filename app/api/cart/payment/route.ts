@@ -339,6 +339,32 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+    /* Per-channel switches (lib/site-security/feature-switches-policy.ts). Checked
+       here, where the method and the cadence are both settled and nothing has been
+       written yet. `cadences` carries the per-line plans of a mixed basket, so a
+       basket whose order type is ONE_TIME but which holds a monthly line still
+       counts as recurring. Lazy and fail-open like the guard below. */
+    const channelRefusal = await import("@/lib/site-security/feature-switches")
+      .then((m) => m.donationChannelRefusal(request, {
+        paymentMethod: String(paymentMethod),
+        recurring: Boolean(frequency) || cadences.length > 0,
+        signedIn: Boolean(session?.user?.id),
+      }))
+      .catch(() => null);
+    if (channelRefusal) return channelRefusal;
+
+    /* Donors blocked by hand from their profile card. Checked on the e-mail and
+       phone as well as the account, so the same person cannot simply check out
+       as a guest. Lazy and fail-open (lib/site-security/donor-block.ts). */
+    const blockRefusal = await import("@/lib/site-security/donor-block")
+      .then((m) => m.donorBlockRefusal(request, {
+        userId: session?.user?.id ?? null,
+        email: session?.user?.email ?? guest?.email,
+        phone: guest?.phone,
+      }))
+      .catch(() => null);
+    if (blockRefusal) return blockRefusal;
+
     const lineOk = (line: { amount: unknown }) =>
       typeof line?.amount === "number" && Number.isFinite(line.amount) && line.amount > 0;
     if (!items.every(lineOk) || !categoryItems.every(lineOk)) {
@@ -445,8 +471,9 @@ export async function POST(request: NextRequest) {
 
     const paymentRoute = await resolveNewCardPaymentRoute(request.headers, { method: paymentMethod, type: type, currency: currency, phone: body.routingPhone ?? guest?.phone, userId: session?.user?.id });
     if (paymentRoute && body.expectedGateway && body.expectedGateway !== paymentRoute.gateway) return NextResponse.json({ error: "Payment route changed. Please confirm the updated payment method.", code: "PAYMENT_ROUTING_CHANGED", gateway: paymentRoute.gateway }, { status: 409 });
-    // Donation guard (observe-only in this release). Loaded lazily and fail-open, so a guard
-    // problem can never stop a donation or affect payment processing.
+    // Donation guard. Whether it observes or refuses is the stored mode (OFF/MONITOR/ENFORCE),
+    // set from the dashboard. Loaded lazily and fail-open, so a guard problem can never stop a
+    // donation or affect payment processing.
     const donationGuard = await import("@/lib/site-security/donation-guard")
       .then((m) => m.checkDonationGuard(request, { paymentMethod: String(paymentMethod), userId: session?.user?.id ?? null, email: session?.user?.email ?? guest?.email, phone: guest?.phone, deviceId: (adAttribution as Record<string, unknown> | undefined)?.session_id }))
       .catch(() => ({ response: null, keys: null }));

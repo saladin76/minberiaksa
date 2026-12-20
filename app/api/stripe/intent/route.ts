@@ -163,6 +163,18 @@ export async function POST(req: NextRequest) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    /* Per-channel switches. The Stripe rail creates monthly plans of its own, so
+       the "new recurring giving" switch has to close this door as well as the
+       Albaraka one, or it only half works. */
+    const channelRefusal = await import("@/lib/site-security/feature-switches")
+      .then((m) => m.donationChannelRefusal(req, { paymentMethod: "CARD", recurring: type === "MONTHLY", signedIn: true }))
+      .catch(() => null);
+    if (channelRefusal) return channelRefusal;
+    const blockRefusal = await import("@/lib/site-security/donor-block")
+      .then((m) => m.donorBlockRefusal(req, { userId: session.user.id, email: session.user.email }))
+      .catch(() => null);
+    if (blockRefusal) return blockRefusal;
+
     const donorCountrySnapshot =
       (await getDonorCountryCodeForSnapshot(prisma, session.user.id)) ?? undefined;
 

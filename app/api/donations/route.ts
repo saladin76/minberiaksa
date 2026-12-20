@@ -487,10 +487,33 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    /* Per-channel switches. Always `recurring: false` here: every recurring order
+       was handed to the cart route above, which runs its own check. */
+    const channelRefusal = await import("@/lib/site-security/feature-switches")
+      .then((m) => m.donationChannelRefusal(request, {
+        paymentMethod: String(paymentMethod),
+        recurring: false,
+        signedIn: Boolean(session?.user?.id),
+      }))
+      .catch(() => null);
+    if (channelRefusal) return channelRefusal;
+
+    /* Donors blocked by hand  see the cart route for why the e-mail and phone
+       are checked and not only the account. */
+    const blockRefusal = await import("@/lib/site-security/donor-block")
+      .then((m) => m.donorBlockRefusal(request, {
+        userId: session?.user?.id ?? null,
+        email: session?.user?.email ?? guest?.email,
+        phone: guest?.phone,
+      }))
+      .catch(() => null);
+    if (blockRefusal) return blockRefusal;
+
     const paymentRoute = await resolveNewCardPaymentRoute(request.headers, { method: paymentMethod, type: "ONE_TIME", currency: normalizeDonationCurrencyCode(currency), phone: body.routingPhone ?? guest?.phone, userId: session?.user?.id });
     if (paymentRoute && body.expectedGateway && body.expectedGateway !== paymentRoute.gateway) return NextResponse.json({ error: "Payment route changed. Please confirm the updated payment method.", code: "PAYMENT_ROUTING_CHANGED", gateway: paymentRoute.gateway }, { status: 409 });
-    // Donation guard (observe-only in this release). Loaded lazily and fail-open, so a guard
-    // problem can never stop a donation or affect payment processing.
+    // Donation guard. Whether it observes or refuses is the stored mode (OFF/MONITOR/ENFORCE),
+    // set from the dashboard. Loaded lazily and fail-open, so a guard problem can never stop a
+    // donation or affect payment processing.
     const donationGuard = await import("@/lib/site-security/donation-guard")
       .then((m) => m.checkDonationGuard(request, { paymentMethod: String(paymentMethod), userId: session?.user?.id ?? null, email: session?.user?.email ?? guest?.email, phone: guest?.phone, deviceId: (attribution as Record<string, unknown> | undefined)?.session_id }))
       .catch(() => ({ response: null, keys: null }));

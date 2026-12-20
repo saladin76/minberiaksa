@@ -1,5 +1,85 @@
 [
  {
+  "ar": "افتراضي التحقق في بنك البركة لمرة واحدة: دفع مباشر (2D). سيظل بإمكان المتبرع اختيار التحقق البنكي (3D) من المربع.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/general/payment-gateways/page.tsx"
+  ]
+ },
+ {
+  "ar": "افتراضي التحقق في بنك البركة لمرة واحدة: التحقق البنكي (3D). سيظل بإمكان المتبرع اختيار الدفع المباشر (2D) من المربع.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/general/payment-gateways/page.tsx"
+  ]
+ },
+ {
+  "ar": "أصبح الدفع المباشر (2D) هو الافتراضي لبنك البركة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/general/payment-gateways/page.tsx"
+  ]
+ },
+ {
+  "ar": "أصبح التحقق البنكي (3D) هو الافتراضي لبنك البركة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/general/payment-gateways/page.tsx"
+  ]
+ },
+ {
+  "ar": "افتراضي التحقق في بنك البركة (دفعة واحدة)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/general/payment-gateways/page.tsx"
+  ]
+ },
+ {
+  "ar": "الدفع المباشر (2D) بدل التحقق البنكي (3D)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/general/payment-gateways/page.tsx"
+  ]
+ },
+ {
+  "ar": "يتحكم فقط في الافتراضي الظاهر للمتبرع عند الدفع لمرة واحدة ببنك البركة؛ يظل بإمكانه تغييره بنفسه من المربع في صفحة الدفع. لا يؤثر على التبرعات الدورية (الشهرية) ولا على PayFor  زراعت كاتيليم، وتبقى كلاهما على حالتهما الحالية دائمًا.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/general/payment-gateways/page.tsx"
+  ]
+ },
+ {
+  "ar": "الافتراضي: دفع مباشر (2D) بدل التحقق البنكي (3D)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/general/payment-gateways/page.tsx"
+  ]
+ },
+ {
   "ar": "وجبة",
   "missing": [
    "en",
@@ -238,7 +318,8 @@
    "tr"
   ],
   "sources": [
-   "app/(dashboard)/dashboard/gift/settings/page.tsx"
+   "app/(dashboard)/dashboard/gift/settings/page.tsx",
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
   ]
  },
  {
@@ -422,6 +503,927 @@
   ]
  },
  {
+  "ar": "PayFor متوقف عامًا، فلا أثر لهذا الإعداد حتى يُعاد تفعيله من صفحة الإعدادات.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/payments/routing/SaudiRouting.tsx"
+  ]
+ },
+ {
+  "ar": "تعذّر تحميل الإعداد",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/payments/routing/SaudiRouting.tsx"
+  ]
+ },
+ {
+  "ar": "توجيه المدفوعات",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/payments/routing/page.tsx"
+  ]
+ },
+ {
+  "ar": "إلى أي بوابة يذهب كل متبرع. القواعد هنا تُطبّق بالترتيب: استثناء متبرع بعينه يسبق قاعدة الدولة، وقاعدة الدولة تسبق البوابة الرئيسية.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/payments/routing/page.tsx"
+  ]
+ },
+ {
+  "ar": "صيغة المفتاح غير صالحة (sk-… لـ OpenAI أو sk-ant-… لـ Claude). الصق المفتاح كاملًا دون مسافات.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/AiConnectionSettings.tsx"
+  ]
+ },
+ {
+  "ar": "اسم النموذج لا يطابق مزوّد المفتاح: استخدم claude-… مع مفتاح Claude (sk-ant-…) أو نموذج OpenAI مع مفتاح OpenAI.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/AiConnectionSettings.tsx"
+  ]
+ },
+ {
+  "ar": "اربط OpenAI أو Claude يدويًا بمفتاح مركزي للمساعد والتحليلات والترجمة والمحرر وSEO. يُحفظ المفتاح مشفرًا ولا يظهر بعد الحفظ.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/AiConnectionSettings.tsx"
+  ]
+ },
+ {
+  "ar": "المزوّد: Claude (Anthropic)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/AiConnectionSettings.tsx"
+  ]
+ },
+ {
+  "ar": "مفتاح API (OpenAI أو Claude)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/AiConnectionSettings.tsx"
+  ]
+ },
+ {
+  "ar": "لم تُختر دول بعد",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx"
+  ]
+ },
+ {
+  "ar": "أضف دولة (من الدول التي تأتي منها تبرعات)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx"
+  ]
+ },
+ {
+  "ar": "لا توجد دول أخرى متاحة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx"
+  ]
+ },
+ {
+  "ar": "تبرع",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx"
+  ]
+ },
+ {
+  "ar": "اكتب اسمًا للبكسل حتى تعرفه لاحقًا",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx",
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "أدخل معرّف البكسل",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx",
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "صيغة المعرّف غير صحيحة لهذه المنصة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx",
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "هذا هو البكسل الرئيسي بالفعل",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx"
+  ]
+ },
+ {
+  "ar": "هذا البكسل مضاف مرتين",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx",
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "اختر دولة واحدة على الأقل",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx"
+  ]
+ },
+ {
+  "ar": "بكسلات Meta الإضافية",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx"
+  ]
+ },
+ {
+  "ar": "بكسلات Meta الإضافية (حسب الدولة)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx"
+  ]
+ },
+ {
+  "ar": "البكسل الرئيسي يعمل لكل الزوار. كل بكسل إضافي يمكن تخصيصه لدول معينة، ويستقبل أحداث المتصفح والخادم لزوار تلك الدول فقط عبر Conversion API واحد.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx"
+  ]
+ },
+ {
+  "ar": "لا توجد بكسلات إضافية بعد.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx",
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "لا توجد بعد تبرعات مدفوعة بدولة مسجّلة، فلا توجد دول للاختيار.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx"
+  ]
+ },
+ {
+  "ar": "اسم البكسل",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx",
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "مثال: حملة رمضان - الخليج",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx",
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "اجعله البكسل الرئيسي",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx"
+  ]
+ },
+ {
+  "ar": "حذف البكسل",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx",
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "هذه الدول فقط",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx",
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "كل الدول عدا",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx"
+  ]
+ },
+ {
+  "ar": "إضافة بكسل لدولة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/MetaPixelsCard.tsx"
+  ]
+ },
+ {
+  "ar": "رموز دول غير صحيحة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "أدخل رمزًا واحدًا على الأقل للدول (مثل SA, AE)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "بكسلات إضافية",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "بكسلات إضافية (عدد غير محدود)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "اختر الدولة (أو مجموعة دول) أولًا، ثم أضف تحتها أي عدد من بكسلات Meta وTikTok وX، وسمِّ كل بكسل لتعرف لأي حملة أو حساب يتبع. تُطبَّق الدولة على كل بكسلات المجموعة بحسب دولة الزائر التقريبية من عنوانه. تعمل في متصفح الزائر وتستقبل نفس أحداث الموقع. الإرسال من الخادم (Conversions API) يبقى للبكسل الأساسي فقط لأنه الوحيد الذي له مفتاح.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "مجموعة دولة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "كل الدول ما عدا",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "رموز الدول (ISO من حرفين، مفصولة بفاصلة)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "يعمل لكل الزوار بغض النظر عن دولتهم.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "إضافة بكسل لهذه الدولة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "إضافة دولة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "المفعّل",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "البكسل الرئيسي السابق",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "اكتب اسمًا لكل بكسل إضافي.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "يوجد بكسل إضافي مكرر.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "راجع رموز الدول في البكسلات الإضافية.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "عدد البكسلات الإضافية أكبر من المسموح.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "راجع البكسلات الإضافية: معرّف أو منصة غير صحيحة.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "تعذر حفظ البكسلات الإضافية. راجع الأسماء والمعرّفات.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "فيسبوك / Meta — البكسل الرئيسي",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "البكسل الرئيسي + Conversion API واحد يغذّي كل بكسلات Meta (الرئيسي والإضافية). استخدم توكن System User له صلاحية على كل البكسلات.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "Pixel ID (الرئيسي)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingSettingsManager.tsx"
+  ]
+ },
+ {
+  "ar": "Meta: البكسل الرئيسي والدول",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingWorkspace.tsx (runtime)"
+  ]
+ },
+ {
+  "ar": "بكسل رئيسي وبكسلات إضافية لكل دولة، و Conversion API واحد يغذي الجميع.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/platform-connections/tracking/_components/TrackingWorkspace.tsx (runtime)"
+  ]
+ },
+ {
+  "ar": "كل يوم من رمضان: المجدوَل مقابل ما وصل فعلاً",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan/settings/RamadanResults.tsx"
+  ]
+ },
+ {
+  "ar": "مجدوَل",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan/settings/RamadanResults.tsx"
+  ]
+ },
+ {
+  "ar": "وصل فعلاً",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan/settings/RamadanResults.tsx"
+  ]
+ },
+ {
+  "ar": "المشاريع: المتوقع مقابل المحصَّل",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan/settings/RamadanResults.tsx"
+  ]
+ },
+ {
+  "ar": "إظهار بنر جدولة رمضان أعلى صفحة المشاريع",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "لا تظهر للزوار إلا والخدمة مفعّلة أيضًا.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "إظهار كاروسيل صور المشاريع (البنر الأصلي أعلى صفحة المشاريع)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "أوقفه عند تفعيل بنر جدولة رمضان أعلاه لتفادي تكرار البنرات فوق بعضها. لا علاقة له بتفعيل خدمة جدولة رمضان نفسها.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "القدس وغزة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "تعذر تحميل إعدادات صفحة رمضان",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx",
+   "app/api/admin/ramadan-landing-settings/route.ts (api)"
+  ]
+ },
+ {
+  "ar": "تعذر حفظ إعدادات صفحة رمضان",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx",
+   "app/api/admin/ramadan-landing-settings/route.ts (api)"
+  ]
+ },
+ {
+  "ar": "إعدادات صفحة رمضان",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "صفحة \"رمضان\" العامة الجديدة: الأبواب الثلاثون، والتبرع السريع، وزكاة الفطر  منفصلة عن إعدادات جدولة رمضان.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "تفعيل صفحة رمضان للزوار على المسار /ramadan",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "لا دفع فعلي على هذه الصفحة بعد  كل أزرار التبرع عرض واجهة فقط، حسب تعليمات المالك.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "التبرع السريع وزكاة الفطر",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "المبالغ السريعة بالدولار (مفصولة بفاصلة)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "زكاة الفطر للفرد بالدولار (قبل تحديثها قرب رمضان)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "مشاريع صفحة رمضان",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "المشاريع التي تظهر في شبكة \"مشاريع رمضان\" وتُربط بالأبواب الثلاثين. صنّف كل مشروع بالقدس أو غزة لتصفيته في شريط \"الكل / القدس / غزة\".",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "المشاريع المختارة وتصنيفها",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "الأبواب الثلاثون",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "كل يوم من رمضان بابٌ على مشروع واحد. الفريق هو من يربطها؛ الزر التالي يعيد تعبئتها تلقائيًا وبالتساوي من المشاريع المختارة أعلاه.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "تعبئة تلقائية من المشاريع المختارة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "يوم {0}",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "العشر الأواخر",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "— بدون —",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "رمضان الماضي بعطائكم",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "أرقام القسم الختامي في الصفحة. تبقى الصفحة تعرضها بوسم \"سيتم التحقق منها\" حتى تفعّل خانة التحقق أدناه، فلا تُنشر أرقام غير مؤكدة كحقيقة.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "عدد وجبات الإفطار",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "عدد السلال الرمضانية",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "أسر وصلتها الزكاة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "مستفيدون من زكاة الفطر",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "هذه الأرقام نهائية ومُراجَعة  اعرضها كحقيقة بدل \"سيتم التحقق منها\"",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx"
+  ]
+ },
+ {
+  "ar": "هذا حدث مجدول  يُفحص يوميًا بدل أن يُطلق فورًا. يُرسل للاشتراك النشط الذي يحين موعد تجديده بعد المدة أدناه بالضبط.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/templates/_components/TriggerEditorDialog.tsx"
+  ]
+ },
+ {
+  "ar": "يُرسل قبل التجديد بـ (يوم)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/(dashboard)/dashboard/templates/_components/TriggerEditorDialog.tsx"
+  ]
+ },
+ {
   "ar": "تفعيل صفحة الإهداء",
   "missing": [
    "en",
@@ -449,6 +1451,36 @@
   ],
   "sources": [
    "app/api/admin/gift-settings/route.ts (api)"
+  ]
+ },
+ {
+  "ar": "تفعيل صفحة رمضان",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/api/admin/ramadan-landing-settings/route.ts (api)"
+  ]
+ },
+ {
+  "ar": "إيقاف صفحة رمضان",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/api/admin/ramadan-landing-settings/route.ts (api)"
+  ]
+ },
+ {
+  "ar": "تحديث إعدادات صفحة رمضان",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/api/admin/ramadan-landing-settings/route.ts (api)"
   ]
  },
  {
@@ -552,6 +1584,86 @@
   ]
  },
  {
+  "ar": "افتراضي التحقق في بنك البركة (دفعة واحدة) من {0} إلى {1}",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/api/global-settings/route.ts (pattern)"
+  ]
+ },
+ {
+  "ar": "غير مصرّح لك برفع الملفات",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/api/upload/route.ts (api)"
+  ]
+ },
+ {
+  "ar": "الملف المختار ليس صورة صالحة.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/api/upload/route.ts (api)"
+  ]
+ },
+ {
+  "ar": "غير مصرّح لك بحذف الملفات",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "app/api/upload/route.ts (api)"
+  ]
+ },
+ {
+  "ar": "المدفوعات",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "lib/dashboard/breadcrumbs.ts"
+  ]
+ },
+ {
+  "ar": "تذكير قبل تجديد الاشتراك",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "lib/events/catalog.ts (runtime)"
+  ]
+ },
+ {
+  "ar": "يُرسل قبل موعد تجديد الاشتراك الدوري النشط بعدد الأيام المحدّد (يومان افتراضيًا)، لتنبيه المتبرّع بالخصم القادم وإعطائه فرصة يحدّث بطاقته من صفحة حسابه (اشتراكاتي) قبل أن يحاول البنك الخصم. يُفحص يوميًا، ولا يُكرَّر لنفس الاشتراك قبل انتهاء فترة الانتظار.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "lib/events/catalog.ts (runtime)"
+  ]
+ },
+ {
+  "ar": "لا يوجد سعر صرف للعملة {0}؛ إنفاق المنصة وقيمتها في هذا التقرير غير محوَّلين إلى الدولار فنسب العائد غير دقيقة.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "lib/marketing/reconciliation-stable.ts (pattern)"
+  ]
+ },
+ {
   "ar": "سبب فشل الدفع بلغة المتبرع (للتبرع الفاشل فقط)",
   "missing": [
    "en",
@@ -589,6 +1701,317 @@
   ],
   "sources": [
    "lib/templates/variable-catalog.ts (runtime)"
+  ]
+ },
+ {
+  "ar": "تعذر تحميل حالة بوابة الدفع",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "تم الحفظ. يسري على أول تبرع جديد بالبطاقة.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "سبب إلغاء التحويل",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "بوابة الدفع لهذا المتبرع",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "تحويل البوابة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "يسري على التبرعات الجديدة لمرة واحدة بالبطاقة فقط. البطاقات المحفوظة والاشتراكات الشهرية تبقى على بوابتها. عند الدفع عبر PayFor يرى المتبرع المبلغ المعادل بالليرة التركية.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "محوَّل إلى",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "على البوابة التلقائية (لا يوجد تحويل خاص بهذا المتبرع)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "إرجاع للبوابة التلقائية",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/DonorGatewayOverride.tsx"
+  ]
+ },
+ {
+  "ar": "اشتراكات دورية جديدة (هذا الشهر)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/HomeDonationSummary.tsx"
+  ]
+ },
+ {
+  "ar": "اشتراكات جديدة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx (runtime)"
+  ]
+ },
+ {
+  "ar": "قيمتها الشهرية",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx (runtime)",
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "المشتركون الجدد شهريًا",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "اشتراك جديد = اشتراك دُفعت أول دفعة له، ويُحسب في الشهر الذي أُنشئ فيه. يتبع تصفية الدورية والتصنيف والمشروع في الصفحة.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "شهرًا",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "حتى شهر",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "الشهر الحالي",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "تعذّر تحميل المشتركين الجدد.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "الشهر الأخير",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "عن الشهر السابق",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "إجمالي الفترة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "بمتوسط",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "متبرعون جدد في الفترة",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "لم يسبق لهم اشتراك مدفوع",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "ألغي منها",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "بانتظار أول دفعة",
+  "missing": [
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx",
+   "components/dashboard/NewSubscribersPanel.tsx (runtime)"
+  ]
+ },
+ {
+  "ar": "المقياس",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "جدول الأشهر",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
+  ]
+ },
+ {
+  "ar": "أُنشئ (كل الطلبات)",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx (runtime)"
+  ]
+ },
+ {
+  "ar": "ألغي لاحقًا",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx (runtime)"
+  ]
+ },
+ {
+  "ar": "النتائج مقطوعة عند الحد الأقصى؛ قلّل عدد الأشهر.",
+  "missing": [
+   "en",
+   "tr"
+  ],
+  "sources": [
+   "components/dashboard/NewSubscribersPanel.tsx"
   ]
  }
 ]

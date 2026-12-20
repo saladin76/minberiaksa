@@ -117,6 +117,17 @@ export async function POST(req: NextRequest) {
     const { settings } = await readRamadanSettings();
     const admin = (session.user as { role?: string }).role === "ADMIN";
     if (!settings.enabled && !admin) return NextResponse.json({ error: "RAMADAN_SCHEDULING_CLOSED" }, { status: 403, headers: noStore });
+    /* A Ramadan plan is a recurring plan, so the "new recurring giving" switch
+       closes it too. Without this the switch would be a half-truth: the basket
+       would refuse a monthly plan while this page kept creating daily ones. */
+    const channelRefusal = await import("@/lib/site-security/feature-switches")
+      .then((m) => m.donationChannelRefusal(req, { paymentMethod: "CARD", recurring: true, signedIn: true }))
+      .catch(() => null);
+    if (channelRefusal) return channelRefusal;
+    const blockRefusal = await import("@/lib/site-security/donor-block")
+      .then((m) => m.donorBlockRefusal(req, { userId: session.user.id, email: session.user.email }))
+      .catch(() => null);
+    if (blockRefusal) return blockRefusal;
     const timezone = normalizeTimezone(body.timezone);
     const input: RamadanPlanInput = { days: body.days, slot: body.slot, timezone, lat: body.lat, lng: body.lng, projectIds: body.projectIds, intent: body.intent, onBehalf: body.onBehalf, remind: body.remind === true };
     const plan = buildRamadanPlan(input, settings, new Date());
