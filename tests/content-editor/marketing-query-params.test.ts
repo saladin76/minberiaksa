@@ -81,9 +81,17 @@ test("site-vs-platform reports the site's own totals even with nothing to compar
   /* Every figure in `summary` is derived from the platform rows, so with no
      platform data the whole answer came back zero — including the site's own
      donations, which reads as "the site took no money". */
-  const source = readFileSync(`${"app/api/admin/marketing-intelligence/site-vs-platform"}/route.ts`, "utf8");
-  assert.match(source, /const siteTotals = donations\.reduce/, "the site side is counted on its own");
-  assert.match(source, /site: \{ donations: siteTotals\.donations, revenue: siteTotals\.revenue \}/);
-  assert.match(source, /available: metrics\.length > 0/, "and it says whether there was anything to compare");
+  const source = readFileSync("app/api/admin/marketing-intelligence/site-vs-platform/route.ts", "utf8");
+  assert.match(source, /available: metrics\.length > 0/, "it says whether there was anything to compare");
   assert.match(source, /NO_PLATFORM_METRICS/);
+
+  /* And the site's own totals are counted in the database over the whole
+     window, never summed from the capped sample the matching uses: at 90 days
+     the window can hold more donations than the cap, and a total taken from the
+     newest 5,000 would understate the charity's income on the screen built to
+     check its figures. */
+  assert.match(source, /prisma\.donation\.count\(\{ where: siteWhere \}\)/, "exact count, not the sample's length");
+  assert.match(source, /donationUsdSumFallback\(siteWhere\)/, "exact revenue, not a sum over the sample");
+  assert.doesNotMatch(source, /donations\.reduce/, "nothing derives the site totals from the capped array");
+  assert.match(source, /matchingSampleTruncated: siteDonationCount > donations\.length/, "and the cap is admitted where it still applies");
 });

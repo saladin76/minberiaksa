@@ -114,7 +114,7 @@ test("different commits still share the deployment and provider setup lock", asy
       assert.equal(current.job, first); assert.equal(current.phase, "DEPLOYING");
       assert.equal(current.latestAttempt.target, "d".repeat(40));
     }
-    assert.equal(f.calls(), "deploy\n");
+    assert.equal(await f.untilCalls(value => value === "deploy\n"), "deploy\n");
     writeFileSync(join(f.app, "continue"), "continue");
     assert.equal((await f.until(first, value => terminal.has(value.phase))).phase, "SUCCEEDED");
     assert.equal(f.calls().match(/metadata/g)?.length, 1);
@@ -207,7 +207,7 @@ test("--wait attaches to the same running commit without launching another relea
   const v = viewer(f, "start", f.sha, "--wait");
   try {
     await waitFor(() => v.output().includes('"alreadyRunning": true'));
-    assert.equal(f.calls(), "deploy\n");
+    assert.equal(await f.untilCalls(value => value === "deploy\n"), "deploy\n");
     assert.equal(readFileSync(join(f.jobs, "latest"), "utf8").trim(), job);
     writeFileSync(join(f.app, "continue"), "continue");
     assert.equal((await v.closed).code, 0, v.errors());
@@ -272,7 +272,7 @@ test("a full deployment never treats a running metadata-only job for the same so
     assert.equal(result.status, 75, result.stderr);
     assert.match(result.stdout, /"phase": "BLOCKED_BY_RUNNING_RELEASE"/);
     assert.ok(!result.stdout.includes('"alreadyRunning": true'));
-    assert.equal(f.calls(), "deploy\n");
+    assert.equal(await f.untilCalls(value => value === "deploy\n"), "deploy\n");
     assert.equal(f.state(first).phase, "DEPLOYING");
   } finally {
     writeFileSync(join(f.app, "continue"), "continue");
