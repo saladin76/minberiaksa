@@ -96,6 +96,27 @@ export async function POST(
       );
     }
 
+    /* This route creates donations too, so the channel switches and the blocked
+       donors apply here exactly as they do at checkout. Without this a blocked
+       donor keeps an unlimited supply of doors: every failed order they ever
+       made is a root they can retry from, three rows at a time, and a closed
+       PayPal or bank-transfer channel would still take retries of itself
+       (vercel[bot] on PR #436). A retry is never recurring — a subscription
+       retry was refused above — and `donorId` is set on every donation, guest
+       checkouts included, so matching the account is enough here. */
+    const retryChannelRefusal = await import("@/lib/site-security/feature-switches")
+      .then((m) => m.donationChannelRefusal(req, {
+        paymentMethod: String(source.paymentMethod ?? "CARD"),
+        recurring: false,
+        signedIn: Boolean(session?.user?.id),
+      }))
+      .catch(() => null);
+    if (retryChannelRefusal) return retryChannelRefusal;
+    const retryBlockRefusal = await import("@/lib/site-security/donor-block")
+      .then((m) => m.donorBlockRefusal(req, { userId: source.donorId }))
+      .catch(() => null);
+    if (retryBlockRefusal) return retryBlockRefusal;
+
     /* Cap the chain. Each retry clones a row and hands back the clone's own
        access token, so without a ceiling one cleared Turnstile check buys
        unlimited card attempts (flagged on PR #432 while a card-testing bot was

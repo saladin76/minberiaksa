@@ -39,6 +39,8 @@ import {
   TrendingUp,
   Cake,
   CircleHelp,
+  ShieldBan,
+  ShieldCheck,
 } from "lucide-react";
 import type { LucideProps } from "lucide-react";
 import ReactCountryFlag from "react-country-flag";
@@ -61,7 +63,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SendTemplateDialog } from "@/components/dashboard/SendTemplateDialog";
 import { SmartWhatsappDialog } from "@/components/dashboard/SmartWhatsappDialog";
-import { dashDir, dt, dtx } from "@/lib/dashboard/i18n";
+import { dashDir, dashIntl, dt, dtx } from "@/lib/dashboard/i18n";
 import { fileDate } from "@/components/dashboard/donor-file/message-labels";
 
 // lucide-react is pinned at 0.474, which predates its `Mars`/`Venus` icons.
@@ -304,6 +306,141 @@ function ClaritySettingsPopover({
   );
 }
 
+type DonorBlock = { id: string; reason: string; blockedBy: string; blockedAt: string };
+
+/**
+ * Block this donor from giving, and undo it, from their own card — the owner
+ * asked for it to sit beside the gateway switch rather than on a separate
+ * screen, because the moment you decide someone is a problem is the moment you
+ * are looking at their file.
+ *
+ * The copy spells out the limits of a block (lib/site-security/donor-block.ts):
+ * it stops NEW donations including guest checkouts on the same e-mail or phone,
+ * and it does not touch sign-in or existing recurring plans. An admin who
+ * assumes otherwise would think a plan had been cancelled when it had not.
+ */
+function DonorBlockPopover({
+  userId,
+  blocked,
+  onChange,
+}: {
+  userId: string;
+  blocked: DonorBlock | null;
+  onChange: (next: DonorBlock | null) => void;
+}) {
+  const [reason, setReason] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+
+  React.useEffect(() => { setReason(""); }, [userId, blocked?.id]);
+
+  const fail = (e: unknown, fallback: string) =>
+    toast.error(
+      axios.isAxiosError(e) && e.response?.data?.error ? String(e.response.data.error) : fallback,
+    );
+
+  const block = async () => {
+    if (busy || reason.trim().length < 3) return;
+    setBusy(true);
+    try {
+      const { data } = await axios.post("/api/admin/site-security/donor-block", {
+        userId,
+        reason: reason.trim(),
+      });
+      onChange(data as DonorBlock);
+      toast.success(dt("تم حظر المتبرع. يسري خلال ثوانٍ."));
+    } catch (e) {
+      fail(e, dt("تعذّر حظر المتبرع"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const unblock = async () => {
+    if (busy || !blocked) return;
+    setBusy(true);
+    try {
+      await axios.delete("/api/admin/site-security/donor-block", {
+        data: { id: blocked.id, reason: reason.trim() },
+      });
+      onChange(null);
+      toast.success(dt("تم رفع الحظر"));
+    } catch (e) {
+      fail(e, dt("تعذّر رفع الحظر"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div dir={dashDir()} className="space-y-3">
+      <div>
+        <div className="text-sm font-semibold text-foreground">{dt("حظر من التبرع")}</div>
+        <p className="mt-0.5 text-[11px] leading-5 text-muted-foreground">
+          {dt("يمنع أي تبرع جديد من هذا الحساب، ومن أي تبرع كزائر بنفس البريد أو الهاتف. لا يمنع تسجيل الدخول، ولا يلغي التبرعات الدورية القائمة.")}
+        </p>
+      </div>
+
+      {blocked ? (
+        <div className="space-y-3">
+          <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] leading-5 text-red-900">
+            <div className="font-semibold">{dt("محظور حالياً")}</div>
+            <div>{blocked.reason}</div>
+            <div className="text-red-700">
+              {blocked.blockedBy}
+              {blocked.blockedAt
+                ? ` · ${new Date(blocked.blockedAt).toLocaleString(dashIntl("ar"), { timeZone: "Europe/Istanbul" })}`
+                : ""}
+            </div>
+          </div>
+          <Input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder={dt("سبب رفع الحظر (اختياري)")}
+            className="h-8 text-xs"
+            maxLength={300}
+            disabled={busy}
+          />
+          <Button
+            type="button"
+            size="sm"
+            onClick={unblock}
+            disabled={busy}
+            className="h-8 w-full gap-1.5 bg-emerald-600 hover:bg-emerald-600/90"
+          >
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+            {dt("رفع الحظر")}
+          </Button>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <Input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder={dt("سبب الحظر (إلزامي)")}
+            className="h-8 text-xs"
+            maxLength={300}
+            disabled={busy}
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="destructive"
+            onClick={block}
+            disabled={busy || reason.trim().length < 3}
+            className="h-8 w-full gap-1.5"
+          >
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldBan className="h-3.5 w-3.5" />}
+            {dt("حظر هذا المتبرع")}
+          </Button>
+          <p className="text-[11px] leading-5 text-muted-foreground">
+            {dt("يظهر كل المحظورين في صفحة الأمان، ويمكن رفع الحظر من هنا أو من هناك.")}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ViewUserProfileDialog({
   open,
   user,
@@ -332,6 +469,24 @@ export function ViewUserProfileDialog({
     channel: "email" | "whatsapp";
   }>({ open: false, channel: "email" });
   const [smartWhatsappOpen, setSmartWhatsappOpen] = React.useState(false);
+
+  /* Whether this donor is blocked. Asked for only when an admin opens a donor's
+     card, and only for that one donor, so the ordinary profile view costs the
+     same as before. A failure leaves it unknown and the control simply offers
+     to block — the server is the one that decides, and it refuses a duplicate
+     by writing the same row again. */
+  const blockUserId = viewerIsAdmin && user?.role === "DONOR" ? user.id : null;
+  const [donorBlock, setDonorBlock] = React.useState<DonorBlock | null>(null);
+  React.useEffect(() => {
+    setDonorBlock(null);
+    if (!open || !blockUserId) return;
+    const controller = new AbortController();
+    axios
+      .get(`/api/admin/site-security/donor-block?userId=${blockUserId}`, { signal: controller.signal })
+      .then(({ data }) => setDonorBlock((data?.block ?? null) as DonorBlock | null))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [open, blockUserId]);
   const [idCopied, setIdCopied] = React.useState(false);
 
   const formatMoney = (n: number) => {
@@ -441,6 +596,15 @@ export function ViewUserProfileDialog({
                     >
                       {roleStyle.label}
                     </span>
+                    {donorBlock ? (
+                      <span
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white"
+                        title={donorBlock.reason}
+                      >
+                        <ShieldBan className="h-3 w-3" />
+                        {dt("محظور")}
+                      </span>
+                    ) : null}
                   </div>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-white/70">
                     <span className="min-w-0 truncate">{user.email || "—"}</span>
@@ -667,6 +831,32 @@ export function ViewUserProfileDialog({
                     </PopoverContent>
                   </Popover>
                 )}
+                {blockUserId && (
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className={cn(
+                          "h-8 w-8 text-muted-foreground hover:text-foreground",
+                          donorBlock && "text-red-600 hover:text-red-700",
+                        )}
+                        title={donorBlock ? dt("محظور من التبرع") : dt("حظر من التبرع")}
+                        aria-label={donorBlock ? dt("محظور من التبرع") : dt("حظر من التبرع")}
+                      >
+                        <ShieldBan className="h-4 w-4" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" side="top" className="w-80 p-3">
+                      <DonorBlockPopover
+                        userId={blockUserId}
+                        blocked={donorBlock}
+                        onChange={setDonorBlock}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-2">
@@ -699,7 +889,7 @@ export function ViewUserProfileDialog({
                     title={!user.phone ? dt("لا يوجد رقم هاتف") : dt("فتح التواصل الذكي عبر واتساب")}
                     className="h-8 gap-1.5 bg-[#25D366] hover:bg-[#25D366]/90 text-white"
                   >
-                    <MessageCircle className="w-3.5 h-3.5" /> {dt(" واتساب")}</Button>
+                    <MessageCircle className="w-3.5 h-3.5" /> {dt("واتساب")}</Button>
                 )}
                 {canSendEmail && (
                   <Button
@@ -709,7 +899,7 @@ export function ViewUserProfileDialog({
                     title={!user.email ? dt("لا يوجد بريد إلكتروني") : undefined}
                     className="h-8 gap-1.5 bg-brand hover:bg-brand/90"
                   >
-                    <Mail className="w-3.5 h-3.5" /> {dt(" بريد")}</Button>
+                    <Mail className="w-3.5 h-3.5" /> {dt("بريد")}</Button>
                 )}
               </div>
             </div>

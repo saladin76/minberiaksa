@@ -50,7 +50,12 @@ test("only admins switch, any closing needs the typed confirmation, every change
 
 test("the banner sits at the top of every public page and every dashboard label is translated", () => {
   assert.match(fs.readFileSync("app/[locale]/layout.tsx", "utf8"), /<main><DonationPauseBanner locale=\{locale\} \/>\{children\}<\/main>/);
-  assert.match(fs.readFileSync("app/(dashboard)/dashboard/security/page.tsx", "utf8"), /<EmergencySwitch \/>\s*<SiteSecurityManager \/>/);
+  /* The switch moved into the security console when that page became tabbed
+     (2026-12-20). It must stay ABOVE the tabs: it is the break-glass control
+     and losing a second to find the right tab is the whole cost of a mistake
+     here. security-console.test.ts asserts the rest of that page. */
+  const consoleSource = fs.readFileSync("app/(dashboard)/dashboard/security/SecurityConsole.tsx", "utf8");
+  assert.match(consoleSource.slice(0, consoleSource.indexOf("<Tabs")), /<EmergencySwitch \/>/);
   const ui = fs.readFileSync("app/(dashboard)/dashboard/security/EmergencySwitch.tsx", "utf8");
   const keys = [...ui.matchAll(/dt\("([^"]+)"/g)].map((m) => m[1]);
   for (const lang of ["en", "tr"]) { const cat = JSON.parse(fs.readFileSync(`lib/dashboard/i18n/catalog/${lang}.json`, "utf8")); for (const k of keys) assert.ok(cat[k], `${lang}: ${k}`); }

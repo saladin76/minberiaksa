@@ -90,9 +90,11 @@ export default function SiteSecurityManager() {
       setBusy(false);
     }
   };
+  /* A section of the security console rather than a page of its own since
+     2026-12-20: the page title and the surrounding padding belong to the
+     console's header now, so neither is repeated here. */
   return (
-    <main dir={dashDir()} className="space-y-5 p-4 sm:p-6">
-      <h1 className="text-2xl font-bold">{dt("الأمان وسجل الوصول")}</h1>
+    <div dir={dashDir()} className="space-y-5">
       <p className="text-sm leading-7 text-slate-600">
         {dt(
           "سجل خاص بالإدارة يربط زيارات الأعضاء بعناوين IP. يبدأ التسجيل بعد نشر الميزة، وتُحفظ السجلات 90 يومًا. عدد الزيارات تقريبي لأن التسجيل يُجمع مرة كل دقيقة للعنوان والعضو.",
@@ -402,6 +404,6 @@ export default function SiteSecurityManager() {
           </button>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

@@ -42,7 +42,7 @@ export default function EmergencySwitch() {
   const tone = mode === "SITE" ? "border-red-300 bg-red-50" : mode === "DONATIONS" ? "border-amber-300 bg-amber-50" : "border-emerald-200 bg-emerald-50";
   const label = mode === "SITE" ? dt("الموقع مغلق بالكامل (وضع الطوارئ)") : mode === "DONATIONS" ? dt("التبرعات متوقفة · الموقع يعمل") : dt("الموقع يعمل بشكل طبيعي");
   return (
-    <section className={`mb-6 rounded-xl border p-4 ${tone}`} aria-label={dt("حالة الموقع")}>
+    <section className={`rounded-xl border p-4 ${tone}`} aria-label={dt("حالة الموقع")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-bold">{dt("حالة الموقع")}</h2>

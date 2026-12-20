@@ -162,7 +162,11 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
       { key: "generalSettings", get title() { return dt("الإعدادات"); }, href: "/dashboard/general/payment-gateways", icon: "settings", keywords: ["settings", "payment", "gateways", "stripe"] },
       { key: "generalSettings", get title() { return dt("تجديدات الخدمات"); }, href: "/dashboard/renewals", icon: "repeat", adminOnly: true, keywords: ["renewal", "subscription", "billing", "expiry", "تجديد", "اشتراك", "دفع"] },
       { key: "generalSettings", get title() { return dt("توجيه المدفوعات"); }, href: "/dashboard/payments/routing", icon: "route", adminOnly: true, keywords: ["routing", "gateway", "payfor", "albaraka", "saudi", "override", "country", "donor", "توجيه", "بوابة", "السعودية", "استثناء", "دولة"] },
-      { key: "logs", get title() { return dt("الأمان وسجل الوصول"); }, href: "/dashboard/security", icon: "shield", adminOnly: true, keywords: ["security", "ip", "country", "block", "حظر", "أمان"] },
+      /* "Security" rather than "security and access log": the page stopped being
+         mostly a log when the channel switches, the donation guard and the
+         blocked donors joined it. The keywords carry the old names so searching
+         for the log, or for any of the new parts, still lands here. */
+      { key: "logs", get title() { return dt("الأمان"); }, href: "/dashboard/security", icon: "shield", adminOnly: true, keywords: ["security", "ip", "country", "block", "guard", "captcha", "paypal", "recurring", "حظر", "أمان", "سجل الوصول", "حارس", "مفاتيح", "إيقاف التبرعات", "تحويل بنكي"] },
       { key: "logs", get title() { return dt("سجلات النظام"); }, href: "/dashboard/logs", icon: "scrollText", keywords: ["logs", "audit", "system"] },
     ],
   },
