@@ -43,16 +43,13 @@ async function graphGetAll(path: string, token: string, proof: string | null, pa
   return rows;
 }
 
-function fields(includeActions: boolean) {
-  const list = ["date_start", "date_stop", "account_currency", "campaign_id", "campaign_name", "adset_id", "adset_name", "ad_id", "ad_name", "objective", "impressions", "clicks", "spend", "ctr", "cpc", "cpm"];
-  if (includeActions) list.push("actions", "action_values");
-  return list.join(",");
-}
+/* `actions` and `action_values` are not optional here. They were, and the two
+   levels that skipped them reported no conversions at all; see toAdGroup. The
+   switch is gone so that no single argument can empty those columns again. */
+const FIELDS = ["date_start", "date_stop", "account_currency", "campaign_id", "campaign_name", "adset_id", "adset_name", "ad_id", "ad_name", "objective", "impressions", "clicks", "spend", "ctr", "cpc", "cpm", "actions", "action_values"].join(",");
 
-function baseParams(dateFrom: Date, dateTo: Date, level: "campaign" | "adset" | "ad", includeActions: boolean) {
-  const params: Record<string, string> = { time_increment: "1", time_range: JSON.stringify({ since: dateKey(dateFrom), until: dateKey(dateTo) }), level, limit: "500", fields: fields(includeActions) };
-  if (includeActions) params.action_report_time = "conversion";
-  return params;
+function baseParams(dateFrom: Date, dateTo: Date, level: "campaign" | "adset" | "ad") {
+  return { time_increment: "1", time_range: JSON.stringify({ since: dateKey(dateFrom), until: dateKey(dateTo) }), level, limit: "500", fields: FIELDS, action_report_time: "conversion" };
 }
 
 function toCampaign(row: MetaInsightRow): SyncCampaignSnapshot | null {
@@ -60,14 +57,31 @@ function toCampaign(row: MetaInsightRow): SyncCampaignSnapshot | null {
   return { date: dayStart(date), campaignId, campaignName: asString(row.campaign_name), objective: asString(row.objective), spend: asNumber(row.spend), impressions: Math.round(asNumber(row.impressions)), clicks: Math.round(asNumber(row.clicks)), ctr: asNumber(row.ctr) || null, cpc: asNumber(row.cpc) || null, cpm: asNumber(row.cpm) || null, reportedConversions: reportedConversions(row), reportedConversionValue: reportedConversionValue(row), currency: asString(row.account_currency), raw: row };
 }
 
+/*
+ * Conversions are read at every level, not just the campaign.
+ *
+ * Until 2026-12-21 the adset and ad rows were fetched without `actions`, and
+ * these two functions wrote a hardcoded 0 for both conversion fields. Spend,
+ * impressions and clicks joined per ad correctly, so the reconciliation table
+ * looked alive — every ad row carried real Meta money — while "platform
+ * conversions" and "platform ROAS" read 0 on every ad and every adset the
+ * account had ever run. Nothing could ever match below the campaign, which is
+ * the one level the owner most needs: which ad a donation actually came from.
+ * Platform totals agreed (Meta 189 vs site 180 for the week) only because the
+ * campaign call did ask for actions, which is what hid this for so long.
+ *
+ * baseParams sets `action_report_time: "conversion"` for all three levels, so
+ * a campaign's number and the sum of its ads are counted on the same basis
+ * rather than on two different ones.
+ */
 function toAdGroup(row: MetaInsightRow): SyncAdGroupSnapshot | null {
   const adGroupId = asString(row.adset_id); const date = asString(row.date_start); if (!adGroupId || !date) return null;
-  return { date: dayStart(date), campaignId: asString(row.campaign_id), campaignName: asString(row.campaign_name), adGroupId, adGroupName: asString(row.adset_name), country: null, placement: null, spend: asNumber(row.spend), impressions: Math.round(asNumber(row.impressions)), clicks: Math.round(asNumber(row.clicks)), reportedConversions: 0, reportedConversionValue: 0, currency: asString(row.account_currency), raw: row };
+  return { date: dayStart(date), campaignId: asString(row.campaign_id), campaignName: asString(row.campaign_name), adGroupId, adGroupName: asString(row.adset_name), country: null, placement: null, spend: asNumber(row.spend), impressions: Math.round(asNumber(row.impressions)), clicks: Math.round(asNumber(row.clicks)), reportedConversions: reportedConversions(row), reportedConversionValue: reportedConversionValue(row), currency: asString(row.account_currency), raw: row };
 }
 
 function toAd(row: MetaInsightRow): SyncAdSnapshot | null {
   const adId = asString(row.ad_id); const date = asString(row.date_start); if (!adId || !date) return null;
-  return { date: dayStart(date), campaignId: asString(row.campaign_id), campaignName: asString(row.campaign_name), adGroupId: asString(row.adset_id), adGroupName: asString(row.adset_name), adId, adName: asString(row.ad_name), country: null, placement: null, spend: asNumber(row.spend), impressions: Math.round(asNumber(row.impressions)), clicks: Math.round(asNumber(row.clicks)), reportedConversions: 0, reportedConversionValue: 0, currency: asString(row.account_currency), raw: row };
+  return { date: dayStart(date), campaignId: asString(row.campaign_id), campaignName: asString(row.campaign_name), adGroupId: asString(row.adset_id), adGroupName: asString(row.adset_name), adId, adName: asString(row.ad_name), country: null, placement: null, spend: asNumber(row.spend), impressions: Math.round(asNumber(row.impressions)), clicks: Math.round(asNumber(row.clicks)), reportedConversions: reportedConversions(row), reportedConversionValue: reportedConversionValue(row), currency: asString(row.account_currency), raw: row };
 }
 
 export const syncMeta: SyncClient = async ({ connection, dateFrom, dateTo }): Promise<SyncClientResult> => {
@@ -79,9 +93,19 @@ export const syncMeta: SyncClient = async ({ connection, dateFrom, dateTo }): Pr
     const account = cleanAccountId(connection.accountId!);
     const token = connection.accessToken!;
     const proof = proofForServerCalls(token, connection.appSecret);
-    const campaignRows = await graphGetAll(`${account}/insights`, token, proof, baseParams(dateFrom, dateTo, "campaign", true));
-    const adsetRows = await graphGetAll(`${account}/insights`, token, proof, baseParams(dateFrom, dateTo, "adset", false));
-    const adRows = await graphGetAll(`${account}/insights`, token, proof, baseParams(dateFrom, dateTo, "ad", false));
+    /* The three levels are independent reports over the same window, so they
+       are fetched together rather than one after another. They used to run in
+       sequence, which made an account's sync as slow as the sum of all three:
+       the largest account here (809 ads) took 8m46s and the HTTP call that
+       started it had long since timed out. Asking for actions at all three
+       levels adds weight to two of them, and this is what pays for it. The
+       accounts themselves still run one at a time, which keeps the number of
+       concurrent Meta requests at three per sync whatever the account count. */
+    const [campaignRows, adsetRows, adRows] = await Promise.all([
+      graphGetAll(`${account}/insights`, token, proof, baseParams(dateFrom, dateTo, "campaign")),
+      graphGetAll(`${account}/insights`, token, proof, baseParams(dateFrom, dateTo, "adset")),
+      graphGetAll(`${account}/insights`, token, proof, baseParams(dateFrom, dateTo, "ad")),
+    ]);
     const campaigns = campaignRows.map(toCampaign).filter(Boolean) as SyncCampaignSnapshot[];
     const adGroups = adsetRows.map(toAdGroup).filter(Boolean) as SyncAdGroupSnapshot[];
     const ads = adRows.map(toAd).filter(Boolean) as SyncAdSnapshot[];
