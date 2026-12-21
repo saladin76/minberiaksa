@@ -10525,5 +10525,19 @@
   "المحظورون": "Engellenenler",
   "قواعد الوصول والسجل": "Erişim kuralları ve kayıt",
   "الأمان": "Güvenlik",
-  "كل ما يمكنه رفض تبرع أو زيارة، في مكان واحد: إيقاف الطوارئ، مفاتيح قنوات التبرع، حارس التبرعات، المتبرعون المحظورون، وقواعد الوصول.": "Bir bağışı veya ziyareti reddedebilecek her şey tek bir yerde: acil durdurma, bağış kanalı anahtarları, bağış koruması, engellenen bağışçılar ve erişim kuralları."
+  "كل ما يمكنه رفض تبرع أو زيارة، في مكان واحد: إيقاف الطوارئ، مفاتيح قنوات التبرع، حارس التبرعات، المتبرعون المحظورون، وقواعد الوصول.": "Bir bağışı veya ziyareti reddedebilecek her şey tek bir yerde: acil durdurma, bağış kanalı anahtarları, bağış koruması, engellenen bağışçılar ve erişim kuralları.",
+  "نتائج توجيه السعودية إلى PayFor — آخر 72 ساعة": "Suudi Arabistan'dan PayFor'a yönlendirme — son 72 saat",
+  "نتائج قاعدة توجيه السعودية الموجودة أعلاه، مهما كان مصدرها. تشمل المحاولات الجديدة لمرة واحدة بالبطاقة فقط؛ الحالات غير المؤكدة لا تُحسب إيرادًا، والعمليات التاريخية لا تُنسب إليها.": "Yukarıdaki hangi kural Suudi bağışçıları yönlendiriyorsa onun sonuçları. Yalnızca yeni tek seferlik kart denemelerini kapsar; doğrulanmamış işlemler gelir sayılmaz ve geçmiş işlemler buna atfedilmez.",
+  "لا توجد محاولات في آخر 72 ساعة. إما أن قاعدة التوجيه متوقفة، أو لم يتبرع أحد من السعودية بالبطاقة في هذه المدة.": "Son 72 saatte deneme yok. Ya yönlendirme kuralı kapalı ya da bu sürede Suudi Arabistan'dan kartla bağış yapan olmadı.",
+  "منها {0} غيّرت بوابتها فعلاً؛ الباقي كان متجهًا إلى PayFor على أي حال.": "Bunların {0} tanesi gerçekten ağ geçidi değiştirdi; geri kalanı zaten PayFor'a gidiyordu.",
+  "توجيه المدفوعات": "Ödeme yönlendirme",
+  "إلى أي بوابة يذهب كل متبرع. القواعد تُطبَّق بالترتيب: استثناء متبرع بعينه يسبق قاعدة الدولة، وقاعدة الدولة تسبق البوابة الرئيسية.": "Her bağışçının hangi ağ geçidine gönderileceği. Kurallar sırayla uygulanır: tek bir bağışçıya özel kural ülke kuralını, ülke kuralı da ana ağ geçidini geçersiz kılar.",
+  "البوابة الرئيسية نفسها، وتشغيل PayFor أو إيقافه، في": "Ana ağ geçidinin kendisi ve PayFor'un açılıp kapatılması şurada:",
+  "إعدادات بوابات الدفع": "ödeme ağ geçidi ayarları",
+  ". إيقاف PayFor هناك يمنع كل التوجيه إليه من هنا.": ". PayFor'u orada kapatmak buradaki tüm yönlendirmeleri durdurur.",
+  "الدفع المباشر (2D) وبوابات الدفع الرئيسية في": "Doğrudan ödeme (2D) ve ana ödeme ağ geçitleri şurada:",
+  "، وتوجيه المتبرعين بين البوابات في": "; bağışçıların ağ geçitleri arasında yönlendirilmesi ise şurada:",
+  "قسمان: قواعد تمنع أو تسمح بالوصول للموقع كله، وسجل بزيارات الأعضاء وعناوين IP. السجل يُحفظ 90 يومًا، وعدد الزيارات تقريبي لأن التسجيل يُجمَّع مرة كل دقيقة لكل عنوان وعضو.": "İki bölüm: tüm siteye erişimi engelleyen veya izin veren kurallar ve üye ziyaretlerinin IP adresleriyle birlikte tutulduğu kayıt. Kayıt 90 gün saklanır; ziyaret sayıları yaklaşıktır çünkü kayıt her adres ve üye için dakikada bir toplanır.",
+  "لا يُحدَّد بلد الزائر إلا عند وجود قاعدة دولة مفعّلة، توفيرًا للتكلفة.": "Ziyaretçinin ülkesi, yalnızca etkin bir ülke kuralı gerektirdiğinde sorgulanır; maliyetten tasarruf için.",
+  "لم يُطلب": "Sorgulanmadı"
 }

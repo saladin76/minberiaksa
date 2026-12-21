@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-hot-toast";
-import { Banknote, CreditCard, Landmark, Loader2, Repeat, UserCheck, Wallet } from "lucide-react";
+import Link from "next/link";
+import { Landmark, Loader2, Repeat, UserCheck, Wallet } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -66,25 +67,16 @@ const ROWS: Array<{
 export default function ChannelSwitches({ onChanged }: { onChanged?: () => void }) {
   const [switches, setSwitches] = useState<Switches | null>(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState<Key | "mode2d" | null>(null);
+  const [busy, setBusy] = useState<Key | null>(null);
   /** The row whose reason is being typed, and the text so far. */
   const [asking, setAsking] = useState<Key | null>(null);
   const [reason, setReason] = useState("");
-  /* The Albaraka 2D/3D default is not one of these switches: it lives in the
-     site settings and the payment-settings page writes the same field. It is
-     shown here because this is the page an admin opens when something is wrong
-     with card payments, and sending them elsewhere for it helps nobody. */
-  const [mode2d, setMode2d] = useState<"2D" | "3D" | null>(null);
 
   const load = useCallback(async () => {
     setError("");
     try {
-      const [state, settings] = await Promise.all([
-        axios.get<Switches>(API, { timeout: 15000 }),
-        axios.get<{ albarakaDefaultVerificationMode?: "2D" | "3D" }>("/api/global-settings", { timeout: 15000 }).catch(() => null),
-      ]);
-      setSwitches(state.data);
-      if (settings) setMode2d(settings.data?.albarakaDefaultVerificationMode === "2D" ? "2D" : "3D");
+      const { data } = await axios.get<Switches>(API, { timeout: 15000 });
+      setSwitches(data);
     } catch {
       setError(dt("تعذر تحميل مفاتيح التشغيل"));
     }
@@ -107,23 +99,6 @@ export default function ChannelSwitches({ onChanged }: { onChanged?: () => void 
           ? dt("اكتب سبب الإيقاف أولاً")
           : dt("تعذر حفظ التغيير"),
       );
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const flipMode2d = async (next: "2D" | "3D") => {
-    if (busy) return;
-    setBusy("mode2d");
-    try {
-      await axios.put("/api/global-settings", {
-        albarakaDefaultVerificationMode: next,
-        reason: dt("من صفحة الأمان"),
-      }, { timeout: 15000 });
-      setMode2d(next);
-      toast.success(next === "2D" ? dt("أصبح الدفع المباشر (2D) هو الافتراضي لبنك البركة") : dt("أصبح التحقق البنكي (3D) هو الافتراضي لبنك البركة"));
-    } catch {
-      toast.error(dt("تعذر حفظ التغيير"));
     } finally {
       setBusy(null);
     }
@@ -230,32 +205,24 @@ export default function ChannelSwitches({ onChanged }: { onChanged?: () => void 
           );
         })}
 
-        {/* The Albaraka default — a different kind of control, kept visually apart. */}
-        <div className="bg-slate-50/60 p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-                {mode2d === "2D" ? <CreditCard className="h-4.5 w-4.5" /> : <Banknote className="h-4.5 w-4.5" />}
-              </span>
-              <div className="min-w-0">
-                <h3 className="font-bold">{dt("الدفع المباشر (2D) بدل التحقق البنكي (3D)")}</h3>
-                <p className="mt-1 text-xs leading-6 text-slate-600">
-                  {dt("يغيّر الافتراضي الظاهر للمتبرع في الدفع لمرة واحدة ببنك البركة فقط؛ يظل بإمكانه تغييره بنفسه. لا يؤثر على التبرعات الدورية ولا على PayFor. نفس الإعداد الموجود في صفحة إعدادات الدفع.")}
-                </p>
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              {busy === "mode2d" && <Loader2 className="h-4 w-4 animate-spin text-slate-400" />}
-              <Switch
-                checked={mode2d === "2D"}
-                disabled={Boolean(busy) || mode2d === null}
-                aria-label={dt("الدفع المباشر (2D) بدل التحقق البنكي (3D)")}
-                onCheckedChange={(next) => void flipMode2d(next ? "2D" : "3D")}
-              />
-            </div>
-          </div>
-        </div>
       </div>
+
+      {/* The Albaraka 2D/3D default used to sit here as a second switch writing
+          the same GlobalSettings field as the payment-settings page. One store,
+          two identical-looking controls on two screens: the owner read it as
+          duplication and was right, so it lives in one place now and this page
+          points at it. */}
+      <p className="text-sm leading-7 text-slate-600">
+        {dt("الدفع المباشر (2D) وبوابات الدفع الرئيسية في")}{" "}
+        <Link href="/dashboard/general/payment-gateways" className="font-semibold text-brand hover:underline">
+          {dt("إعدادات بوابات الدفع")}
+        </Link>
+        {dt("، وتوجيه المتبرعين بين البوابات في")}{" "}
+        <Link href="/dashboard/payments/routing" className="font-semibold text-brand hover:underline">
+          {dt("توجيه المدفوعات")}
+        </Link>
+        .
+      </p>
     </div>
   );
 }
