@@ -203,6 +203,66 @@ test("the three reports are fetched together, not one after another", async () =
   assert.ok(lastStart < firstEnd, "the last request starts before the first one finishes");
 });
 
+test("a failing level stops its siblings instead of leaving them paging", async () => {
+  /* Promise.all rejects on the first failure and cancels nothing. Without the
+     abort, the two survivors kept paging into the next account's sync: quota
+     spent on rows nobody reads, and more than three Meta requests in flight at
+     once, which is the ceiling the one-account-at-a-time loop assumes.
+     Reported by vercel[bot] on #439. */
+  let pagesServed = 0;
+  let stillPaging = false;
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+    const level = new URL(String(input)).searchParams.get("level");
+    if (level === "ad") throw new Error("Meta is having a moment");
+    // The other two are long reports: many pages, each slow.
+    pagesServed += 1;
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(resolve, 40);
+      init?.signal?.addEventListener("abort", () => { clearTimeout(timer); reject(new Error("aborted")); });
+    });
+    return new Response(JSON.stringify({ data: [], paging: { next: `https://graph.facebook.com/v21.0/act_1/insights?level=${level}&page=${pagesServed}` } }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }) as unknown as typeof globalThis.fetch;
+
+  try {
+    const result = await syncMeta({
+      connection: CONNECTION,
+      dateFrom: new Date("2026-12-15T00:00:00.000Z"),
+      dateTo: new Date("2026-12-21T23:59:59.999Z"),
+    } as Parameters<typeof syncMeta>[0]);
+    assert.equal(result.status, "FAILED");
+
+    // Whatever they had served by the time the ad level threw, they must stop now.
+    const servedWhenSyncReturned = pagesServed;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    stillPaging = pagesServed > servedWhenSyncReturned;
+    assert.equal(stillPaging, false, `siblings kept paging after the sync returned (${servedWhenSyncReturned} → ${pagesServed})`);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("a successful sync does not reject anything on the way out", async () => {
+  /* The abort runs in a finally, so it fires after success too. By then all
+     three have settled and it must change nothing. */
+  const unhandled: unknown[] = [];
+  const onUnhandled = (reason: unknown) => unhandled.push(reason);
+  process.on("unhandledRejection", onUnhandled);
+  try {
+    const stub = metaStub({ campaign: [row({})], adset: [row({ adset_id: "s1" })], ad: [row({ ad_id: "a1" })] });
+    const result = await run(stub);
+    assert.equal(result.status, "SUCCESS");
+    assert.equal(result.rowsFetched, 3);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.deepEqual(unhandled, [], "aborting settled requests must not surface a rejection");
+  } finally {
+    process.off("unhandledRejection", onUnhandled);
+  }
+});
+
 test("one failing level fails the sync rather than reporting a partial account", async () => {
   /* Promise.all rejects on the first failure. Half an account's conversions
      silently stored would be worse than a run the owner can see failed. */

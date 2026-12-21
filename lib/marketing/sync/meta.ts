@@ -24,7 +24,18 @@ function friendlyMetaError(message: string): { message: string; error: string; m
 function reportedConversions(row: MetaInsightRow): number { return donationCountFromActions(row.actions); }
 function reportedConversionValue(row: MetaInsightRow): number { return donationValueFromActions(row.actions, row.action_values); }
 
-async function graphGetAll(path: string, token: string, proof: string | null, params: Record<string, string>): Promise<MetaInsightRow[]> {
+/**
+ * Reads every page of one Insights report.
+ *
+ * `cancel` belongs to the account, not to the page: the three reports are
+ * fetched together, and if one of them throws the other two have to stop. They
+ * were abandoned rather than stopped at first, so a failure mid-pagination
+ * left two loops paging on into the next account's sync, spending quota on
+ * rows nobody would read and breaking the three-requests-at-a-time ceiling the
+ * caller relies on. Each page still carries its own 60s timeout as well; the
+ * two signals are combined so whichever fires first ends the request.
+ */
+async function graphGetAll(path: string, token: string, proof: string | null, params: Record<string, string>, cancel: AbortSignal): Promise<MetaInsightRow[]> {
   const rows: MetaInsightRow[] = [];
   const url = new URL(`${BASE}/${path}`);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
@@ -32,9 +43,10 @@ async function graphGetAll(path: string, token: string, proof: string | null, pa
   if (proof) url.searchParams.set("appsecret_proof", proof);
   let next: string | null = url.toString();
   while (next) {
+    cancel.throwIfAborted();
     const pageUrl = new URL(next);
     if (proof && !pageUrl.searchParams.get("appsecret_proof")) pageUrl.searchParams.set("appsecret_proof", proof);
-    const res = await fetch(pageUrl.toString(), { cache: "no-store", signal: AbortSignal.timeout(60_000) });
+    const res = await fetch(pageUrl.toString(), { cache: "no-store", signal: AbortSignal.any([cancel, AbortSignal.timeout(60_000)]) });
     const data = (await res.json().catch(() => ({}))) as { data?: MetaInsightRow[]; paging?: { next?: string }; error?: { message?: string } };
     if (!res.ok) throw new Error(data.error?.message || `Meta API HTTP ${res.status}`);
     if (Array.isArray(data.data)) rows.push(...data.data);
@@ -89,22 +101,31 @@ export const syncMeta: SyncClient = async ({ connection, dateFrom, dateTo }): Pr
   if (!connection.accountId) missing.push("accountId");
   if (!connection.accessToken) missing.push("accessToken");
   if (missing.length > 0) return missingConfigResult(missing, "ناقص بيانات Meta  أكمل Ad Account ID و Access Token.");
+  /* The three levels are independent reports over the same window, so they are
+     fetched together rather than one after another. They used to run in
+     sequence, which made an account's sync as slow as the sum of all three:
+     the largest account here (809 ads) took 8m46s and the HTTP call that
+     started it had long since timed out. Asking for actions at all three
+     levels adds weight to two of them, and this is what pays for it.
+
+     The accounts themselves still run one at a time, so a sync holds three
+     Meta requests at once whatever the account count — but only because the
+     `finally` below stops the siblings of a report that throws. Promise.all
+     rejects on the first failure without cancelling anything, so without it
+     the two survivors would page on into the next account and the ceiling
+     would be a claim rather than a fact. Aborting after the fact is safe:
+     Promise.all has already attached handlers to all three, so the late
+     rejections are caught and discarded rather than going unhandled. */
+  const cancelSiblings = new AbortController();
   try {
     const account = cleanAccountId(connection.accountId!);
     const token = connection.accessToken!;
     const proof = proofForServerCalls(token, connection.appSecret);
-    /* The three levels are independent reports over the same window, so they
-       are fetched together rather than one after another. They used to run in
-       sequence, which made an account's sync as slow as the sum of all three:
-       the largest account here (809 ads) took 8m46s and the HTTP call that
-       started it had long since timed out. Asking for actions at all three
-       levels adds weight to two of them, and this is what pays for it. The
-       accounts themselves still run one at a time, which keeps the number of
-       concurrent Meta requests at three per sync whatever the account count. */
+    const insights = `${account}/insights`;
     const [campaignRows, adsetRows, adRows] = await Promise.all([
-      graphGetAll(`${account}/insights`, token, proof, baseParams(dateFrom, dateTo, "campaign")),
-      graphGetAll(`${account}/insights`, token, proof, baseParams(dateFrom, dateTo, "adset")),
-      graphGetAll(`${account}/insights`, token, proof, baseParams(dateFrom, dateTo, "ad")),
+      graphGetAll(insights, token, proof, baseParams(dateFrom, dateTo, "campaign"), cancelSiblings.signal),
+      graphGetAll(insights, token, proof, baseParams(dateFrom, dateTo, "adset"), cancelSiblings.signal),
+      graphGetAll(insights, token, proof, baseParams(dateFrom, dateTo, "ad"), cancelSiblings.signal),
     ]);
     const campaigns = campaignRows.map(toCampaign).filter(Boolean) as SyncCampaignSnapshot[];
     const adGroups = adsetRows.map(toAdGroup).filter(Boolean) as SyncAdGroupSnapshot[];
@@ -115,5 +136,8 @@ export const syncMeta: SyncClient = async ({ connection, dateFrom, dateTo }): Pr
     const raw = error instanceof Error ? error.message : "Meta API sync failed";
     const friendly = friendlyMetaError(raw);
     return { status: friendly.missing?.length ? "MISSING_CONFIG" : "FAILED", rowsFetched: 0, message: friendly.message, error: friendly.error, missingRequiredFields: friendly.missing };
+  } finally {
+    // After success this is a no-op: all three have already settled.
+    cancelSiblings.abort();
   }
 };
