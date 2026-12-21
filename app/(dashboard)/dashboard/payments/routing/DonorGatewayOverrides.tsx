@@ -14,6 +14,26 @@ const label = (c: Choice) => (c === "PAYFOR" ? "PayFor (Ziraat Katılım)" : c =
 const matchLabel = (m: MatchBy) => (m === "PHONE" ? dt("بالهاتف فقط") : m === "IP" ? dt("بالموقع (IP) فقط") : dt("بالهاتف أو الموقع (IP)"));
 const who = (d: Donor | undefined, id: string) => (d ? [d.name, d.email, d.phone].filter(Boolean).join(" · ") : id);
 
+/*
+ * Codes ICU still answers to but that must not be offered as a routing rule.
+ *
+ * The list below is built by asking Intl.DisplayNames about all 676 two-letter
+ * combinations, and ICU knows historical and reserved codes as well as current
+ * ones — under their MODERN names. So the dropdown showed "ألمانيا" twice (DD
+ * is East Germany), "اليمن" twice, "صربيا" three times, "روسيا" twice, and so
+ * on. Picking the wrong twin wrote a rule against a country code no donor's IP
+ * or phone will ever resolve to, and nothing said so: the rule simply never
+ * fired. Found on 2026-12-21.
+ *
+ * Withdrawn: countries that no longer exist, or whose code was replaced.
+ * Reserved: ICU exceptional reservations and groupings, not countries at all.
+ */
+const WITHDRAWN_CODES = [
+  "AN", "BU", "CS", "DD", "DY", "FX", "HV", "NH", "RH", "SU", "TP", "UK", "VD", "YD", "YU", "ZR",
+];
+const RESERVED_CODES = ["AC", "CP", "CQ", "DG", "EA", "EU", "EZ", "IC", "QO", "TA", "UN", "XA", "XB", "ZZ"];
+const NOT_A_ROUTING_TARGET = new Set([...WITHDRAWN_CODES, ...RESERVED_CODES]);
+
 function useCountryNames(): { list: Array<{ code: string; name: string }>; name: (c: string) => string } {
   return useMemo(() => {
     const lang = typeof document !== "undefined" ? document.documentElement.lang || "ar" : "ar";
@@ -24,10 +44,15 @@ function useCountryNames(): { list: Array<{ code: string; name: string }>; name:
     for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
       const code = String.fromCharCode(a, b);
       const n = names?.of(code);
-      if (n && n !== code && !["EU", "EZ", "UN", "QO", "XA", "XB", "ZZ"].includes(code)) list.push({ code, name: n });
+      if (n && n !== code && !NOT_A_ROUTING_TARGET.has(code)) list.push({ code, name: n });
     }
-    list.sort((x, y) => x.name.localeCompare(y.name, lang));
-    return { list, name };
+    /* A belt to the braces above: if ICU ever hands two live codes the same
+       name, keep the first and drop the duplicate rather than showing the admin
+       a choice they cannot tell apart. */
+    const seen = new Set<string>();
+    const unique = list.filter((entry) => (seen.has(entry.name) ? false : (seen.add(entry.name), true)));
+    unique.sort((x, y) => x.name.localeCompare(y.name, lang));
+    return { list: unique, name };
   }, []);
 }
 
@@ -39,6 +64,12 @@ export default function DonorGatewayOverrides() {
   const [target, setTarget] = useState<Donor | null>(null), [choice, setChoice] = useState<Choice>("PAYFOR"), [reason, setReason] = useState("");
   const [country, setCountry] = useState(""), [cChoice, setCChoice] = useState<Gateway>("PAYFOR"), [matchBy, setMatchBy] = useState<MatchBy>("ANY"), [cReason, setCReason] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
+  /* Until the first fetch returns, "no donors" and "no country rules" are not
+     facts, they are the empty arrays this component starts with. Showing them
+     as answers is how this page reported no transferred donors while twenty-four
+     were stored, and no country rules while the Saudi rule was routing live
+     traffic (2026-12-21). */
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -47,6 +78,7 @@ export default function DonorGatewayOverrides() {
       const data = (await r.json()) as { overrides: Override[]; countryRules: CountryRule[]; log: LogRow[]; donors: Donor[] };
       setOverrides(data.overrides); setRules(data.countryRules); setLog(data.log); setDonors(Object.fromEntries(data.donors.map((d) => [d.id, d])));
     } catch { setError(dt("تعذر تحميل تحويلات بوابة الدفع")); }
+    finally { setLoaded(true); }
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -101,7 +133,7 @@ export default function DonorGatewayOverrides() {
             <button type="button" onClick={() => setTarget(null)} className="rounded-lg border px-3 py-1.5 text-sm">{dt("إلغاء")}</button>
           </div>
         </div>)}
-      {overrides.length === 0 ? <p className="mt-2 text-sm text-slate-500">{dt("لا يوجد متبرعون محوَّلون")}</p> : (
+      {!loaded ? <p className="mt-2 text-sm text-slate-500">{dt("جارٍ التحميل…")}</p> : overrides.length === 0 ? <p className="mt-2 text-sm text-slate-500">{dt("لا يوجد متبرعون محوَّلون")}</p> : (
         <ul className="mt-2 space-y-1">{overrides.map((o) => (
           <li key={o.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-sm">
             <span>{who(donors[o.userId], o.userId)} ← <b>{label(o.gateway)}</b> · <span className="text-slate-500">{o.reason}</span></span>
@@ -123,7 +155,7 @@ export default function DonorGatewayOverrides() {
       <input className="mt-2 w-full rounded-lg border p-2 text-sm" placeholder={dt("سبب التحويل (إلزامي)")} value={cReason} maxLength={300} onChange={(e) => setCReason(e.target.value)} />
       <p className="mt-1 text-xs text-slate-500">{dt("التعرف بالموقع (IP) قد يضيف حتى ثانية لتحميل صفحة الدفع. التعرف بالهاتف لا يبطئها.")}</p>
       <button type="button" disabled={busy || !country || cReason.trim().length < 3} onClick={async () => { if (await post({ scope: "COUNTRY", country, matchBy, gateway: cChoice, reason: cReason.trim() })) { setCountry(""); setCReason(""); } }} className="mt-2 rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-bold text-white disabled:opacity-40">{dt("حفظ قاعدة الدولة")}</button>
-      {rules.length === 0 ? <p className="mt-2 text-sm text-slate-500">{dt("لا توجد قواعد دول")}</p> : (
+      {!loaded ? <p className="mt-2 text-sm text-slate-500">{dt("جارٍ التحميل…")}</p> : rules.length === 0 ? <p className="mt-2 text-sm text-slate-500">{dt("لا توجد قواعد دول")}</p> : (
         <ul className="mt-2 space-y-1">{rules.map((r) => (
           <li key={r.country} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-sm">
             <span>{countries.name(r.country)} ← <b>{label(r.gateway)}</b> · {matchLabel(r.matchBy)} · <span className="text-slate-500">{r.reason}</span></span>
@@ -131,7 +163,7 @@ export default function DonorGatewayOverrides() {
           </li>))}</ul>)}
 
       <h3 className="mt-5 text-sm font-bold">{dt("سجل التحويلات")}</h3>
-      {log.length === 0 ? <p className="text-sm text-slate-500">{dt("لا توجد تحويلات بعد")}</p> : (
+      {!loaded ? <p className="text-sm text-slate-500">{dt("جارٍ التحميل…")}</p> : log.length === 0 ? <p className="text-sm text-slate-500">{dt("لا توجد تحويلات بعد")}</p> : (
         <ul className="mt-1 space-y-1 text-xs text-slate-700">{log.slice(0, 30).map((l, i) => (
           <li key={i}>{new Date(l.at).toLocaleString(dashIntl("ar"), { timeZone: "Europe/Istanbul" })} · {l.scope === "COUNTRY" ? countries.name(l.country ?? "") : who(donors[l.userId ?? ""], l.userId ?? "")} · {label(l.from)} → {label(l.to)} · {l.reason} · {l.by}</li>))}</ul>)}
 

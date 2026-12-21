@@ -135,11 +135,21 @@ test("wiring: lazy fail-safe router hook, legacy Saudi only before the move, adm
   const a = fs.readFileSync("app/api/admin/donor-gateway-override/route.ts", "utf8");
   assert.equal((a.match(/requireAdminSession\(session\)/g) ?? []).length, 2);
   assert.match(a, /reason\.length < 3/); assert.match(a, /COUNTRY_GATEWAY_RULE/); assert.match(a, /DONOR_GATEWAY_OVERRIDE/);
-  /* The overrides moved out of site security to /dashboard/payments/routing, beside
-     the Saudi rule they interact with. Both must be on that page, and neither left
-     behind on the security page. */
+  /* The overrides moved out of site security to /dashboard/payments/routing. The
+     Saudi toggle that used to head that page is gone: a migration on 2026-11-17
+     moved its setting into the country rules and the router has ignored the
+     setting ever since, so the switch showed "off" while Saudi donors were being
+     routed, and turning it on did nothing. Its results panel stays, under the
+     rules that actually do the routing. */
   const routingPage = fs.readFileSync("app/(dashboard)/dashboard/payments/routing/page.tsx", "utf8");
-  assert.match(routingPage, /<SaudiRouting \/>\s*<DonorGatewayOverrides \/>/, "broadest rule first, then its exceptions");
+  assert.match(routingPage, /<DonorGatewayOverrides \/>\s*<SaudiPayforReport \/>/, "the rules, then what they did");
+  assert.doesNotMatch(routingPage, /SaudiRouting/, "the dead toggle must not come back");
+  assert.ok(!fs.existsSync("app/(dashboard)/dashboard/payments/routing/SaudiRouting.tsx"), "and its component is gone");
+  /* Nothing in the dashboard may write the setting the router ignores. */
+  for (const file of fs.readdirSync("app/(dashboard)/dashboard/payments/routing")) {
+    const body = fs.readFileSync(`app/(dashboard)/dashboard/payments/routing/${file}`, "utf8");
+    assert.doesNotMatch(body, /payforSaudiRoutingEnabled/, `${file} writes a setting the router ignores`);
+  }
   assert.doesNotMatch(fs.readFileSync("app/(dashboard)/dashboard/security/page.tsx", "utf8"), /DonorGatewayOverrides/, "not left behind on the security page");
   // Client-only for the same reason it always was: ICU country names and dates
   // differ between server and browser, and a server-drawn copy never matched.

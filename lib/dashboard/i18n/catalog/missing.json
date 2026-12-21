@@ -473,46 +473,6 @@
   ]
  },
  {
-  "ar": "PayFor متوقف عامًا، فلا أثر لهذا الإعداد حتى يُعاد تفعيله من صفحة الإعدادات.",
-  "missing": [
-   "en",
-   "tr"
-  ],
-  "sources": [
-   "app/(dashboard)/dashboard/payments/routing/SaudiRouting.tsx"
-  ]
- },
- {
-  "ar": "تعذّر تحميل الإعداد",
-  "missing": [
-   "en",
-   "tr"
-  ],
-  "sources": [
-   "app/(dashboard)/dashboard/payments/routing/SaudiRouting.tsx"
-  ]
- },
- {
-  "ar": "توجيه المدفوعات",
-  "missing": [
-   "en",
-   "tr"
-  ],
-  "sources": [
-   "app/(dashboard)/dashboard/payments/routing/page.tsx"
-  ]
- },
- {
-  "ar": "إلى أي بوابة يذهب كل متبرع. القواعد هنا تُطبّق بالترتيب: استثناء متبرع بعينه يسبق قاعدة الدولة، وقاعدة الدولة تسبق البوابة الرئيسية.",
-  "missing": [
-   "en",
-   "tr"
-  ],
-  "sources": [
-   "app/(dashboard)/dashboard/payments/routing/page.tsx"
-  ]
- },
- {
   "ar": "صيغة المفتاح غير صالحة (sk-… لـ OpenAI أو sk-ant-… لـ Claude). الصق المفتاح كاملًا دون مسافات.",
   "missing": [
    "en",

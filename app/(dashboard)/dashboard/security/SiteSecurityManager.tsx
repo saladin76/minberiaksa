@@ -95,9 +95,12 @@ export default function SiteSecurityManager() {
      console's header now, so neither is repeated here. */
   return (
     <div dir={dashDir()} className="space-y-5">
+      {/* This paragraph used to describe the visit log while sitting above the
+          rules form, and still said logging "starts once the feature ships".
+          It now says what this tab holds, in the order the tab holds it. */}
       <p className="text-sm leading-7 text-slate-600">
         {dt(
-          "سجل خاص بالإدارة يربط زيارات الأعضاء بعناوين IP. يبدأ التسجيل بعد نشر الميزة، وتُحفظ السجلات 90 يومًا. عدد الزيارات تقريبي لأن التسجيل يُجمع مرة كل دقيقة للعنوان والعضو.",
+          "قسمان: قواعد تمنع أو تسمح بالوصول للموقع كله، وسجل بزيارات الأعضاء وعناوين IP. السجل يُحفظ 90 يومًا، وعدد الزيارات تقريبي لأن التسجيل يُجمَّع مرة كل دقيقة لكل عنوان وعضو.",
         )}
       </p>
       <section className="rounded-xl border bg-white p-4">
@@ -348,8 +351,16 @@ export default function SiteSecurityManager() {
                   <td dir="ltr" className="p-2 font-mono">
                     {row.ip}
                   </td>
+                  {/* Unknown until a country rule is switched on: checkSiteAccess
+                      only geolocates when there is a rule to apply, so the cost of
+                      locating every visit is not paid for a column nobody filters on.
+                      Said plainly, or the empty column reads as broken geolocation. */}
                   <td className="p-2">
-                    {row.country ? names.of(row.country) : dt("غير معروف")}
+                    {row.country ? names.of(row.country) : (
+                      <span title={dt("لا يُحدَّد بلد الزائر إلا عند وجود قاعدة دولة مفعّلة، توفيرًا للتكلفة.")}>
+                        {dt("لم يُطلب")}
+                      </span>
+                    )}
                   </td>
                   <td className="p-2">
                     {new Date(row.lastSeenAt).toLocaleString(dashIntl("ar"), { timeZone: "Europe/Istanbul" })}

@@ -4,4 +4,4 @@
 import dynamic from "next/dynamic";
 const Placeholder = () => <div className="h-24 animate-pulse rounded-lg bg-slate-100" />;
 export const DonorGatewayOverrides = dynamic(() => import("./DonorGatewayOverrides"), { ssr: false, loading: Placeholder });
-export const SaudiRouting = dynamic(() => import("./SaudiRouting").then((m) => m.SaudiRouting), { ssr: false, loading: Placeholder });
+export const SaudiPayforReport = dynamic(() => import("./SaudiPayforReport").then((m) => m.SaudiPayforReport), { ssr: false, loading: Placeholder });

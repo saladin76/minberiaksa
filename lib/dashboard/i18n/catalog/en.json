@@ -10597,5 +10597,19 @@
   "المحظورون": "Blocked",
   "قواعد الوصول والسجل": "Access rules and log",
   "الأمان": "Security",
-  "كل ما يمكنه رفض تبرع أو زيارة، في مكان واحد: إيقاف الطوارئ، مفاتيح قنوات التبرع، حارس التبرعات، المتبرعون المحظورون، وقواعد الوصول.": "Everything that can refuse a donation or a visit, in one place: the emergency stop, the donation-channel switches, the donation guard, blocked donors, and the access rules."
+  "كل ما يمكنه رفض تبرع أو زيارة، في مكان واحد: إيقاف الطوارئ، مفاتيح قنوات التبرع، حارس التبرعات، المتبرعون المحظورون، وقواعد الوصول.": "Everything that can refuse a donation or a visit, in one place: the emergency stop, the donation-channel switches, the donation guard, blocked donors, and the access rules.",
+  "نتائج توجيه السعودية إلى PayFor — آخر 72 ساعة": "Saudi routing to PayFor — last 72 hours",
+  "نتائج قاعدة توجيه السعودية الموجودة أعلاه، مهما كان مصدرها. تشمل المحاولات الجديدة لمرة واحدة بالبطاقة فقط؛ الحالات غير المؤكدة لا تُحسب إيرادًا، والعمليات التاريخية لا تُنسب إليها.": "Results of whichever rule above is routing Saudi donors. New one-time card attempts only; unconfirmed cases are not counted as revenue, and historical transactions are not attributed to it.",
+  "لا توجد محاولات في آخر 72 ساعة. إما أن قاعدة التوجيه متوقفة، أو لم يتبرع أحد من السعودية بالبطاقة في هذه المدة.": "No attempts in the last 72 hours. Either the routing rule is off, or nobody gave by card from Saudi Arabia in that time.",
+  "منها {0} غيّرت بوابتها فعلاً؛ الباقي كان متجهًا إلى PayFor على أي حال.": "{0} of these actually changed gateway; the rest were heading to PayFor anyway.",
+  "توجيه المدفوعات": "Payment routing",
+  "إلى أي بوابة يذهب كل متبرع. القواعد تُطبَّق بالترتيب: استثناء متبرع بعينه يسبق قاعدة الدولة، وقاعدة الدولة تسبق البوابة الرئيسية.": "Which gateway each donor is sent to. Rules apply in order: a rule for one donor beats a country rule, and a country rule beats the main gateway.",
+  "البوابة الرئيسية نفسها، وتشغيل PayFor أو إيقافه، في": "The main gateway itself, and turning PayFor on or off, are in",
+  "إعدادات بوابات الدفع": "payment gateway settings",
+  ". إيقاف PayFor هناك يمنع كل التوجيه إليه من هنا.": ". Turning PayFor off there stops every route to it from here.",
+  "الدفع المباشر (2D) وبوابات الدفع الرئيسية في": "Direct payment (2D) and the main payment gateways are in",
+  "، وتوجيه المتبرعين بين البوابات في": ", and routing donors between gateways is in",
+  "قسمان: قواعد تمنع أو تسمح بالوصول للموقع كله، وسجل بزيارات الأعضاء وعناوين IP. السجل يُحفظ 90 يومًا، وعدد الزيارات تقريبي لأن التسجيل يُجمَّع مرة كل دقيقة لكل عنوان وعضو.": "Two parts: rules that block or allow access to the whole site, and a log of member visits with IP addresses. The log is kept for 90 days, and visit counts are approximate because logging is batched once a minute per address and member.",
+  "لا يُحدَّد بلد الزائر إلا عند وجود قاعدة دولة مفعّلة، توفيرًا للتكلفة.": "A visitor's country is only looked up when an active country rule needs it, to save the cost.",
+  "لم يُطلب": "Not looked up"
 }
