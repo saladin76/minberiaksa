@@ -3,8 +3,9 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/options";
 import { requireAdminOrDashboardPermission } from "@/lib/dashboard/api-auth";
 import { prisma } from "@/lib/prisma";
-import { PAID_DONATION_FILTER, donationRowUsdApprox } from "@/lib/dashboard/donation-usd-revenue";
+import { PAID_DONATION_FILTER, donationRowUsdApprox, donationUsdSumFallback } from "@/lib/dashboard/donation-usd-revenue";
 import { rawCommand } from "@/lib/prisma-raw-command";
+import { numberParam } from "@/lib/marketing/query-params";
 
 export const dynamic = "force-dynamic";
 
@@ -48,11 +49,6 @@ function readString(value: unknown): string | null {
 
 function normalize(value: unknown) {
   return readString(value)?.trim().toLowerCase() || null;
-}
-
-function numberParam(request: NextRequest, key: string, fallback: number, min: number, max: number) {
-  const raw = Number(request.nextUrl.searchParams.get(key));
-  return Number.isFinite(raw) ? Math.max(min, Math.min(max, Math.floor(raw))) : fallback;
 }
 
 function dateKey(date: Date) {
@@ -146,14 +142,26 @@ export async function GET(request: NextRequest) {
   from.setDate(from.getDate() - days + 1);
   from.setHours(0, 0, 0, 0);
 
-  const [metrics, donations] = await Promise.all([
+  const siteWhere = { createdAt: { gte: from, lte: to }, ...PAID_DONATION_FILTER };
+
+  /* MATCHING_SAMPLE caps the rows carried in memory for the per-campaign
+     matching below, which walks every donation against every metric. The site's
+     own totals must NOT come from that sample: at 90 days the window can hold
+     more donations than the cap, and a total quietly computed from the newest
+     5,000 would understate the charity's own income on the very screen built to
+     check its figures (vercel[bot] on PR #437). They are counted in the
+     database instead, over the whole window. */
+  const MATCHING_SAMPLE = 5000;
+  const [metrics, donations, siteDonationCount, siteRevenue] = await Promise.all([
     platformMetrics(days, platform),
     prisma.donation.findMany({
-      where: { createdAt: { gte: from, lte: to }, ...PAID_DONATION_FILTER },
+      where: siteWhere,
       select: { id: true, amount: true, amountUSD: true, totalAmount: true, currency: true, createdAt: true, attribution: true },
       orderBy: { createdAt: "desc" },
-      take: 5000,
+      take: MATCHING_SAMPLE,
     }),
+    prisma.donation.count({ where: siteWhere }),
+    donationUsdSumFallback(siteWhere),
   ]);
 
   const rows = metrics.map((metric, index) => {
@@ -221,6 +229,29 @@ export async function GET(request: NextRequest) {
     ok: true,
     range: { from: dateKey(from), to: dateKey(to), days },
     platform,
+    /* Whether there is anything to compare against, said plainly. This page
+       exists to answer "does the platform see what the site sees", and it can
+       only answer that when a platform connection has been set up and synced.
+       Without one it has to say so, not show a table of zeros. */
+    platformData: {
+      available: metrics.length > 0,
+      metricRows: metrics.length,
+      reason: metrics.length > 0 ? null : "NO_PLATFORM_METRICS",
+      noticeAr: metrics.length > 0
+        ? null
+        : "لا توجد بيانات من المنصات لهذه الفترة، فلا يمكن المقارنة. اربط حساب الإعلانات من صفحة اتصالات المنصات ثم شغّل المزامنة. أرقام الموقع أدناه صحيحة ومستقلة عن ذلك.",
+    },
+    /* The site's side, counted in the database over the whole window, true
+       whether or not the platform side exists. `matchingSampleTruncated` warns
+       that the per-campaign rows below were matched against the newest
+       MATCHING_SAMPLE donations only, so those can understate while these
+       totals stay exact. */
+    site: {
+      donations: siteDonationCount,
+      revenue: siteRevenue,
+      matchingSample: donations.length,
+      matchingSampleTruncated: siteDonationCount > donations.length,
+    },
     summary: {
       ...summary,
       platformRoas: summary.spend > 0 ? summary.platformRevenue / summary.spend : 0,

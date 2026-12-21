@@ -5,6 +5,7 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/options";
 import { requireAdminOrDashboardPermission } from "@/lib/dashboard/api-auth";
 import { prisma } from "@/lib/prisma";
 import { firstBatch, rawCommand } from "@/lib/prisma-raw-command";
+import { numberParam } from "@/lib/marketing/query-params";
 
 export const dynamic = "force-dynamic";
 
@@ -107,11 +108,6 @@ function normalizeMetric(input: JsonMap) {
     updatedAt: new Date(),
   };
   return document;
-}
-
-function numberParam(request: NextRequest, key: string, fallback: number, min: number, max: number) {
-  const raw = Number(request.nextUrl.searchParams.get(key));
-  return Number.isFinite(raw) ? Math.max(min, Math.min(max, Math.floor(raw))) : fallback;
 }
 
 export async function GET(request: NextRequest) {

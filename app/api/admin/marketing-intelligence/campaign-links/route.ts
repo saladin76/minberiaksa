@@ -16,13 +16,10 @@ import {
 } from "@/lib/marketing/campaign-links/campaign-link-registry-service";
 import { prisma } from "@/lib/prisma";
 import { rawCommand } from "@/lib/prisma-raw-command";
+import { numberParam } from "@/lib/marketing/query-params";
 
 export const dynamic = "force-dynamic";
 
-function numberParam(request: NextRequest, key: string, fallback: number, min: number, max: number) {
-  const raw = Number(request.nextUrl.searchParams.get(key));
-  return Number.isFinite(raw) ? Math.max(min, Math.min(max, Math.floor(raw))) : fallback;
-}
 function jsonNoStore(body: unknown, init: ResponseInit = {}) {
   const headers = new Headers(init.headers);
   headers.set("Cache-Control", "no-store");
