@@ -52,10 +52,22 @@ export async function GET(request: NextRequest) {
   const ok = results.some((item) => item.ok);
   const rowsFetched = results.flatMap((item) => item.results).reduce((sum, item) => sum + (item.rowsFetched || 0), 0);
 
+  /* A platform that threw must not be answered with 200. This route caught
+     every platform's error, reported `ok: false` in the body and returned 200
+     anyway, so scripts/vps-cron-run.sh  which logs the body only on a non-2xx
+     and judges the run by the status code  wrote "HTTP 200" every three hours
+     while Meta had been failing on its first insert since the schedule was
+     written. A platform with nothing configured still answers `not_implemented`
+     and is not a failure: there is simply nothing to do. */
+  const broken = results.filter((item) => item.status === "failed");
+
   return NextResponse.json({
     ok,
     range: { from: day(from), to: day(to), days: 7 },
     rowsFetched,
     results,
-  }, { headers: { "Cache-Control": "no-store" } });
+  }, {
+    status: broken.length ? 500 : 200,
+    headers: { "Cache-Control": "no-store" },
+  });
 }
