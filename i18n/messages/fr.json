@@ -3694,7 +3694,7 @@
     "plan_custom": "Choisir moi-même les jours sur le calendrier",
     "daysCount": "{count, plural, one {# jour} other {# jours}}",
     "amountTitle": "Montant quotidien",
-    "otherAmount": "Autre montant (USD)",
+    "otherAmount": "Autre montant",
     "doubleTitle": "Doublez pendant les dix dernières nuits",
     "doubleHint": "Le double du montant quotidien du 21 au 30 Ramadan",
     "calendarTitle": "Calendrier du Ramadan {year}",
@@ -3756,7 +3756,9 @@
     "failedBody": "La banque n'a pas confirmé la carte et rien n'a été débité. Vous pouvez réessayer.",
     "failedCta": "Réessayer",
     "existingPlanTitle": "Vous avez déjà un plan de Ramadan actif",
-    "existingPlanBody": "Votre plan est de {total} réparti sur {days} jours. Vous pouvez le consulter et le modifier depuis votre compte."
+    "existingPlanBody": "Votre plan est de {total} réparti sur {days} jours. Vous pouvez le consulter et le modifier depuis votre compte.",
+    "rDoubleNote": "{plain} days at {daily}, and {doubled} of the last ten at {doubledAmount}",
+    "rDoubleNoteAll": "All {doubled} days fall in the last ten, at {doubledAmount} each"
   },
   "giftPage": {
     "metaTitle": "Offrez une aumône à une personne que vous aimez",

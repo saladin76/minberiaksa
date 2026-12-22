@@ -3692,7 +3692,7 @@
     "plan_custom": "أختار الأيام بنفسي من التقويم",
     "daysCount": "{count, plural, one {يوم واحد} two {يومان} few {# أيام} many {# يومًا} other {# يوم}}",
     "amountTitle": "المبلغ اليومي",
-    "otherAmount": "مبلغ آخر (دولار)",
+    "otherAmount": "مبلغ آخر",
     "doubleTitle": "مضاعفة المبلغ في العشر الأواخر",
     "doubleHint": "يُصرف ضعف المبلغ اليومي من 21 إلى 30 رمضان",
     "calendarTitle": "تقويم رمضان {year}",
@@ -3754,7 +3754,9 @@
     "failedBody": "لم يؤكد البنك البطاقة، ولم يُخصم شيء. يمكنك المحاولة مرة أخرى.",
     "failedCta": "المحاولة مرة أخرى",
     "existingPlanTitle": "لديك بالفعل جدولة رمضان نشطة",
-    "existingPlanBody": "جدولتك بقيمة {total} على مدى {days} يومًا. يمكنك مراجعتها وتعديلها من حسابك."
+    "existingPlanBody": "جدولتك بقيمة {total} على مدى {days} يومًا. يمكنك مراجعتها وتعديلها من حسابك.",
+    "rDoubleNote": "{plain} يومًا بـ{daily}، و{doubled} من العشر الأواخر بـ{doubledAmount}",
+    "rDoubleNoteAll": "الأيام {doubled} كلها من العشر الأواخر، بـ{doubledAmount} لكل يوم"
   },
   "giftPage": {
     "metaTitle": "أهدِ صدقة لمن تحب",

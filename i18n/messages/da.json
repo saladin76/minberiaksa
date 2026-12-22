@@ -2618,7 +2618,7 @@
     "plan_custom": "Choose the days myself on the calendar",
     "daysCount": "{count, plural, one {# day} other {# days}}",
     "amountTitle": "Daily amount",
-    "otherAmount": "Other amount (USD)",
+    "otherAmount": "Other amount",
     "doubleTitle": "Double it in the last ten nights",
     "doubleHint": "Twice the daily amount from 21 to 30 Ramadan",
     "calendarTitle": "Ramadan {year} calendar",
@@ -2680,7 +2680,9 @@
     "failedBody": "The bank did not confirm the card and nothing was charged. You can try again.",
     "failedCta": "Try again",
     "existingPlanTitle": "Du har allerede en aktiv ramadan-plan",
-    "existingPlanBody": "Din plan er på {total} fordelt over {days} dage. Du kan se og ændre den fra din konto."
+    "existingPlanBody": "Din plan er på {total} fordelt over {days} dage. Du kan se og ændre den fra din konto.",
+    "rDoubleNote": "{plain} days at {daily}, and {doubled} of the last ten at {doubledAmount}",
+    "rDoubleNoteAll": "All {doubled} days fall in the last ten, at {doubledAmount} each"
   },
   "giftPage": {
     "metaTitle": "Gift a charity to someone you love",

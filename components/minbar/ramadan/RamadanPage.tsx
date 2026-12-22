@@ -8,7 +8,7 @@ import { withLatn } from "@/lib/i18n/latn";
 import { ZONE_CITIES } from "@/lib/donations/ramadan-schedule";
 import { useMinbarMoney } from "@/hooks/useMinbarMoney";
 
-type Settings = { amounts: number[]; doubleLast10: boolean; startDate: string; hijriYear: number; startConfirmed: boolean };
+type Settings = { amounts: number[]; byCurrency: Record<string, number[]>; doubleLast10: boolean; startDate: string; hijriYear: number; startConfirmed: boolean };
 type Project = { id: string; title: string; note: string };
 type PlanKey = "all" | "fridays" | "last10" | "witr";
 type Draft = { step: number; plans: PlanKey[]; picked: number[] | null; amount: number; customAmount: string; doubleLast10: boolean; overrides: Record<number, number>; projectIds: string[]; intent: "self" | "parents" | "other"; onBehalf: string; slot: "fajr" | "maghrib"; remind: boolean };
@@ -33,6 +33,9 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
   const [draft, setDraft] = useState<Draft>({ step: 1, plans: [], picked: null, amount: settings.amounts[1] ?? settings.amounts[0] ?? 50, customAmount: "", doubleLast10: settings.doubleLast10, overrides: {}, projectIds: projects[0] ? [projects[0].id] : [], intent: "parents", onBehalf: "", slot: "maghrib", remind: true });
   const [existingPlan, setExistingPlan] = useState<{ total: number; daysCount: number } | null | undefined>(signedIn ? undefined : null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
+  /* Set once the reader picks a daily amount or types one, so the opening
+     default below stops moving under them when the rates land. */
+  const [amountTouched, setAmountTouched] = useState(false);
   const [sheet, setSheet] = useState<{ day: number; amount: number } | null>(null);
   const [cards, setCards] = useState<SavedCardOption[]>([]), [cardId, setCardId] = useState(""), [number, setNumber] = useState(""), [expiry, setExpiry] = useState(""), [holder, setHolder] = useState(""), [cvc, setCvc] = useState(""), [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [done, setDone] = useState<"success" | "failed" | null>(null);
@@ -82,7 +85,43 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
   // Owner, 2026-12-11: amounts must follow the visitor's chosen currency, like everywhere else on
   // the site  the stored numbers are USD; this hook converts and formats them (and sidesteps the
   // bidi bug a plain Intl currency formatter has in Arabic, "US$" reading as "$US").
-  const { format: money } = useMinbarMoney();
+  const { format: money, formatLocal, code: currencyCode, rate } = useMinbarMoney();
+  /* The daily-amount chips, the same way a project's donate card builds its
+     own (`useProjectPricing`): when an admin has set amounts for the visitor's
+     currency those are shown exactly as entered, and the chip still carries
+     the USD figure, so everything downstream  the calendar, the total, the
+     consent line and what is charged  stays in USD and nothing else changes.
+     With no amounts for that currency this is the old behaviour: the USD list,
+     converted. */
+  const amountChips = useMemo(() => {
+    const local = settings.byCurrency?.[currencyCode];
+    if (local?.length && rate && rate > 0) return local.map((value) => ({ usd: value / rate, label: formatLocal(value) }));
+    return settings.amounts.map((value) => ({ usd: value, label: money(value) }));
+  }, [settings.byCurrency, settings.amounts, currencyCode, rate, formatLocal, money]);
+  /* Two chips can round to the same USD figure; compare on the chip the reader
+     actually pressed rather than on a re-derived number. */
+  const sameAmount = (a: number, b: number) => Math.abs(a - b) < 0.005;
+  /* The opening daily amount is the second chip, as it has always been. It
+     can only be resolved once the rates have arrived, and only while the
+     reader has not chosen one themselves  otherwise, with per-currency
+     amounts set, the page would open on a figure that is on no chip. */
+  useEffect(() => {
+    if (amountTouched || !amountChips.length) return;
+    const opening = amountChips[1] ?? amountChips[0];
+    if (opening && !sameAmount(draft.amount, opening.usd)) setDraft((d) => ({ ...d, amount: opening.usd, customAmount: "" }));
+    // `draft.amount` is deliberately not a dependency: this sets it, and
+    // reacting to it would fight the reader's own choice.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [amountChips, amountTouched]);
+  /* The total is not days  the daily amount whenever the last ten nights are
+     doubled: 30 days at 50 comes to 2,000, not 1,500. The summary used to show
+     only the two figures and leave the reader to find the difference, which
+     reads as an error on a page that is asking for a card. This says it. */
+  const doubledDays = sorted.filter((n) => n >= 21 && draft.overrides[n] == null).length;
+  const plainDays = sorted.length - doubledDays;
+  const doubleNote = draft.doubleLast10 && settings.doubleLast10 && doubledDays > 0
+    ? t(plainDays > 0 ? "rDoubleNote" : "rDoubleNoteAll", { plain: plainDays, daily: money(perDay), doubled: doubledDays, doubledAmount: money(perDay * 2) })
+    : "";
   const city = (ZONE_CITIES[tz] && locale === "ar") ? ZONE_CITIES[tz].cityAr : tz.split("/").pop()!.replace(/_/g, " ");
   const chosen = projects.filter((p) => draft.projectIds.includes(p.id));
 
@@ -258,8 +297,8 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
             <section style={section}>
               <h2 style={{ ...h2, marginBottom: 16 }}>{num("02")}{t("amountTitle")}</h2>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-                {settings.amounts.map((v) => <button key={v} type="button" aria-pressed={!draft.customAmount && draft.amount === v} onClick={() => set({ amount: v, customAmount: "" })} style={{ ...chip(!draft.customAmount && draft.amount === v), minWidth: 96, minHeight: 56, padding: "0 18px" }}>{money(v)}</button>)}
-                <label style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 56, padding: "0 16px", borderRadius: 14, border: `1.5px solid ${LINE}`, background: "#FCFAF5", color: MUTED }}>{t("otherAmount")}<input type="number" min={1} inputMode="numeric" value={draft.customAmount} onChange={(e) => set({ customAmount: e.target.value.replace(/\D/g, "") })} aria-label={t("otherAmount")} style={{ width: 90, border: 0, background: "transparent", font: "inherit", fontSize: 18, fontWeight: 800, color: INK, outline: "none" }} /></label>
+                {amountChips.map((c) => <button key={c.label} type="button" aria-pressed={!draft.customAmount && sameAmount(draft.amount, c.usd)} onClick={() => { setAmountTouched(true); set({ amount: c.usd, customAmount: "" }); }} style={{ ...chip(!draft.customAmount && sameAmount(draft.amount, c.usd)), minWidth: 96, minHeight: 56, padding: "0 18px" }}>{c.label}</button>)}
+                <label style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 56, padding: "0 16px", borderRadius: 14, border: `1.5px solid ${LINE}`, background: "#FCFAF5", color: MUTED }}>{t("otherAmount")}<input type="number" min={1} inputMode="numeric" value={draft.customAmount} onChange={(e) => { setAmountTouched(true); set({ customAmount: e.target.value.replace(/\D/g, "") }); }} aria-label={t("otherAmount")} style={{ width: 90, border: 0, background: "transparent", font: "inherit", fontSize: 18, fontWeight: 800, color: INK, outline: "none" }} /></label>
               </div>
               {settings.doubleLast10 ? <label style={{ marginTop: 16, display: "flex", alignItems: "center", gap: 14, padding: "14px 16px", borderRadius: 16, background: "#FBEEDC", border: "1px solid #E9CFA3", cursor: "pointer" }}>
                 <input type="checkbox" checked={draft.doubleLast10} onChange={(e) => set({ doubleLast10: e.target.checked })} style={{ width: 22, height: 22, accentColor: GOLD }} />
@@ -341,6 +380,7 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
               <div style={{ padding: 18, borderRadius: 16, background: "linear-gradient(135deg, #F6D08B, #CD8B2B)", color: "#2A1E05" }}>
                 <span style={{ fontSize: 13, fontWeight: 700 }}>{t("totalLabel")}</span>
                 <b style={{ display: "block", marginTop: 4, fontSize: 40, lineHeight: 1.05 }}>{money(total)}</b>
+                {doubleNote ? <span style={{ display: "block", marginTop: 6, fontSize: 12.5, lineHeight: 1.5, color: "#4A3608" }}>{doubleNote}</span> : null}
               </div>
               <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "auto 1fr", gap: "8px 14px", fontSize: 14 }}>
                 <dt style={{ color: "#EBCFB9" }}>{t("firstCharge")}</dt><dd style={{ margin: 0, fontWeight: 700 }}>{sorted.length ? `${t("dayTitle", { day: sorted[0] })} · ${days[sorted[0] - 1].label}` : "—"}</dd>
@@ -408,10 +448,10 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
           <button type="button" onClick={() => set({ picked: [...selected], step: 2 })} style={{ minHeight: 52, borderRadius: 14, border: `1.5px dashed ${GOLD}`, background: "transparent", color: "#7A4A0E", font: "inherit", fontWeight: 800, cursor: "pointer" }}>{t("plan_custom")}</button>
           <h2 style={{ margin: "6px 0 0", fontSize: 18, fontWeight: 900 }}>{t("amountTitle")}</h2>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
-            {settings.amounts.map((v) => <button key={v} type="button" aria-pressed={!draft.customAmount && draft.amount === v} onClick={() => set({ amount: v, customAmount: "" })} style={chip(!draft.customAmount && draft.amount === v)}>{money(v)}</button>)}
+            {amountChips.map((c) => <button key={c.label} type="button" aria-pressed={!draft.customAmount && sameAmount(draft.amount, c.usd)} onClick={() => { setAmountTouched(true); set({ amount: c.usd, customAmount: "" }); }} style={chip(!draft.customAmount && sameAmount(draft.amount, c.usd))}>{c.label}</button>)}
           </div>
           <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: 52, padding: "0 14px", borderRadius: 14, border: `1.5px solid ${LINE}`, background: "#fff", color: MUTED }}>
-            {t("otherAmount")}<input type="number" min={1} inputMode="numeric" value={draft.customAmount} onChange={(e) => set({ customAmount: e.target.value.replace(/\D/g, "") })} aria-label={t("otherAmount")} style={{ width: 90, border: 0, background: "transparent", font: "inherit", fontSize: 17, fontWeight: 800, color: INK, textAlign: "end", outline: "none" }} />
+            {t("otherAmount")}<input type="number" min={1} inputMode="numeric" value={draft.customAmount} onChange={(e) => { setAmountTouched(true); set({ customAmount: e.target.value.replace(/\D/g, "") }); }} aria-label={t("otherAmount")} style={{ width: 90, border: 0, background: "transparent", font: "inherit", fontSize: 17, fontWeight: 800, color: INK, textAlign: "end", outline: "none" }} />
           </label>
           {settings.doubleLast10 ? <label style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 14, background: "#FBEEDC", border: "1px solid #E9CFA3", cursor: "pointer" }}>
             <input type="checkbox" checked={draft.doubleLast10} onChange={(e) => set({ doubleLast10: e.target.checked })} style={{ width: 22, height: 22, accentColor: GOLD }} />
