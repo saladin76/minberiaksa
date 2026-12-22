@@ -134,6 +134,33 @@ const TEXT_PATTERNS: Array<{ pattern: RegExp; key: PaymentErrorKey }> = [
   { pattern: /not[_\s]*authenticated|hce\s*do[ğg]rulama|pin\s*deneme|g[üu]venli\s*olmayan\s*pin/i, key: "authenticationFailed" },
   { pattern: /kay[ıi]p\s*kart|[çc]al[ıi]nt[ıi]\s*kart/i, key: "lostOrStolen" },
   { pattern: /karta\s*[iı]zin\s*verilmeyen|onaylanmad[ıi]/i, key: "doNotHonor" },
+  /*
+   * From the live failures of 21–22 December 2026. Eight of the seventeen
+   * distinct reasons the banks actually sent fell through to `generic`, which
+   * is $3,466 of the $7,988 refused over those two days — and `generic` is
+   * `retryableSameCard: true`, so every one of them told the donor to try the
+   * same card again. The largest single reason, "Transaction not permitted to
+   * card" at $2,520, says precisely that the card will not do this.
+   *
+   * Albaraka sends the English wording for several declines whose Turkish twin
+   * was already matched above; the pair is kept together so both read alike.
+   */
+  // "Karta Izin Verilmeyen Islem" in English. The issuer bars this transaction
+  // on this card, so another card is the only thing that can work.
+  { pattern: /transaction\s*not\s*permitted\s*to\s*card|not\s*permitted\s*to\s*card/i, key: "doNotHonor" },
+  { pattern: /transaction\s*not\s*supported|blocked\s*by\s*issuer|issuer\s*blocked/i, key: "doNotHonor" },
+  { pattern: /transaction[_\s]*rejected/i, key: "doNotHonor" },
+  { pattern: /ge[çc]ersiz\s*i[şs]lem/i, key: "doNotHonor" },
+  // "Güvenlik İhlali" — the bank's own security block, not our fraud guard.
+  { pattern: /g[üu]venlik\s*[iı]hlali/i, key: "doNotHonor" },
+  // "Ecom Yetki Kapalı": the card is not switched on for online purchases at
+  // all. Retrying is futile until the donor's bank enables it.
+  { pattern: /ecom\s*yetki|e-?ticaret\s*yetki|online\s*transaction.*not\s*(allowed|enabled)/i, key: "doNotHonor" },
+  // The 3-D Secure enrollment step itself, before the donor could authenticate.
+  { pattern: /enrollment\s*step\s*fail|user\s*enrollment\s*fail/i, key: "authenticationFailed" },
+  // "İşyeri/Terminal hatası" — merchant or terminal error. This one is OUR
+  // side, and it is transient, so the same card is the right next try.
+  { pattern: /i[şs]yeri\s*\/?\s*terminal|terminal\s*hatas[ıi]|merchant\s*(error|configuration)/i, key: "processingError" },
   // Stripe decline codes (and the prose Stripe shows for each)
   { pattern: /insufficient[_\s]*funds|insufficient[_\s]*balance|رصيد\s*غير\s*كاف/i, key: "insufficientFunds" },
   { pattern: /expired[_\s]*card|card[_\s]*expired|carte\s+expirée|بطاقة\s*منتهية/i, key: "expiredCard" },
