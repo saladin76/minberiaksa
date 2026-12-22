@@ -4,7 +4,7 @@ import "server-only";
 
 import { describeVideoSource } from "@/lib/content/video-platform";
 import { prisma } from "@/lib/prisma";
-import { CATEGORY_ACTIVE_OR_UNSET, NOT_SOFT_DELETED } from "@/lib/campaign/soft-delete-filter";
+import { CATEGORY_ACTIVE_OR_UNSET, NOT_SOFT_DELETED, NOT_UNLISTED } from "@/lib/campaign/soft-delete-filter";
 import { pickTranslation, translationLocaleWhere } from "@/lib/i18n/translation-fallback";
 import { whereByIdOrAnyLocaleSlug } from "@/lib/slug";
 import { FUNDRAISING_SHARES, cardShareCounts, parseSuggestedShareCounts } from "@/lib/campaign/campaign-modes";
@@ -177,12 +177,15 @@ function selectFor(locale: string) {
  */
 async function readPublishedCampaignRows(
   locale: string,
-  options: { categoryId?: string; limit?: number } = {},
+  options: { categoryId?: string; limit?: number; includeUnlisted?: boolean } = {},
 ): Promise<CampaignRow[]> {
   const baseWhere: Prisma.CampaignWhereInput = {
     AND: [
       { isActive: true },
       NOT_SOFT_DELETED,
+      /* Projects written for a page of their own stay out of the catalogue,
+         but must still be found where a page or a basket row names one. */
+      ...(options.includeUnlisted ? [] : [NOT_UNLISTED]),
       ...(options.categoryId ? [{ categoryIds: { has: options.categoryId } }] : []),
     ],
   };
@@ -309,11 +312,11 @@ const publishedRowsCache = new Map<string, { expires: number; rows: Promise<Camp
 export function clearPublishedCampaignCache(): void { publishedRowsCache.clear(); }
 async function findPublishedCampaignRows(
   locale: string,
-  options: { categoryId?: string; limit?: number } = {},
+  options: { categoryId?: string; limit?: number; includeUnlisted?: boolean } = {},
 ): Promise<CampaignRow[]> {
   // Only the production server shares the list; tests and development always read fresh.
   if (!(typeof process !== "undefined" && process.env?.NODE_ENV === "production")) return readPublishedCampaignRows(locale, options);
-  const key = JSON.stringify([locale, options.categoryId ?? null, options.limit ?? null]);
+  const key = JSON.stringify([locale, options.categoryId ?? null, options.limit ?? null, options.includeUnlisted === true]);
   const now = Date.now();
   const hit = publishedRowsCache.get(key);
   if (hit && hit.expires > now) return [...(await hit.rows)];
@@ -402,8 +405,16 @@ function toProject(row: CampaignRow, locale: string, detail = false): MinbarProj
  * Every published project, ordered the way the design lists them: prioritised
  * campaigns first (ascending priority), then newest.
  */
-export async function listProjects(locale: string, limit?: number): Promise<MinbarProject[]> {
-  const rows = await findPublishedCampaignRows(locale, { limit });
+/**
+ * The published projects. By default the catalogue: what people browse.
+ *
+ * `includeUnlisted` adds the projects the team writes for a page of their own.
+ * Pass it wherever a project is looked up BY NAME rather than browsed - the
+ * Ramadan pages, the basket and the checkout - because leaving it off there
+ * would drop a donor's line.
+ */
+export async function listProjects(locale: string, limit?: number, options: { includeUnlisted?: boolean } = {}): Promise<MinbarProject[]> {
+  const rows = await findPublishedCampaignRows(locale, { limit, ...options });
   return rows.map((row) => toProject(row, locale));
 }
 
@@ -465,7 +476,7 @@ export type ProjectCategoryRef = { id: string; categories: Array<{ id: string }>
  */
 async function readProjectCategoryIndex(): Promise<ProjectCategoryRef[]> {
   const rows = await prisma.campaign.findMany({
-    where: { AND: [{ isActive: true }, NOT_SOFT_DELETED] },
+    where: { AND: [{ isActive: true }, NOT_SOFT_DELETED, NOT_UNLISTED] },
     select: { id: true, categories: { select: { id: true, isActive: true } } },
   });
   return rows.map((row) => ({

@@ -80,7 +80,7 @@ async function readCategories(locale: string): Promise<MinbarCategory[]> {
       description: t?.description || row.description || "",
       image: row.image || row.heroImage || "",
       icon: row.icon ?? "",
-      projectCount: counts.get(row.id)?.published ?? 0,
+      projectCount: counts.get(row.id)?.listed ?? 0,
       order: row.order,
     };
   });

@@ -39,7 +39,8 @@ export default async function RamadanSchedule({ params }: Props) {
   const [settings, session] = await Promise.all([publicRamadanSettings(), getServerSession(authOptions)]);
   const admin = (session?.user as { role?: string } | undefined)?.role === "ADMIN";
   if (!settings.enabled && !admin) notFound();
-  const published = await listProjects(locale);
+  // This page names its projects, and the team writes some of them for it alone.
+  const published = await listProjects(locale, undefined, { includeUnlisted: true });
   const byId = new Map(published.map((p) => [p.id.toLowerCase(), p]));
   const projects = settings.projectIds.map((id) => byId.get(id.toLowerCase())).filter((p): p is NonNullable<typeof p> => Boolean(p))
     .map((p) => ({ id: p.id, title: p.title, note: (p.text || "").slice(0, 90) }));

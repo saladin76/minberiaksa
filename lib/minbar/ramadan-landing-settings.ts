@@ -27,6 +27,14 @@ export type RamadanLandingRegion = "quds" | "gaza" | "both";
 export type RamadanLandingProjectLink = {
   projectId: string;
   region: RamadanLandingRegion;
+  /**
+   * The card this project shares with others, as the team types it: the name
+   * the card carries ("السلة الرمضانية"). Three projects given the same name
+   * become one card with a Jerusalem / Gaza / both selector, each region
+   * keeping its own price, badge and button. Empty means a card of its own,
+   * which is how every project linked before this existed behaves.
+   */
+  group?: string;
 };
 
 export type RamadanLandingDoor = {

@@ -258,7 +258,7 @@ export async function getSuperCategory(
     linked.has("PLAYLIST") || row.blocks.some((b) => b.kind === "PLAYLIST_EPISODES" && b.refId);
 
   const [campaigns, posts, videos, playlists, courses, reports, booklets] = await Promise.all([
-    linked.has("CAMPAIGN") ? listProjects(locale) : Promise.resolve([] as MinbarProject[]),
+    linked.has("CAMPAIGN") ? listProjects(locale, undefined, { includeUnlisted: true }) : Promise.resolve([] as MinbarProject[]),
     linked.has("POST")
       ? listArticles({ locale, take: 60 }).then((r) => r.items)
       : Promise.resolve([] as MinbarArticle[]),

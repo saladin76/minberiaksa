@@ -73,7 +73,7 @@ export async function GET(
       return NextResponse.json({
         ...category,
         isActive,
-        campaignCount: counts?.published,
+        campaignCount: counts?.listed,
         archivedCampaignCount: counts?.archived,
         linkedCampaignCount: counts?.total
       });
@@ -90,7 +90,7 @@ export async function GET(
       icon: category.icon,
       order: category.order,
       isActive,
-      campaignCount: counts?.published,
+      campaignCount: counts?.listed,
         archivedCampaignCount: counts?.archived,
         linkedCampaignCount: counts?.total
     });

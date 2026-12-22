@@ -4043,6 +4043,10 @@
     "statFitr": "Penerima manfaat Zakat Fitrah",
     "closingTitle": "Jadikan Ramadan Anda sebagai minbar untuk Al-Quds",
     "closingSubtitle": "Mari menjadi minbar untuk Al-Quds",
-    "closingCta": "Mulai berdonasi"
+    "closingCta": "Mulai berdonasi",
+    "chooseRegion": "Choose where your gift goes",
+    "donateQuds": "Give to Jerusalem",
+    "donateGaza": "Give to Gaza",
+    "donateBoth": "Give to both"
   }
 }
