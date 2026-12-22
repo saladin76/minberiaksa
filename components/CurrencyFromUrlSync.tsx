@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Cookies from "js-cookie";
-import { CURRENCY_CHOICE_COOKIE, resolveCurrency } from "@/lib/minbar/locale-currency";
+import { resolveCurrency } from "@/lib/minbar/locale-currency";
 import {
   isValidCurrencyParam,
   normalizeCurrencyParamToCookie,
@@ -34,8 +34,6 @@ export function CurrencyFromUrlSync() {
     if (raw && isValidCurrencyParam(raw)) {
       const normalized = normalizeCurrencyParamToCookie(raw);
       Cookies.set("currency", normalized, { expires: 365 });
-      // A link that names a currency is as deliberate as using the switcher.
-      Cookies.set(CURRENCY_CHOICE_COOKIE, "1", { expires: 365 });
       dispatchCurrencyCookieUpdated(normalized);
 
       // Strip ?currency= from the URL so it doesn't persist

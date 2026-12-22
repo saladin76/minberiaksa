@@ -74,8 +74,15 @@ test("the rule is wired where the prices, the chip and the choice all read it", 
   // back at the next language change.
   assert.match(header, /Cookies\.set\(CURRENCY_CHOICE_COOKIE, "1", \{ expires: 365 \}\);/);
 
+  // The assistant setting a currency is the visitor asking for it by name.
+  const concierge = read("components/minbar/concierge/ConciergeBlocks.tsx");
+  assert.match(concierge, /Cookies\.set\(CURRENCY_CHOICE_COOKIE, "1", \{ expires: 365 \}\);/);
+
   const urlSync = read("components/CurrencyFromUrlSync.tsx");
-  assert.match(urlSync, /Cookies\.set\(CURRENCY_CHOICE_COOKIE, "1", \{ expires: 365 \}\);/, "a link naming a currency is a choice too");
+  // A `?currency=` link is usually built from the cookie by the site itself,
+  // not picked by anyone. Recording it as a choice let one ordinary click
+  // pin a Turkish reader to their country's currency for a year.
+  assert.doesNotMatch(urlSync, /CURRENCY_CHOICE_COOKIE/, "a generated link must not count as the visitor's choice");
   assert.doesNotMatch(urlSync, /Cookies\.set\("currency", "USD", \{ expires: 365 \}\);/, "the flat USD fallback is gone");
   assert.equal(CURRENCY_CHOICE_COOKIE, "mia_ccy_choice");
 });
