@@ -1,9 +1,10 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import Cookies from "js-cookie";
 import { currencyCookieName } from "@/lib/dashboard/currency";
+import { CURRENCY_AUTO_COOKIE, defaultCurrencyForLocale, localeFromPath } from "@/lib/minbar/locale-currency";
 import { ChevronDown } from "lucide-react";
 import {
   isValidCurrencyParam,
@@ -32,6 +33,7 @@ function CurrencySelectorInner({
   onDark = true,
 }: CurrencySelectorProps) {
   const searchParams = useSearchParams();
+  const pathname = usePathname();
   const cookieName = currencyCookieName(showDefaultCurrencyOption);
   const [selectedCurrency, setSelectedCurrency] = useState(
     showDefaultCurrencyOption ? DEFAULT_CURRENCY_CODE : "USD"
@@ -47,8 +49,10 @@ function CurrencySelectorInner({
     (saved: string | undefined) => {
       if (!showDefaultCurrencyOption) {
         if (!saved || saved === DEFAULT_CURRENCY_CODE) {
-          Cookies.set(cookieName, "USD", { expires: 365 });
-          setSelectedCurrency("USD");
+          const fromLocale = defaultCurrencyForLocale(localeFromPath(window.location.pathname));
+          Cookies.set(cookieName, fromLocale, { expires: 365 });
+          Cookies.set(CURRENCY_AUTO_COOKIE, "1", { expires: 365 });
+          setSelectedCurrency(fromLocale);
           return;
         }
         setSelectedCurrency(saved);
@@ -89,6 +93,23 @@ function CurrencySelectorInner({
   useEffect(() => {
     syncFromUrlAndCookie();
   }, [syncFromUrlAndCookie]);
+
+  /* Switching the language moves the currency with it, but only while the
+     visitor has not picked one: the marker is dropped the moment they choose,
+     and from then on the language leaves their choice alone. Runs on every
+     locale change, which on this site means every language switch, since the
+     locale is the first segment of the path. */
+  useEffect(() => {
+    if (showDefaultCurrencyOption) return;
+    if (!Cookies.get(CURRENCY_AUTO_COOKIE)) return;
+    const wanted = defaultCurrencyForLocale(localeFromPath(pathname));
+    if (Cookies.get(cookieName) === wanted) return;
+    Cookies.set(cookieName, wanted, { expires: 365 });
+    Cookies.set(CURRENCY_AUTO_COOKIE, "1", { expires: 365 });
+    setSelectedCurrency(wanted);
+    // Every price on the page reads the cookie through this event.
+    window.dispatchEvent(new CustomEvent(CURRENCY_COOKIE_UPDATED_EVENT, { detail: { code: wanted } }));
+  }, [pathname, showDefaultCurrencyOption, cookieName]);
 
   useEffect(() => {
     const onExternalCookie = (e: Event) => {
@@ -139,6 +160,7 @@ function CurrencySelectorInner({
   const handleChange = (code: string) => {
     setSelectedCurrency(code);
     Cookies.set(cookieName, code, { expires: 365 });
+    Cookies.remove(CURRENCY_AUTO_COOKIE);
     setOpen(false);
     const url = new URL(window.location.href);
     if (url.searchParams.has("currency")) url.searchParams.set("currency", code);
