@@ -115,3 +115,12 @@ test("a rejected amount gives the donor a reason that exists in every language",
     assert.match(give.minAmount, /\{amount\}/, `${locale}: CardGive.minAmount lost its placeholder`);
   }
 });
+
+test("switching currency keeps an amount selected instead of emptying it", () => {
+  const src = page();
+  // Chip keys are per currency, so a key chosen under the old one matched
+  // nothing after the switch: the amount fell to zero and the donate button
+  // went dead with no sign why.
+  assert.match(src, /const activeQuickKey = quickChips\.some\(\(chip\) => chip\.key === quickKey\)/);
+  assert.doesNotMatch(src, /const activeQuickKey = quickKey \|\| quickChips\[1\]/);
+});

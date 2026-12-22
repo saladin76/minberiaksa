@@ -336,7 +336,9 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
   const quickProjects = projects.filter((p) => p.region === quickRegion || p.region === "both");
   /* The second chip opens selected, as it always did, but only once the rates
      have arrived  before that there is no chip to point at. */
-  const activeQuickKey = quickKey || quickChips[1]?.key || quickChips[0]?.key || "";
+  const activeQuickKey = quickChips.some((chip) => chip.key === quickKey)
+    ? quickKey
+    : quickChips[1]?.key || quickChips[0]?.key || "";
   const quickGiven = customAmount
     ? fromLocal(Math.max(0, Number(customAmount) || 0))
     : quickChips.find((chip) => chip.key === activeQuickKey)?.given ?? { usd: 0 };
