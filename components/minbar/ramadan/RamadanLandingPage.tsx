@@ -246,7 +246,7 @@ function ProjectCard({ project, t, tc, onDonate, onAdd, added, compact, format, 
 }
 
 export default function RamadanLandingPage({ locale, hijriYear, startDate, quickAmounts, quickAmountsByCurrency, zakatFitrPerPerson, zakatFitrByCurrency, doors, projects, lastYear, whatsappNumber }: RamadanLandingPageProps) {
-  const t = useTranslations("ramadanLanding"), tc = useTranslations("common");
+  const t = useTranslations("ramadanLanding"), tc = useTranslations("common"), tGive = useTranslations("CardGive");
   // `format` converts a USD figure to the visitor's selected currency (the
   // same helper the wizard's `money()` and the quick-donate `customAmount`
   // use for admin-configured amounts and donor-typed ones alike) --
@@ -272,7 +272,7 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
      carries the amount in USD and, when the donor gave a figure in their own
      currency, that figure too, so 1 TL stays 1 TL at checkout. */
   const router = useRouter();
-  const { fromLocal, fromChip, labelOf, tooSmall } = useDonationAmount();
+  const { fromLocal, fromChip, labelOf, tooSmall, minLabel } = useDonationAmount();
   const [addedKey, setAddedKey] = useState("");
   const flashAdded = useCallback((key: string) => {
     setAddedKey(key);
@@ -453,7 +453,7 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
             <Button variant="primary" size="lg" full disabled={!(quickValue > 0)} onClick={() => {
               const target = quickProjects.find((p) => p.id === quickProjectId) ?? quickProjects[0];
               if (!target) return;
-              if (!giveToCart({ projectId: target.slug, title: target.title }, quickGiven, { go: true })) showNote(t("quickDonateTooSmall"));
+              if (!giveToCart({ projectId: target.slug, title: target.title }, quickGiven, { go: true })) showNote(tGive("minAmount", { amount: minLabel }));
             }}>
               {t("quickDonateCta", { amount: labelOf(quickGiven) })}
             </Button>

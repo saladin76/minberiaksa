@@ -101,3 +101,17 @@ test("the Zakat field takes the visitor's own currency, and says so in every lan
     assert.doesNotMatch(landing.zakatAmountLabel, /USD|\$|دولار/i, `${locale}: the Zakat field still names a currency`);
   }
 });
+
+test("a rejected amount gives the donor a reason that exists in every language", () => {
+  const src = page();
+  // The minimum message the donate card and the Zakat page already use, rather
+  // than a key no locale carries, which would have left a donor stuck with no
+  // explanation for a button that did nothing.
+  assert.match(src, /showNote\(tGive\("minAmount", \{ amount: minLabel \}\)\)/);
+  assert.match(src, /tGive = useTranslations\("CardGive"\)/);
+  for (const locale of locales) {
+    const give = (JSON.parse(read(`i18n/messages/${locale}.json`)) as Record<string, Record<string, string>>).CardGive;
+    assert.ok(give?.minAmount, `${locale}: CardGive.minAmount is missing`);
+    assert.match(give.minAmount, /\{amount\}/, `${locale}: CardGive.minAmount lost its placeholder`);
+  }
+});
