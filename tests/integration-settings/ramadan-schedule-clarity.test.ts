@@ -48,8 +48,9 @@ test("the opening amount lands on a chip, and stops moving once the reader choos
   const src = read("components/minbar/ramadan/RamadanPage.tsx");
   assert.match(src, /if \(amountTouched \|\| !amountChips\.length\) return;/);
   assert.match(src, /const opening = amountChips\[1\] \?\? amountChips\[0\];/);
-  // Every way of choosing an amount marks it as the reader's.
-  assert.equal((src.match(/setAmountTouched\(true\)/g) || []).length, 4);
+  // Every way of arriving at an amount of the reader's own marks it: the two
+  // chip rows, the two custom inputs, and a draft restored after sign-in.
+  assert.equal((src.match(/setAmountTouched\(true\)/g) || []).length, 5);
 });
 
 test("the summary explains a doubled total instead of leaving it to look wrong", () => {
@@ -93,4 +94,23 @@ test("the doubling is explained on both summaries, not just the wide one", () =>
   // left showing a total a third larger than days x daily with no reason.
   assert.equal((src.match(/t\("totalLabel"\)/g) || []).length, 2);
   assert.equal((src.match(/\{doubleNote\}<\/span> : null\}/g) || []).length, 2);
+});
+
+test("coming back from sign-in keeps the amount the donor chose", () => {
+  const src = read("components/minbar/ramadan/RamadanPage.tsx");
+  // The draft saved before sign-in carries the donor's own amount. Restored
+  // with amountTouched still false, the opening effect treated it as untouched
+  // and put the second chip back: someone who chose 500 signed in and returned
+  // to 50.
+  assert.match(src, /setDraft\(\(d\) => \(\{ \.\.\.d, \.\.\.JSON\.parse\(saved\) \}\)\); setAmountTouched\(true\);/);
+});
+
+test("a day given its own amount is counted at neither rate", () => {
+  const src = read("components/minbar/ramadan/RamadanPage.tsx");
+  // It is at neither the daily rate nor twice it, so counting it among the
+  // plain days made the note contradict the total it was there to explain.
+  assert.match(src, /const plainDays = sorted\.filter\(\(n\) => n < 21 && draft\.overrides\[n\] == null\)\.length;/);
+  assert.doesNotMatch(src, /const plainDays = sorted\.length - doubledDays;/);
+  // And with any such day the note steps aside: the calendar shows those.
+  assert.match(src, /const doubleNote = atOwnAmount === 0 &&/);
 });

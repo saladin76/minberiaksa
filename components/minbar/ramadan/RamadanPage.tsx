@@ -51,7 +51,7 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
   }, []);
   useEffect(() => {
     try { setTz(Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Istanbul"); } catch { /* default */ }
-    try { const saved = sessionStorage.getItem(DRAFT_KEY); if (saved) { setDraft((d) => ({ ...d, ...JSON.parse(saved) })); sessionStorage.removeItem(DRAFT_KEY); } } catch { /* nothing saved */ }
+    try { const saved = sessionStorage.getItem(DRAFT_KEY); if (saved) { setDraft((d) => ({ ...d, ...JSON.parse(saved) })); setAmountTouched(true); sessionStorage.removeItem(DRAFT_KEY); } } catch { /* nothing saved */ }
     const params = new URLSearchParams(window.location.search), result = params.get("scheduled"), planId = params.get("planId"), verificationId = params.get("verificationId");
     if (result === "failed") setDone("failed");
     if (result === "success" && planId && verificationId && /^[a-f0-9]{24}$/i.test(planId) && /^[a-f0-9]{24}$/i.test(verificationId)) {
@@ -123,9 +123,13 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
      doubled: 30 days at 50 comes to 2,000, not 1,500. The summary used to show
      only the two figures and leave the reader to find the difference, which
      reads as an error on a page that is asking for a card. This says it. */
+  const atOwnAmount = sorted.filter((n) => draft.overrides[n] != null).length;
   const doubledDays = sorted.filter((n) => n >= 21 && draft.overrides[n] == null).length;
-  const plainDays = sorted.length - doubledDays;
-  const doubleNote = draft.doubleLast10 && settings.doubleLast10 && doubledDays > 0
+  const plainDays = sorted.filter((n) => n < 21 && draft.overrides[n] == null).length;
+  /* With a day set to its own amount the total is no longer days x rate, and a
+     note that named only two rates would contradict it. The calendar marks
+     those days and shows what each gives, so the explanation lives there. */
+  const doubleNote = atOwnAmount === 0 && draft.doubleLast10 && settings.doubleLast10 && doubledDays > 0
     ? t(plainDays > 0 ? "rDoubleNote" : "rDoubleNoteAll", { plain: plainDays, daily: money(perDay), doubled: doubledDays, doubledAmount: money(perDay * 2) })
     : "";
   const city = (ZONE_CITIES[tz] && locale === "ar") ? ZONE_CITIES[tz].cityAr : tz.split("/").pop()!.replace(/_/g, " ");
