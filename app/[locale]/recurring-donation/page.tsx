@@ -32,7 +32,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function Recurring({ params }: Props) {
   const { locale } = await params;
-  const [published, settings] = await Promise.all([listProjects(locale), publicRecurringPageSettings()]);
+  // Picked by name in the recurring-page settings, same as the gift page.
+  const [published, settings] = await Promise.all([listProjects(locale, undefined, { includeUnlisted: true }), publicRecurringPageSettings()]);
   const projects = recurringPageProjects(published, settings);
 
   return (

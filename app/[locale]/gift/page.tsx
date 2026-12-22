@@ -34,7 +34,9 @@ export default async function Gift({ params }: Props) {
   const [settings, session] = await Promise.all([publicGiftSettings(), getServerSession(authOptions)]);
   const admin = (session?.user as { role?: string } | undefined)?.role === "ADMIN";
   if (!settings.enabled && !admin) notFound();
-  const published = await listProjects(locale);
+  // The admin picks these by name in the gift settings, so one written for a
+  // page of its own must still be found.
+  const published = await listProjects(locale, undefined, { includeUnlisted: true });
   const byId = new Map(published.map((p) => [p.id.toLowerCase(), p]));
   const open = settings.openProjectId ? byId.get(settings.openProjectId.toLowerCase()) : undefined;
   const catalog: GiftCatalog = {

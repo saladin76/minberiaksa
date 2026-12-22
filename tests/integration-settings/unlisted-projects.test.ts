@@ -64,6 +64,29 @@ test("the team can set it, and the API both saves and returns it", () => {
   assert.match(form, /unlisted: values\.unlisted,/);
 });
 
+test("a category card does not count what the catalogue will not show", async () => {
+  const { categoryProjectCounts } = await import("../../lib/campaign/category-project-counts");
+  const rows = [
+    { categoryIds: ["gaza"], isActive: true, isDeleted: false, unlisted: false },
+    { categoryIds: ["gaza"], isActive: true, isDeleted: false, unlisted: null },   // written before the field
+    { categoryIds: ["gaza"], isActive: true, isDeleted: false, unlisted: true },   // the team's Ramadan basket
+  ];
+  const db = { campaign: { findMany: async () => rows } } as unknown as Parameters<typeof categoryProjectCounts>[0];
+  const counts = await categoryProjectCounts(db, ["gaza"]);
+  // Two, not three: a card promising three would send people looking for one
+  // the catalogue never lists.
+  assert.equal(counts.get("gaza")!.published, 2);
+  assert.equal(counts.get("gaza")!.total, 2);
+});
+
+test("pages that pick projects by name still find them", () => {
+  // The gift and recurring pages resolve an admin's explicit choice by id,
+  // exactly as the Ramadan pages do; filtering there would silently drop a
+  // project the admin had chosen on purpose.
+  assert.match(read("app/[locale]/gift/page.tsx"), /listProjects\(locale, undefined, \{ includeUnlisted: true \}\)/);
+  assert.match(read("app/[locale]/recurring-donation/page.tsx"), /listProjects\(locale, undefined, \{ includeUnlisted: true \}\)/);
+});
+
 test("the field is optional in the schema, so existing rows stay valid", () => {
   const schema = read("prisma/schema.prisma");
   assert.match(schema, /unlisted\s+Boolean\?\s+@default\(false\)/);
