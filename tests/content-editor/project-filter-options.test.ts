@@ -8,7 +8,7 @@ test("category counts follow actual memberships and database publication, withou
   const queries: unknown[] = [];
   const database = { campaign: { findMany: async (query: unknown) => { queries.push(query); return [{ categoryIds: ["one", "one", "two"], isActive: true }, { categoryIds: ["one"], isActive: false }, { categoryIds: ["one", "one", "two"], isActive: true, isDeleted: true }]; } } } as unknown as Pick<PrismaClient, "campaign">;
   const counts = await categoryProjectCounts(database, ["one", "two", "stale"]);
-  assert.deepEqual(counts.get("one"), { published: 1, archived: 1, deleted: 1, total: 2 }); assert.deepEqual(counts.get("two"), { published: 1, archived: 0, deleted: 1, total: 1 }); assert.deepEqual(counts.get("stale"), { published: 0, archived: 0, deleted: 0, total: 0 });
+  assert.deepEqual(counts.get("one"), { published: 1, archived: 1, deleted: 1, total: 2, listed: 1 }); assert.deepEqual(counts.get("two"), { published: 1, archived: 0, deleted: 1, total: 1, listed: 1 }); assert.deepEqual(counts.get("stale"), { published: 0, archived: 0, deleted: 0, total: 0, listed: 0 });
   assert.deepEqual((queries[0] as { select: unknown }).select, { categoryIds: true, isActive: true, isDeleted: true, unlisted: true });
   assert.equal(queries.length, 1, "all counts use the same database snapshot");
   await categoryProjectCounts(database, []); assert.equal(queries.length, 1);

@@ -32,8 +32,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function Recurring({ params }: Props) {
   const { locale } = await params;
-  // Picked by name in the recurring-page settings, same as the gift page.
-  const [published, settings] = await Promise.all([listProjects(locale, undefined, { includeUnlisted: true }), publicRecurringPageSettings()]);
+  /* The settings decide which list this page needs, so they are read first.
+     On AUTO the page shows whatever the catalogue holds - browsing, so a
+     project written for a page of its own stays out. On a hand-picked list the
+     admin named each one, so those must be found. */
+  const settings = await publicRecurringPageSettings();
+  const published = await listProjects(locale, undefined, { includeUnlisted: settings.projectMode !== "AUTO" });
   const projects = recurringPageProjects(published, settings);
 
   return (

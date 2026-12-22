@@ -73,18 +73,35 @@ test("a category card does not count what the catalogue will not show", async ()
   ];
   const db = { campaign: { findMany: async () => rows } } as unknown as Parameters<typeof categoryProjectCounts>[0];
   const counts = await categoryProjectCounts(db, ["gaza"]);
-  // Two, not three: a card promising three would send people looking for one
-  // the catalogue never lists.
-  assert.equal(counts.get("gaza")!.published, 2);
-  assert.equal(counts.get("gaza")!.total, 2);
+  // The dashboard asks the same counter and needs the whole truth: all three
+  // are published, and an admin seeing "0" for a category holding projects
+  // would think something had gone wrong.
+  assert.equal(counts.get("gaza")!.published, 3);
+  assert.equal(counts.get("gaza")!.total, 3);
+  // What the public category page can actually show is two: a card promising
+  // three would send people looking for one the catalogue never lists.
+  assert.equal(counts.get("gaza")!.listed, 2);
+  assert.match(read("app/api/categories/[id]/route.ts"), /campaignCount: counts\?\.listed,/);
 });
 
 test("pages that pick projects by name still find them", () => {
-  // The gift and recurring pages resolve an admin's explicit choice by id,
-  // exactly as the Ramadan pages do; filtering there would silently drop a
-  // project the admin had chosen on purpose.
+  // The gift page resolves an admin's explicit choice by id, exactly as the
+  // Ramadan pages do; filtering there would silently drop a project the admin
+  // had chosen on purpose.
   assert.match(read("app/[locale]/gift/page.tsx"), /listProjects\(locale, undefined, \{ includeUnlisted: true \}\)/);
-  assert.match(read("app/[locale]/recurring-donation/page.tsx"), /listProjects\(locale, undefined, \{ includeUnlisted: true \}\)/);
+  // A super-category block lists only the ids it links, so the same holds.
+  assert.match(read("lib/minbar/super-category.ts"), /linked\.has\("CAMPAIGN"\) \? listProjects\(locale, undefined, \{ includeUnlisted: true \}\)/);
+});
+
+test("the recurring page browses on AUTO and resolves on a hand-picked list", () => {
+  // On AUTO it shows whatever the catalogue holds, so a project written for a
+  // page of its own must not appear there; on a hand-picked list the admin
+  // named each one.
+  const src = read("app/[locale]/recurring-donation/page.tsx");
+  assert.match(src, /includeUnlisted: settings\.projectMode !== "AUTO"/);
+  // And the settings decide, so they are read first rather than in parallel.
+  assert.match(src, /const settings = await publicRecurringPageSettings\(\);/);
+  assert.match(read("lib/minbar/recurring-page-settings.ts"), /if \(settings\.projectMode === "AUTO"\) return published;/);
 });
 
 test("the field is optional in the schema, so existing rows stay valid", () => {
