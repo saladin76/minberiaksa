@@ -46,11 +46,15 @@ test("an admin's per-currency amount is shown as entered and still charged in US
 
 test("the opening amount lands on a chip, and stops moving once the reader chooses", () => {
   const src = read("components/minbar/ramadan/RamadanPage.tsx");
-  assert.match(src, /if \(amountTouched \|\| !amountChips\.length\) return;/);
   assert.match(src, /const opening = amountChips\[1\] \?\? amountChips\[0\];/);
   // Every way of arriving at an amount of the reader's own marks it: the two
   // chip rows, the two custom inputs, and a draft restored after sign-in.
   assert.equal((src.match(/setAmountTouched\(true\)/g) || []).length, 5);
+  // A ref, not state: the restore effect and this one run after the same
+  // commit, so reading the render's own value would still see false and
+  // overwrite the amount the donor had chosen before signing in.
+  assert.match(src, /const amountTouched = useRef\(false\);/);
+  assert.match(src, /if \(amountTouched\.current \|\| !amountChips\.length\) return;/);
 });
 
 test("the summary explains a doubled total instead of leaving it to look wrong", () => {

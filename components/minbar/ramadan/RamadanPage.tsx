@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { miaCanonicalPath } from "@/lib/minbar/routes";
 import { SavedCardPicker, type SavedCardOption } from "@/components/minbar/checkout/SavedCardPicker";
@@ -34,9 +34,13 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
   const [draft, setDraft] = useState<Draft>({ step: 1, plans: [], picked: null, amount: settings.amounts[1] ?? settings.amounts[0] ?? 50, customAmount: "", doubleLast10: settings.doubleLast10, overrides: {}, projectIds: projects[0] ? [projects[0].id] : [], intent: "parents", onBehalf: "", slot: "maghrib", remind: true });
   const [existingPlan, setExistingPlan] = useState<{ total: number; daysCount: number } | null | undefined>(signedIn ? undefined : null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
-  /* Set once the reader picks a daily amount or types one, so the opening
-     default below stops moving under them when the rates land. */
-  const [amountTouched, setAmountTouched] = useState(false);
+  /* Set once the reader picks a daily amount, types one, or returns from
+     sign-in with their draft, so the opening default below stops moving under
+     them when the rates land. A ref, not state: the restore effect and the
+     opening effect run after the same commit, and the opening one would read
+     the render's own `false` however the restore had set state. */
+  const amountTouched = useRef(false);
+  const setAmountTouched = (value: boolean) => { amountTouched.current = value; };
   const [sheet, setSheet] = useState<{ day: number; amount: number } | null>(null);
   const [cards, setCards] = useState<SavedCardOption[]>([]), [cardId, setCardId] = useState(""), [number, setNumber] = useState(""), [expiry, setExpiry] = useState(""), [holder, setHolder] = useState(""), [cvc, setCvc] = useState(""), [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [done, setDone] = useState<"success" | "failed" | null>(null);
@@ -112,13 +116,13 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
      reader has not chosen one themselves  otherwise, with per-currency
      amounts set, the page would open on a figure that is on no chip. */
   useEffect(() => {
-    if (amountTouched || !amountChips.length) return;
+    if (amountTouched.current || !amountChips.length) return;
     const opening = amountChips[1] ?? amountChips[0];
     if (opening && !sameAmount(draft.amount, opening.usd)) setDraft((d) => ({ ...d, amount: opening.usd, customAmount: "" }));
     // `draft.amount` is deliberately not a dependency: this sets it, and
     // reacting to it would fight the reader's own choice.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [amountChips, amountTouched]);
+  }, [amountChips]);
   /* The total is not days  the daily amount whenever the last ten nights are
      doubled: 30 days at 50 comes to 2,000, not 1,500. The summary used to show
      only the two figures and leave the reader to find the difference, which
