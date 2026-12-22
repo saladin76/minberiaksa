@@ -187,13 +187,14 @@ async function runSingleConnection(input: SingleConnectionInput): Promise<SyncJo
   });
 
   await writeAuditLog({
-    actorId: triggeredBy ?? undefined,
+    actorId,
     actorRole: "ADMIN",
     action: "MARKETING_PLATFORM_SYNC_STARTED",
     messageAr: `بدأ مزامنة ${connection.platform}  ${connection.name}`,
     entityType: "PlatformSyncRun",
     entityId: run.id,
     metadata: redactSecretsFromMetadata({
+      ...(trigger ? { trigger } : {}),
       connectionId: connection.id,
       platform: connection.platform,
       dateFrom: dateFrom.toISOString(),
@@ -248,9 +249,13 @@ async function runSingleConnection(input: SingleConnectionInput): Promise<SyncJo
       finishedAt,
       rowsFetched: result.rowsFetched,
       error: result.error ?? null,
+      /* Rebuilt, not merged, so the trigger has to be carried over: without it
+         a finished scheduled run forgets which schedule ran it, which is the
+         one thing this whole change exists to record. */
       metadata: redactSecretsFromMetadata({
         platform: connection.platform,
         connectionName: connection.name,
+        ...(trigger ? { trigger } : {}),
         missingRequiredFields: result.missingRequiredFields ?? [],
         message: result.message,
       }) as Prisma.InputJsonValue,
@@ -272,13 +277,14 @@ async function runSingleConnection(input: SingleConnectionInput): Promise<SyncJo
   }
 
   await writeAuditLog({
-    actorId: triggeredBy ?? undefined,
+    actorId,
     actorRole: "ADMIN",
     action: auditActionForStatus(result.status),
     messageAr: auditMessageAr(connection, result),
     entityType: "PlatformSyncRun",
     entityId: run.id,
     metadata: redactSecretsFromMetadata({
+      ...(trigger ? { trigger } : {}),
       connectionId: connection.id,
       platform: connection.platform,
       status: result.status,
