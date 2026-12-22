@@ -4029,7 +4029,7 @@
     "fitrNote": "Bu şimdilik yalnızca bir önizleme  herhangi bir tutar tahsil edilmedi. {amount} fitre isteğinizi kaydettik.",
     "zakatTitle": "Zekatınızı hesaplayın",
     "zakatText": "Üzerinden bir kamerî yıl geçen ve nisaba ulaşan toplam malınızı girin.",
-    "zakatAmountLabel": "Tutar (USD)",
+    "zakatAmountLabel": "Toplam varlığın",
     "zakatDueLabel": "Zekatınız (%2.5)",
     "zakatCta": "Zekatınızı şimdi verin",
     "zakatNote": "Bu şimdilik yalnızca bir önizleme  herhangi bir tutar tahsil edilmedi. {amount} isteğinizi kaydettik.",

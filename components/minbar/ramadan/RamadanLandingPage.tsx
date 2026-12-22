@@ -1,11 +1,14 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import ProjectImage from "@/components/minbar/projects/ProjectImage";
 import { useTranslations } from "next-intl";
 import { miaPath } from "@/lib/minbar/routes";
 import { Button, StatMetric } from "@/components/minbar/ds";
 import { useMinbarMoney } from "@/hooks/useMinbarMoney";
+import { useDonationAmount } from "@/hooks/useDonationAmount";
+import { addToCart, type MinbarCartItem } from "@/lib/minbar/cart";
 import { ramadanDayToday } from "@/lib/minbar/ramadan-landing-day";
 
 /**
@@ -38,7 +41,10 @@ const ZAKAT_FITR_PROJECT_ID = "6b1c5357f136ed906a028dcd"; // "زكاة فطرك 
 const NAVY = "#1E2530", RED = "#7A2419", BRICK = "#AB422F", GOLD = "#CD8B2B", CREAM = "#FBF6EE", MUTED = "#5B6574", LINE = "#E8DFCF";
 
 export type RamadanLandingProject = {
-  id: string; title: string; note: string; region: "quds" | "gaza" | "both";
+  id: string;
+  /** What a basket row carries: checkout matches rows by slug, never by id. */
+  slug: string;
+  title: string; note: string; region: "quds" | "gaza" | "both";
   /** The campaign's real cover photo, when it has one — the PDF handoff
    * draws a dome-shaped photo panel here; falls back to the drawn icon. */
   image: string | null;
@@ -47,6 +53,15 @@ export type RamadanLandingProject = {
   /** USD. `goal` null means an open-ended campaign: no bar, no percentage. */
   raised: number;
   goal: number | null;
+  /* What "add to basket" puts in the row. These are the campaign's own figures
+     from the dashboard, never a number this page invents: the admin's default
+     amount, else the first of its suggested amounts, and the per-currency list
+     so a donor giving in lira adds the lira figure the admin set. A campaign
+     with none of them has no amount to add, and its card offers only
+     "donate now", which opens the campaign's own page. */
+  defaultDonationAmountUSD: number | null;
+  suggestedAmounts: number[] | null;
+  suggestedAmountsByCurrency: Record<string, number[]> | null;
 };
 export type RamadanLandingDoorView = { day: number; project: RamadanLandingProject | null };
 
@@ -55,7 +70,10 @@ export interface RamadanLandingPageProps {
   hijriYear: number;
   startDate: string; // YYYY-MM-DD, 1 Ramadan
   quickAmounts: number[];
+  /** Chips an admin set for a currency, shown as entered rather than converted. */
+  quickAmountsByCurrency: Record<string, number[]>;
   zakatFitrPerPerson: number;
+  zakatFitrByCurrency: Record<string, number>;
   doors: RamadanLandingDoorView[];
   projects: RamadanLandingProject[];
   lastYear: { meals: number; baskets: number; zakatFamilies: number; fitrBeneficiaries: number; verified: boolean };
@@ -177,7 +195,7 @@ const ProjectRegionIcon = ({ region }: { region: "quds" | "gaza" | "both" }) => 
 // the first pass. Shared by the door-detail reveal and the projects grid so
 // both read as the same visual language (2026-12-12 redesign, per the handoff
 // PDF and the owner's "شكل الكروت/الشبكة يتغير").
-function ProjectCard({ project, t, tc, onDonate, compact, format, formatPct }: { project: RamadanLandingProject; t: (key: string) => string; tc: (key: string) => string; onDonate: () => void; compact?: boolean; format: (amount: number) => string; formatPct: (value: number) => string }) {
+function ProjectCard({ project, t, tc, onDonate, onAdd, added, compact, format, formatPct }: { project: RamadanLandingProject; t: (key: string) => string; tc: (key: string) => string; onDonate: () => void; onAdd: () => void; added: boolean; compact?: boolean; format: (amount: number) => string; formatPct: (value: number) => string }) {
   const regionLabel = project.region === "both" ? t("regionBoth") : project.region === "gaza" ? t("regionGaza") : t("regionQuds");
   const regionColor = project.region === "gaza" ? "#1F7A4D" : RED;
   // Open-ended campaigns (no `goal`) show no bar or percentage, same rule the
@@ -218,13 +236,16 @@ function ProjectCard({ project, t, tc, onDonate, compact, format, formatPct }: {
             </div>
           </div>
         ) : null}
-        <Button variant="primary" onClick={onDonate} style={{ justifySelf: "start" }}>{tc("donateNow")}</Button>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <Button variant="primary" onClick={onDonate}>{tc("donateNow")}</Button>
+          <Button variant="outline" onClick={onAdd}>{added ? tc("addedToCart") : tc("addToCart")}</Button>
+        </div>
       </div>
     </article>
   );
 }
 
-export default function RamadanLandingPage({ locale, hijriYear, startDate, quickAmounts, zakatFitrPerPerson, doors, projects, lastYear, whatsappNumber }: RamadanLandingPageProps) {
+export default function RamadanLandingPage({ locale, hijriYear, startDate, quickAmounts, quickAmountsByCurrency, zakatFitrPerPerson, zakatFitrByCurrency, doors, projects, lastYear, whatsappNumber }: RamadanLandingPageProps) {
   const t = useTranslations("ramadanLanding"), tc = useTranslations("common");
   // `format` converts a USD figure to the visitor's selected currency (the
   // same helper the wizard's `money()` and the quick-donate `customAmount`
@@ -232,7 +253,11 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
   // `formatLocal` must NOT be used here: it only relabels a number with the
   // new currency's symbol with no conversion, which would misprice every
   // amount on this page the moment a visitor picks a non-USD currency.
-  const { format } = useMinbarMoney();
+  /* `formatLocal` is used ONLY for an amount an admin entered in this very
+     currency (the per-currency chips and Zakat al-Fitr below). Everything else
+     on the page is a USD figure and must go through `format`, which converts;
+     relabelling a USD number with a lira sign would misprice the page. */
+  const { format, formatLocal, code, rate } = useMinbarMoney();
   // Each locale gets its own percent sign (and digit shapes) instead of the
   // hard-coded Arabic ٪, which read oddly on non-Arabic pages.
   const formatPct = (value: number) => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(value / 100);
@@ -242,12 +267,80 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
   const [note, setNote] = useState("");
   const showNote = (message: string) => { setNote(message); if (typeof window !== "undefined") window.clearTimeout((showNote as unknown as { t?: number }).t); (showNote as unknown as { t?: number }).t = window.setTimeout(() => setNote(""), 4200); };
 
+  /* The page now gives through the basket, the same way the project cards and
+     the Zakat page do, instead of showing a note and charging nothing. A row
+     carries the amount in USD and, when the donor gave a figure in their own
+     currency, that figure too, so 1 TL stays 1 TL at checkout. */
+  const router = useRouter();
+  const { fromLocal, fromChip, labelOf, tooSmall } = useDonationAmount();
+  const [addedKey, setAddedKey] = useState("");
+  const flashAdded = useCallback((key: string) => {
+    setAddedKey(key);
+    window.setTimeout(() => setAddedKey((current) => (current === key ? "" : current)), 1800);
+  }, []);
+  /**
+   * One seam for every giving action on the page. `given` is what the donor
+   * chose, as `useDonationAmount` describes it: a USD figure plus, when it came
+   * from a typed amount or an admin's per-currency chip, the local one.
+   * Returns false when there is nothing to give, so a caller can nudge instead
+   * of sending an empty row to the basket.
+   */
+  const giveToCart = useCallback((
+    target: Partial<MinbarCartItem>,
+    given: { usd: number; local?: { amount: number; currency: string } },
+    { typeKey = "project" as NonNullable<MinbarCartItem["typeKey"]>, freqKey = "once" as MinbarCartItem["freqKey"], go = false, addedKey: key = "" } = {},
+  ) => {
+    if (!(given.usd > 0) || tooSmall(given.usd, given.local)) return false;
+    addToCart({ ...target, typeKey, freqKey, amount: given.usd, currency: "USD", ...(given.local ? { local: given.local } : {}) });
+    if (go) { router.push(miaPath("cart", locale)); return true; }
+    if (key) flashAdded(key);
+    return true;
+  }, [router, locale, tooSmall, flashAdded]);
+
+  /* The chips, built the way a project's donate card builds its own: an
+     admin's amounts for this currency are shown exactly as entered, and each
+     chip still carries the USD figure the basket stores. With none set for the
+     currency this is the old list, converted  which is what gave a Turkish
+     visitor 5,148 / 10,295 / … / 154,431 lira to choose between. */
+  const quickChips = useMemo(
+    () => {
+      const local = quickAmountsByCurrency?.[code];
+      return local?.length && rate && rate > 0
+        ? local.map((value) => ({ key: `l${value}`, label: formatLocal(value), given: fromChip({ usd: value / rate, local: value }) }))
+        : quickAmounts.map((value) => ({ key: `u${value}`, label: format(value), given: fromChip({ usd: value }) }));
+    },
+    [quickAmountsByCurrency, quickAmounts, code, rate, format, formatLocal, fromChip],
+  );
+
+  /** "Donate now" opens the campaign's own page, where the real donate card
+      offers its amounts, shares and frequencies. Nothing is invented here. */
+  const goToProject = useCallback((project: RamadanLandingProject) => {
+    router.push(miaPath("projectDetail", locale, project.slug));
+  }, [router, locale]);
+  /** "Add to basket" uses the campaign's own figure: the admin's amounts for
+      this currency first, then the default amount, then the first suggested
+      one. With none set there is nothing honest to add, so it opens the
+      campaign's page instead of guessing. */
+  const addProject = useCallback((project: RamadanLandingProject) => {
+    const local = project.suggestedAmountsByCurrency?.[code];
+    const given = local?.length && rate && rate > 0
+      ? fromChip({ usd: local[0] / rate, local: local[0] })
+      : (() => { const usd = project.defaultDonationAmountUSD ?? project.suggestedAmounts?.[0]; return usd ? fromChip({ usd }) : null; })();
+    if (!given || !giveToCart({ projectId: project.slug, title: project.title }, given, { addedKey: `p${project.id}` })) goToProject(project);
+  }, [code, rate, fromChip, giveToCart, goToProject]);
+
   const [quickRegion, setQuickRegion] = useState<"quds" | "gaza">("quds");
-  const [quickAmount, setQuickAmount] = useState<number | "custom">(quickAmounts[1] ?? quickAmounts[0] ?? 50);
+  const [quickKey, setQuickKey] = useState("");
   const [customAmount, setCustomAmount] = useState("");
   const [quickProjectId, setQuickProjectId] = useState<string>("");
   const quickProjects = projects.filter((p) => p.region === quickRegion || p.region === "both");
-  const quickValue = quickAmount === "custom" ? Math.max(0, Number(customAmount) || 0) : quickAmount;
+  /* The second chip opens selected, as it always did, but only once the rates
+     have arrived  before that there is no chip to point at. */
+  const activeQuickKey = quickKey || quickChips[1]?.key || quickChips[0]?.key || "";
+  const quickGiven = customAmount
+    ? fromLocal(Math.max(0, Number(customAmount) || 0))
+    : quickChips.find((chip) => chip.key === activeQuickKey)?.given ?? { usd: 0 };
+  const quickValue = quickGiven.usd;
 
   const [filter, setFilter] = useState<"all" | "quds" | "gaza">("all");
   const filteredProjects = projects.filter((p) => filter === "all" || p.region === filter || p.region === "both");
@@ -264,14 +357,24 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
   const doorDetailRef = useRef<HTMLDivElement>(null);
   const pickDoor = (day: number) => { setSelectedDay(day); doorDetailRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
 
-  const [qadrOn, setQadrOn] = useState(false);
-  const [qadrAmount, setQadrAmount] = useState(quickAmounts[0] ?? 25);
+  const [qadrAmount, setQadrAmount] = useState<number>(0);
 
+  /* A figure the donor types is in their own currency, as it is everywhere
+     else on the site, so the zakat due comes back in that currency too. It
+     used to be read as dollars while the whole page was printed in lira, with
+     only a "(بالدولار)" label to say so: 10,000 lira of savings was answered
+     with a zakat of 12,869 lira. */
   const [zakatAmount, setZakatAmount] = useState("10000");
-  const zakatDue = Math.max(0, Number(zakatAmount) || 0) * 0.025;
+  const zakatGiven = fromLocal(Math.max(0, Number(zakatAmount) || 0) * 0.025);
+  const zakatDueLabel = labelOf(zakatGiven);
 
+  /* Zakat al-Fitr per head: the admin's figure for this currency when set
+     (the committee announces a round local amount before Ramadan), else the
+     USD one, converted. */
   const [fitrCount, setFitrCount] = useState(4);
-  const fitrDue = fitrCount * zakatFitrPerPerson;
+  const fitrLocalPerPerson = zakatFitrByCurrency?.[code];
+  const fitrPerPersonLabel = fitrLocalPerPerson && rate && rate > 0 ? formatLocal(fitrLocalPerPerson) : format(zakatFitrPerPerson);
+  const fitrLabel = fitrLocalPerPerson && rate && rate > 0 ? formatLocal(fitrLocalPerPerson * fitrCount) : format(zakatFitrPerPerson * fitrCount);
 
   const statCards = [
     { value: lastYear.meals, label: t("statMeals") },
@@ -325,23 +428,34 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
               </select>
             </label>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {quickAmounts.map((amount) => (
-                <button key={amount} type="button" onClick={() => setQuickAmount(amount)}
-                  style={{ flex: "1 1 64px", height: 42, borderRadius: 10, border: `1.5px solid ${quickAmount === amount ? RED : LINE}`, background: quickAmount === amount ? RED : "#fff", color: quickAmount === amount ? "#fff" : NAVY, fontFamily: "inherit", fontWeight: 900, fontSize: 14, cursor: "pointer" }}>
-                  {format(amount)}
-                </button>
-              ))}
-              <button type="button" onClick={() => setQuickAmount("custom")}
-                style={{ flex: "1 1 64px", height: 42, borderRadius: 10, border: `1.5px solid ${quickAmount === "custom" ? RED : LINE}`, background: quickAmount === "custom" ? RED : "#fff", color: quickAmount === "custom" ? "#fff" : NAVY, fontFamily: "inherit", fontWeight: 900, fontSize: 14, cursor: "pointer" }}>
+              {quickChips.map((chip) => {
+                const on = !customAmount && activeQuickKey === chip.key;
+                return (
+                  <button key={chip.key} type="button" aria-pressed={on} onClick={() => { setQuickKey(chip.key); setCustomAmount(""); }}
+                    style={{ flex: "1 1 64px", height: 42, borderRadius: 10, border: `1.5px solid ${on ? RED : LINE}`, background: on ? RED : "#fff", color: on ? "#fff" : NAVY, fontFamily: "inherit", fontWeight: 900, fontSize: 14, cursor: "pointer" }}>
+                    {chip.label}
+                  </button>
+                );
+              })}
+              <button type="button" aria-pressed={Boolean(customAmount)} onClick={() => { setQuickKey(""); setCustomAmount(customAmount || "0"); }}
+                style={{ flex: "1 1 64px", height: 42, borderRadius: 10, border: `1.5px solid ${customAmount ? RED : LINE}`, background: customAmount ? RED : "#fff", color: customAmount ? "#fff" : NAVY, fontFamily: "inherit", fontWeight: 900, fontSize: 14, cursor: "pointer" }}>
                 {t("amountOther")}
               </button>
             </div>
-            {quickAmount === "custom" ? (
-              <input inputMode="decimal" value={customAmount} onChange={(e) => setCustomAmount(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0"
+            {customAmount ? (
+              <input inputMode="decimal" autoFocus value={customAmount === "0" ? "" : customAmount} onChange={(e) => setCustomAmount(e.target.value.replace(/[^0-9.]/g, "") || "0")} placeholder="0"
+                aria-label={t("amountOther")}
                 style={{ height: 42, borderRadius: 10, border: `1px solid ${LINE}`, padding: "0 12px", fontFamily: "inherit", fontWeight: 800, fontSize: 15 }} />
             ) : null}
-            <Button variant="primary" size="lg" full onClick={() => showNote(t("quickDonateNote", { amount: format(quickValue) }))}>
-              {t("quickDonateCta", { amount: format(quickValue) })}
+            {/* The destination: the project the donor picked, else the region's
+                first project, so "any urgent project" still lands somewhere
+                real rather than on a row checkout would drop. */}
+            <Button variant="primary" size="lg" full disabled={!(quickValue > 0)} onClick={() => {
+              const target = quickProjects.find((p) => p.id === quickProjectId) ?? quickProjects[0];
+              if (!target) return;
+              if (!giveToCart({ projectId: target.slug, title: target.title }, quickGiven, { go: true })) showNote(t("quickDonateTooSmall"));
+            }}>
+              {t("quickDonateCta", { amount: labelOf(quickGiven) })}
             </Button>
             <small style={{ color: MUTED, fontSize: 12, textAlign: "center" }}>{t("quickDonateTrust")}</small>
           </div>
@@ -377,7 +491,9 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
                   format={format}
                   formatPct={formatPct}
                   compact
-                  onDonate={() => showNote(t("doorNote", { day: selectedDay, project: selectedDoor.project!.title }))}
+                  onDonate={() => goToProject(selectedDoor.project!)}
+                  onAdd={() => addProject(selectedDoor.project!)}
+                  added={addedKey === `p${selectedDoor.project!.id}`}
                 />
               ) : (
                 <div style={{ background: "#fff", border: `1px solid ${LINE}`, borderRadius: 18, padding: 22, color: MUTED, fontSize: 14, lineHeight: 1.8 }}>
@@ -429,7 +545,7 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
           {filteredProjects.length ? (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 20 }}>
               {filteredProjects.map((project) => (
-                <ProjectCard key={project.id} project={project} t={t} tc={tc} format={format} formatPct={formatPct} onDonate={() => showNote(t("projectDonateNote", { project: project.title }))} />
+                <ProjectCard key={project.id} project={project} t={t} tc={tc} format={format} formatPct={formatPct} onDonate={() => goToProject(project)} onAdd={() => addProject(project)} added={addedKey === `p${project.id}`} />
               ))}
             </div>
           ) : <p style={{ color: MUTED }}>{t("projectsEmpty")}</p>}
@@ -450,11 +566,11 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
               <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>
                 <span>{t("qadrAmountLabel")}</span>
                 <select value={qadrAmount} onChange={(e) => setQadrAmount(Number(e.target.value))} style={{ height: 38, borderRadius: 8, border: "1px solid rgba(255,255,255,.3)", background: "transparent", color: "#FFF6EA", padding: "0 8px" }}>
-                  {quickAmounts.map((a) => <option key={a} value={a} style={{ color: NAVY }}>{format(a)}</option>)}
+                  {quickChips.map((chip) => <option key={chip.key} value={chip.given.usd} style={{ color: NAVY }}>{chip.label}</option>)}
                 </select>
               </label>
-              <Button variant="gold" onClick={() => { setQadrOn(true); showNote(t("qadrNote", { amount: format(qadrAmount) })); }}>
-                {qadrOn ? t("qadrOnCta") : t("qadrCta")}
+              <Button variant="gold" onClick={() => router.push(miaPath("ramadanSchedule", locale))}>
+                {t("qadrCta")}
               </Button>
             </div>
           </div>
@@ -490,11 +606,11 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
                   <button type="button" onClick={() => setFitrCount((v) => Math.min(30, v + 1))} aria-label={t("fitrPlus")} style={{ width: 34, height: 34, borderRadius: 999, border: "1px solid rgba(255,255,255,.3)", background: "transparent", color: "#FFF6EA", fontSize: 18, cursor: "pointer" }}>+</button>
                 </span>
               </label>
-              <span style={{ fontSize: 12.5, color: "#C9BBA6" }}>{t("fitrPerPerson", { amount: format(zakatFitrPerPerson) })}</span>
+              <span style={{ fontSize: 12.5, color: "#C9BBA6" }}>{t("fitrPerPerson", { amount: fitrPerPersonLabel })}</span>
               {/* data-project: the real "زكاة فطرك لفلسطين" campaign this will check out
                   against once it's published — see ZAKAT_FITR_PROJECT_ID above. */}
               <div data-project={ZAKAT_FITR_PROJECT_ID} style={{ display: "contents" }}>
-                <Button variant="gold" size="lg" full onClick={() => showNote(t("fitrNote", { amount: format(fitrDue) }))}>{t("fitrCta", { amount: format(fitrDue) })}</Button>
+                <Button variant="gold" size="lg" full onClick={() => router.push(miaPath("zakat", locale))}>{t("fitrCta", { amount: fitrLabel })}</Button>
               </div>
             </div>
           </div>
@@ -509,9 +625,9 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
             </label>
             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", padding: "12px 16px", borderRadius: 12, background: CREAM }}>
               <span style={{ fontSize: 13, fontWeight: 800, color: MUTED }}>{t("zakatDueLabel")}</span>
-              <b style={{ fontSize: 24, color: "var(--green, #1F7A4D)" }}>{format(zakatDue)}</b>
+              <b style={{ fontSize: 24, color: "var(--green, #1F7A4D)" }}>{zakatDueLabel}</b>
             </div>
-            <Button variant="primary" size="lg" full onClick={() => showNote(t("zakatNote", { amount: format(zakatDue) }))}>{t("zakatCta")}</Button>
+            <Button variant="primary" size="lg" full onClick={() => router.push(miaPath("zakat", locale))}>{t("zakatCta")}</Button>
             <a href={miaPath("zakat", locale)} style={{ fontSize: 13, fontWeight: 800, color: RED, textAlign: "center" }}>{t("zakatFullCalculator")}</a>
           </div>
         </div>

@@ -47,7 +47,10 @@ export default async function Ramadan({ params }: Props) {
   const published = await listProjects(locale);
   const byId = new Map(published.map((p) => [p.id.toLowerCase(), p]));
   const projects: RamadanLandingProject[] = landing.projects
-    .map((link) => { const p = byId.get(link.projectId.toLowerCase()); return p ? { id: p.id, title: p.title, note: (p.text || "").slice(0, 110), region: link.region, image: p.image, ...(p.coverFallbacks ? { coverFallbacks: p.coverFallbacks } : {}), raised: p.raised, goal: p.goal } : null; })
+    /* `slug`, not `id`, is what a basket row carries: checkout resolves a row
+       with `bySlug.get(item.projectId)` and silently drops any row it cannot
+       match, so an id here would take the donor's money and lose the line. */
+    .map((link) => { const p = byId.get(link.projectId.toLowerCase()); return p ? { id: p.id, slug: p.slug, title: p.title, note: (p.text || "").slice(0, 110), region: link.region, image: p.image, ...(p.coverFallbacks ? { coverFallbacks: p.coverFallbacks } : {}), raised: p.raised, goal: p.goal, defaultDonationAmountUSD: p.defaultDonationAmountUSD, suggestedAmounts: p.suggestedAmounts, suggestedAmountsByCurrency: p.suggestedAmountsByCurrency } : null; })
     .filter((p): p is RamadanLandingProject => Boolean(p));
 
   // A door may point at a project that is no longer published; fall back to the
@@ -68,7 +71,9 @@ export default async function Ramadan({ params }: Props) {
         hijriYear={calendar.hijriYear}
         startDate={calendar.startDate}
         quickAmounts={landing.quickAmounts}
+        quickAmountsByCurrency={landing.quickAmountsByCurrency}
         zakatFitrPerPerson={landing.zakatFitrPerPerson}
+        zakatFitrByCurrency={landing.zakatFitrByCurrency}
         doors={doors}
         projects={projects}
         lastYear={landing.lastYear}

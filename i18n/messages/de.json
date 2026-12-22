@@ -4029,7 +4029,7 @@
     "fitrNote": "Dies ist vorerst nur eine Vorschau  es wurde nichts abgebucht. Wir haben Ihre Absicht, {amount} Zakat al-Fitr zu geben, vermerkt.",
     "zakatTitle": "Berechnen Sie Ihre Zakat",
     "zakatText": "Geben Sie Ihr gesamtes Vermögen ein, das ein Mondjahr lang gehalten wurde und den Nisab erreicht hat.",
-    "zakatAmountLabel": "Betrag (USD)",
+    "zakatAmountLabel": "Dein Gesamtvermögen",
     "zakatDueLabel": "Ihre Zakat (2,5 %)",
     "zakatCta": "Jetzt Zakat geben",
     "zakatNote": "Dies ist vorerst nur eine Vorschau  es wurde nichts abgebucht. Wir haben Ihre Absicht, {amount} zu geben, vermerkt.",

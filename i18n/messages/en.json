@@ -4029,7 +4029,7 @@
     "fitrNote": "This is a preview only for now  nothing has been charged. We noted your intent to give Zakat al-Fitr {amount}.",
     "zakatTitle": "Calculate your zakat",
     "zakatText": "Enter the total wealth you have held for a full lunar year, once it reaches the nisab threshold.",
-    "zakatAmountLabel": "Amount (USD)",
+    "zakatAmountLabel": "Amount",
     "zakatDueLabel": "Your zakat (2.5%)",
     "zakatCta": "Give your zakat now",
     "zakatNote": "This is a preview only for now  nothing has been charged. We noted your intent to give {amount}.",
