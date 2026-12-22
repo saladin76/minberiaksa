@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Cookies from 'js-cookie';
 import { currencyCookieName, onDashboard } from '@/lib/dashboard/currency';
 import { CURRENCY_COOKIE_UPDATED_EVENT } from '@/components/CurrencyFromUrlSync';
+import { CURRENCY_CHOICE_COOKIE, resolveCurrency } from '@/lib/minbar/locale-currency';
 
 const CACHE_KEY = "cachedExchangeRates";
 /** Slightly under 1h so we pick up server hourly refresh without extra third-party API calls. */
@@ -86,7 +87,22 @@ const useCurrencyConverter = () => {
 
   // Match the server's first render; a cookie-only first client render can
   // replace USD markup with TRY before hydration and force a React recovery.
-  const getSelectedCurrency = () => hydrated ? readSelectedCurrency() : "DEFAULT";
+  //
+  // With no cookie the visitor has not chosen a currency, so the language
+  // decides: someone reading in Turkish is quoted lira rather than dollars,
+  // and switching language moves the quote with it. Choosing a currency writes
+  // the cookie, and a cookie is never overridden here  their choice stands,
+  // whatever language they then read in. Off the public site there is no
+  // locale segment, so the dashboard keeps USD.
+  const getSelectedCurrency = () => {
+    if (!hydrated) return "DEFAULT";
+    return resolveCurrency({
+      pathname: window.location.pathname,
+      chosen: readSelectedCurrency(),
+      picked: Boolean(Cookies.get(CURRENCY_CHOICE_COOKIE)),
+    }) || "DEFAULT";
+  };
+;
 
   const convertToCurrency = (value: number) => {
     const currency = getSelectedCurrency();

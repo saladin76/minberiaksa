@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
 import Cookies from "js-cookie";
+import { CURRENCY_CHOICE_COOKIE } from "@/lib/minbar/locale-currency";
 import { useMinbarMoney } from "@/hooks/useMinbarMoney";
 import { getConciergeSessionId, reportConciergeEvents } from "@/lib/ai/concierge/client";
 import { CURRENCY_COOKIE_UPDATED_EVENT } from "@/components/CurrencyFromUrlSync";
@@ -94,6 +95,8 @@ function CommandCard({ block }: { block: Extract<ConciergeBlock, { type: "comman
       }
       if (cmd.kind === "set_currency") {
         Cookies.set("currency", cmd.currency, { expires: 365 });
+        // Asked for by name, so it outlasts a language change like the switcher.
+        Cookies.set(CURRENCY_CHOICE_COOKIE, "1", { expires: 365 });
         window.dispatchEvent(new CustomEvent(CURRENCY_COOKIE_UPDATED_EVENT, { detail: { code: cmd.currency } }));
         setStatus("done");
         return;

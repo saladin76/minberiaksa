@@ -4,6 +4,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { projectImageAttempts } from "../../lib/minbar/project-image-fallback";
+import { CURRENCY_CHOICE_COOKIE, resolveCurrency } from "../../lib/minbar/locale-currency";
 
 function expression(path: string, name: string): string {
   const ast = ts.createSourceFile(path, fs.readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -53,6 +54,7 @@ test("actual currency hook has a matching first render and uses fetched rates wi
   const imports: Record<string, unknown> = {
     react, "js-cookie": { get: () => "TRY" }, "@/lib/dashboard/currency": { currencyCookieName: () => "currency", onDashboard: () => false },
     "@/components/CurrencyFromUrlSync": { CURRENCY_COOKIE_UPDATED_EVENT: "currency-updated" },
+    "@/lib/minbar/locale-currency": { CURRENCY_CHOICE_COOKIE, resolveCurrency },
   };
   const sandbox = { module: loaded, exports: loaded.exports, require: (name: string) => { assert.ok(name in imports, name); return imports[name]; },
     document: { cookie: "currency=TRY" }, window: { location: { pathname: "/tr/bagislar/test" }, addEventListener: () => {}, removeEventListener: () => {} },
@@ -72,6 +74,20 @@ test("actual currency hook has a matching first render and uses fetched rates wi
   assert.equal(hydrated.convertToCurrency(10).convertedValue, 500);
   assert.equal(hydrated.loading, false);
   assert.deepEqual(errors, [], "blocked optional cache must not be reported as a failed rates fetch");
+
+  /* With no cookie the visitor has not chosen, so on a Turkish path the hook
+     quotes lira rather than dollars — and still says "DEFAULT" before
+     hydration, so the first client render matches the server's.
+     A fresh component: same module, new state slots and a cleared cookie. */
+  (imports["js-cookie"] as { get: () => string | undefined }).get = () => undefined;
+  sandbox.document.cookie = "";
+  values.length = 0; effects.length = 0;
+  assert.equal(render().getSelectedCurrency(), "DEFAULT", "the language must not change the first client markup either");
+  effects.splice(0).forEach(run => run());
+  await new Promise(resolve => setImmediate(resolve));
+  const byLanguage = render();
+  assert.equal(byLanguage.getSelectedCurrency(), "TRY", "a Turkish reader with no cookie is quoted lira");
+  assert.equal(byLanguage.convertToCurrency(10).convertedValue, 500);
 });
 
 test("actual project actions cannot create a basket before local pricing is available", () => {

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Cookies from "js-cookie";
+import { resolveCurrency } from "@/lib/minbar/locale-currency";
 import {
   isValidCurrencyParam,
   normalizeCurrencyParamToCookie,
@@ -43,8 +44,13 @@ export function CurrencyFromUrlSync() {
       return;
     }
     if (!Cookies.get("currency")) {
-      Cookies.set("currency", "USD", { expires: 365 });
-      dispatchCurrencyCookieUpdated("USD");
+      /* The proxy picks a currency from the visitor's country on a first
+         visit; this runs only when it could not (no country in the edge
+         headers). The language is a better guess then than a flat USD: a
+         reader on the Turkish pages is quoted lira. */
+      const fallback = resolveCurrency({ pathname, chosen: null, picked: false }) || "USD";
+      Cookies.set("currency", fallback, { expires: 365 });
+      dispatchCurrencyCookieUpdated(fallback);
     }
   }, [searchParams, pathname, router]);
 
