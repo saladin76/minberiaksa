@@ -139,10 +139,35 @@ interface SingleConnectionInput {
   triggeredBy: string | null;
 }
 
+/**
+ * `PlatformSyncRun.triggeredBy` is `String? @db.ObjectId`: the admin who asked
+ * for the run, and nothing else. A scheduled run has no admin, so both cron
+ * routes put their own name there instead — `"cron:marketing-platform-sync"` —
+ * and Mongo rejected the whole insert:
+ *
+ *   Malformed ObjectID: invalid character 'r' was found at index 1
+ *
+ * The throw happened on the first connection, before any work, and the cron
+ * route catches per platform and still answers 200, so the schedule reported
+ * success every three hours while never once syncing. Nothing surfaced it: the
+ * run rows it would have been seen by were the rows that failed to exist.
+ *
+ * Splitting here rather than in the two callers means no future caller can
+ * reintroduce it by passing a label: whatever is not an id becomes the label.
+ */
+const OBJECT_ID_RE = /^[0-9a-f]{24}$/i;
+
+function actorAndTrigger(triggeredBy: string | null | undefined): { actorId?: string; trigger?: string } {
+  const value = triggeredBy?.trim();
+  if (!value) return {};
+  return OBJECT_ID_RE.test(value) ? { actorId: value } : { trigger: value };
+}
+
 async function runSingleConnection(input: SingleConnectionInput): Promise<SyncJobResult> {
   const { connection, dateFrom, dateTo, triggeredBy } = input;
   const client = CLIENT_BY_PLATFORM[connection.platform];
   const startedAt = new Date();
+  const { actorId, trigger } = actorAndTrigger(triggeredBy);
   const run = await prisma.platformSyncRun.create({
     data: {
       connectionId: connection.id,
@@ -152,22 +177,24 @@ async function runSingleConnection(input: SingleConnectionInput): Promise<SyncJo
       dateTo,
       status: "RUNNING",
       startedAt,
-      triggeredBy: triggeredBy ?? undefined,
+      triggeredBy: actorId,
       metadata: redactSecretsFromMetadata({
         platform: connection.platform,
         connectionName: connection.name,
+        ...(trigger ? { trigger } : {}),
       }) as Prisma.InputJsonValue,
     },
   });
 
   await writeAuditLog({
-    actorId: triggeredBy ?? undefined,
+    actorId,
     actorRole: "ADMIN",
     action: "MARKETING_PLATFORM_SYNC_STARTED",
     messageAr: `بدأ مزامنة ${connection.platform}  ${connection.name}`,
     entityType: "PlatformSyncRun",
     entityId: run.id,
     metadata: redactSecretsFromMetadata({
+      ...(trigger ? { trigger } : {}),
       connectionId: connection.id,
       platform: connection.platform,
       dateFrom: dateFrom.toISOString(),
@@ -222,9 +249,13 @@ async function runSingleConnection(input: SingleConnectionInput): Promise<SyncJo
       finishedAt,
       rowsFetched: result.rowsFetched,
       error: result.error ?? null,
+      /* Rebuilt, not merged, so the trigger has to be carried over: without it
+         a finished scheduled run forgets which schedule ran it, which is the
+         one thing this whole change exists to record. */
       metadata: redactSecretsFromMetadata({
         platform: connection.platform,
         connectionName: connection.name,
+        ...(trigger ? { trigger } : {}),
         missingRequiredFields: result.missingRequiredFields ?? [],
         message: result.message,
       }) as Prisma.InputJsonValue,
@@ -246,13 +277,14 @@ async function runSingleConnection(input: SingleConnectionInput): Promise<SyncJo
   }
 
   await writeAuditLog({
-    actorId: triggeredBy ?? undefined,
+    actorId,
     actorRole: "ADMIN",
     action: auditActionForStatus(result.status),
     messageAr: auditMessageAr(connection, result),
     entityType: "PlatformSyncRun",
     entityId: run.id,
     metadata: redactSecretsFromMetadata({
+      ...(trigger ? { trigger } : {}),
       connectionId: connection.id,
       platform: connection.platform,
       status: result.status,
