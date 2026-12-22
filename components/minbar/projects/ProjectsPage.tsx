@@ -173,28 +173,50 @@ export default function ProjectsPage({ locale, initialProjects, initialHasMore, 
     return () => io.disconnect();
   }, [page.hasMore, category, loadMore]);
 
-  /* One bar, three roles: regions and categories filter in place
-     (segmented); major projects and campaigns are links to their own page and
-     stand apart in gold; the dedicated giving pages are a row of plain links. */
+  /* One bar, three roles: "all" filters in place (segmented); every other
+     category goes to its own landing page, which carries the category's own
+     hero, wording, FAQ and SEO  the filtered grid showed the same projects at
+     an address that never changed, so a reader could not link anyone to it.
+     Major projects and campaigns are links to their own page and stand apart
+     in gold; the dedicated giving pages are a row of plain links. */
   const regions = categories.filter(c => !c.href);
   const campaigns = categories.filter(c => c.href && c.kind === "programme");
   const pages = categories.filter(c => c.href && c.kind !== "programme");
-  const filterButton = (c: ProjectFilterOption, className: string) => (
-    <button
-      key={c.key}
-      type="button"
-      data-filter-key={c.key}
-      data-cat={category === c.key ? "1" : ""}
-      aria-pressed={category === c.key}
-      aria-controls="all"
-      onClick={() => selectCategory(c.key)}
-      className={className}
-    >
-      <span className="proj-ico"><CategoryIcon name={c.icon} /></span>
-      {c.name}
-      <span className="proj-cat-count" aria-hidden="true">{c.projectIds.length}</span>
-    </button>
-  );
+  /* The canonical category address, built exactly as the category page builds
+     it when it redirects an id to a slug, so a chip lands on the final URL
+     without a round trip. A category bound to a template (al-aqsa, zakat) is
+     the one exception: that page redirects on to its dedicated route, and it
+     stays the single place that decides where a template category lives. */
+  const categoryHref = (c: ProjectFilterOption) =>
+    c.key === ALL_KEY || c.kind !== "category" ? undefined : `/${locale}/category/${encodeURIComponent(c.slug)}`;
+  const filterButton = (c: ProjectFilterOption, className: string) => {
+    const body = (
+      <>
+        <span className="proj-ico"><CategoryIcon name={c.icon} /></span>
+        {c.name}
+        <span className="proj-cat-count" aria-hidden="true">{c.projectIds.length}</span>
+      </>
+    );
+    const href = categoryHref(c);
+    return href ? (
+      <Link key={c.key} href={href} prefetch={false} data-filter-key={c.key} className={className}>
+        {body}
+      </Link>
+    ) : (
+      <button
+        key={c.key}
+        type="button"
+        data-filter-key={c.key}
+        data-cat={category === c.key ? "1" : ""}
+        aria-pressed={category === c.key}
+        aria-controls="all"
+        onClick={() => selectCategory(c.key)}
+        className={className}
+      >
+        {body}
+      </button>
+    );
+  };
 
   return (
     <div className="mia-projects-page" style={{ position: "relative" }}>

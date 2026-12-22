@@ -60,7 +60,7 @@ test("renamed CMS slugs keep their roles and old hash bookmarks while archived r
   assert.ok(restored.hashes?.includes("alquds-home-restoration"));
   assert.equal(result.some(row => row.key.startsWith("category:")), false);
 });
-test("the actual catalogue renders dedicated pages as navigable links, and region filters as buttons with counts", () => {
+test("the actual catalogue renders dedicated pages and categories as navigable links, and keeps \"all\" a button with counts", () => {
   const loaded = { exports: {} as { default: React.ComponentType<{ locale: string; initialProjects: unknown[]; initialHasMore: boolean; totalCount: number; slides: unknown[]; filters: ProjectFilterOption[] }> } };
   const Empty = () => null;
   const dependencies: Record<string, unknown> = {
@@ -87,10 +87,19 @@ test("the actual catalogue renders dedicated pages as navigable links, and regio
   vm.runInNewContext(source, { module: loaded, exports: loaded.exports, require: (name: string) => { assert.ok(name in dependencies, name); return dependencies[name]; } });
   const filters = buildCatalogueNavigation("ar", fixture("ar"), null, labels("ar"));
   const html = renderToStaticMarkup(React.createElement(loaded.exports.default, { locale: "ar", initialProjects: [], initialHasMore: false, totalCount: 0, slides: [], filters }));
-  assert.equal((html.match(/<a\b[^>]*data-filter-key=/g) || []).length, 4);
-  assert.equal((html.match(/<button\b[^>]*data-filter-key=/g) || []).length, 4);
+  // Four dedicated pages plus the three categories, which now carry the reader
+  // to their own landing page instead of filtering the grid at an address that
+  // never changed.
+  assert.equal((html.match(/<a\b[^>]*data-filter-key=/g) || []).length, 7);
+  // "all" is the only chip left that filters in place: it has no page of its own.
+  assert.equal((html.match(/<button\b[^>]*data-filter-key=/g) || []).length, 1);
   assert.equal((html.match(/class="proj-cat-count"/g) || []).length, 4);
   assert.match(html, /<a href="\/ar\/pay-zakat-to-palestine"[^>]*data-filter-key="page:zakat"/);
+  // A category chip points at its canonical slug address, not its id.
+  assert.match(html, /<a href="\/ar\/category\/region-gaza"[^>]*data-filter-key="category:region-gaza"/);
+  assert.match(html, /<a href="\/ar\/category\/region-al-quds"[^>]*data-filter-key="category:region-al-quds"/);
+  // The chip keeps its count, so the bar reads exactly as it did.
+  assert.match(html, /<a href="\/ar\/category\/region-gaza"[\s\S]*?class="proj-cat-count"/);
   assert.doesNotMatch(html, /<a\b[^>]*aria-(?:pressed|controls)=/);
   assert.deepEqual([...html.matchAll(/data-filter-key="([^"]+)"/g)].map(match => match[1]), ["all", "category:region-gaza", "category:region-al-aqsa", "category:region-al-quds", "page:zakat", "page:waqf", "page:restoration", "page:recurring"]);
   assert.doesNotMatch(html, /data-filter-key="page:ibadan"/);

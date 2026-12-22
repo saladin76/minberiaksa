@@ -121,14 +121,22 @@ try{
   await page.goto(`${origin}/${locale}/bagislar?lang=${locale}`);
   const identities=()=>page.locator('[data-project-id]').evaluateAll(rows=>rows.map(row=>row.dataset.projectId));
   await expect(page.locator('[data-project-id]')).toHaveCount(3);assert.deepEqual(await identities(),ids);checks++;
-  // Category switching now fetches its page from the server instead of slicing an
-  // in-memory array, so wait for the new card count before reading identities.
-  // Both categories resolve to 2 cards, so waiting only on the count can pass
-  // before this click's own fetch has actually landed (it would still be
-  // true from the previous category). Wait on the first card's identity
-  // instead - that assertion keeps retrying until the new page is in.
-  await page.getByRole('button',{name:'Category A',exact:false}).click();await expect(page.locator('[data-project-id]').first()).toHaveAttribute('data-project-id',ids[1]);assert.deepEqual(await identities(),[ids[1],ids[0]]);checks++;
-  await page.getByRole('button',{name:'Category B',exact:false}).click();await expect(page.locator('[data-project-id]').first()).toHaveAttribute('data-project-id',ids[0]);assert.deepEqual(await identities(),[ids[0],ids[2]]);checks++;
+  // A category chip now carries the reader to the category's own page rather
+  // than filtering this grid at an address that never changed, so what there is
+  // to assert here is the link: its role, and that it points at the category's
+  // canonical slug address. This harness serves /bagislar alone, so the click
+  // through to that page belongs to the category page's own test.
+  const categoryChips=page.locator('a[data-filter-key^="category:"]');
+  await expect(categoryChips).toHaveCount(2);checks++;
+  for(const name of ['Category A','Category B']){
+    const chip=categoryChips.filter({hasText:name});
+    await expect(chip).toHaveCount(1);
+    await expect(chip).toHaveAttribute('href',new RegExp(`^/${locale}/category/[^/]+$`));
+    // "All" is the only chip that still filters in place, having no page.
+    await expect(page.getByRole('button',{name,exact:false})).toHaveCount(0);
+  }
+  checks++;
+  await expect(page.locator('button[data-filter-key="all"]')).toHaveCount(1);checks++;
   const profileLinks=page.locator(`a[href='/${locale}/profile?tab=donations']`);assert.ok(await profileLinks.count()>=2);await profileLinks.filter({visible:true}).first().click();await expect(page.locator('aside button[aria-current="page"]')).toContainText(messages[locale].Profile.nav.donations);assert.equal(new URL(page.url()).searchParams.get('tab'),'donations');checks++;
   await page.goto(`${origin}/${locale}/profile?tab=donations&lang=${locale}&profileMode=stats`);
   const months=page.getByRole('group',{name:messages[locale].Profile.donations.recurringGivingMonths,exact:true});
