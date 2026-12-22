@@ -18,11 +18,34 @@ export function selectProjectImages(
   return { cover, images, coverFallbacks };
 }
 
-/** The previous Cloudinary tenant is permanently unavailable (all 87 remaining
- * legacy media requests fail). Keep the CMS values and rollback history intact,
- * but never request them from public cards, hero galleries, or locale covers.
- * No unrelated CDN or current Cloudinary account is affected. */
-const RETIRED_CLOUDINARY_IMAGE = /^https:\/\/res\.cloudinary\.com\/z9drzccl\//i;
+/**
+ * Cloudinary tenants that no longer serve, so their URLs are never requested
+ * from public cards, hero galleries or locale covers. The CMS values and the
+ * rollback history stay untouched, so a tenant that comes back needs only its
+ * name removed from this list.
+ *
+ * `idhqsozi` was disabled on or before 2026-12-22; every asset on it answers
+ * `401 x-cld-error: cloud_name idhqsozi is disabled`, which is the account, not
+ * the file. 42 of the 45 campaign image URLs stored today point at it.
+ *
+ * This list named `z9drzccl` until 2026-12-22, which was wrong in both
+ * directions: that tenant answers normally (a missing asset gives a plain 404,
+ * so the cloud itself is serving), it is where `/api/upload` puts new uploads,
+ * and the three newest campaign photos live there. So every image an editor
+ * added was being hidden from the site by this very filter while the dead
+ * tenant's images were served and broke. Project galleries looked empty either
+ * way, which is how it stayed hidden.
+ *
+ * To check a tenant before adding or removing it here:
+ *   curl -sI https://res.cloudinary.com/<cloud>/image/upload/v1/probe.jpg
+ * 404 "Resource not found" means the tenant serves; 401 "is disabled" means it
+ * does not.
+ */
+const RETIRED_CLOUDINARY_CLOUDS = ["idhqsozi"];
+const RETIRED_CLOUDINARY_IMAGE = new RegExp(
+  `^https://res\\.cloudinary\\.com/(?:${RETIRED_CLOUDINARY_CLOUDS.join("|")})/`,
+  "i",
+);
 
 /** A neutral, locally hosted brand placeholder, never unrelated photography. */
 export const PUBLIC_CAMPAIGN_IMAGE_PLACEHOLDER = "/minbar/assets/logo-mark.png";
