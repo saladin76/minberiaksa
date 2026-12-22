@@ -63,7 +63,7 @@ export default function RamadanLandingSettingsPage() {
      Empty is stored as no key at all, which is how a project with a card of
      its own has always looked. */
   function setGroup(id: string, group: string) {
-    setDraft((previous) => (previous ? { ...previous, projects: previous.projects.map((p) => (p.projectId === id ? (group.trim() ? { ...p, group: group.trim() } : (Object.fromEntries(Object.entries(p).filter(([key]) => key !== "group")) as typeof p)) : p)) } : previous));
+    setDraft((previous) => (previous ? { ...previous, projects: previous.projects.map((p) => (p.projectId === id ? { ...p, group } : p)) } : previous));
   }
 
   function setRegion(id: string, region: RamadanLandingRegion) {
@@ -88,7 +88,12 @@ export default function RamadanLandingSettingsPage() {
     const quickAmountsByCurrency = Object.fromEntries(
       CURRENCY_FIELDS.map((currency) => [currency, parseList(perCurrencyText[currency] ?? "")]).filter(([, values]) => (values as number[]).length),
     ) as Record<string, number[]>;
-    const toSave: RamadanLandingSettings = { ...draft, quickAmounts: quickAmounts.length ? quickAmounts : draft.quickAmounts, quickAmountsByCurrency };
+    const projects = draft.projects.map((link) => {
+      const group = (link.group ?? "").trim();
+      if (group) return { ...link, group };
+      return Object.fromEntries(Object.entries(link).filter(([key]) => key !== "group")) as typeof link;
+    });
+    const toSave: RamadanLandingSettings = { ...draft, projects, quickAmounts: quickAmounts.length ? quickAmounts : draft.quickAmounts, quickAmountsByCurrency };
     setSaving(true); setError(""); setSaved(false);
     try {
       const response = await fetch(endpoint, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: toSave, revision: document.revision }), signal: AbortSignal.any([request.current!.signal, AbortSignal.timeout(20_000)]) });

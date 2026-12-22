@@ -99,8 +99,12 @@ test("every language has the words the card needs", () => {
 test("the team sets the card name where they set the region", () => {
   const settings = read("app/(dashboard)/dashboard/ramadan-landing/settings/page.tsx");
   assert.match(settings, /onChange=\{\(event\) => setGroup\(link\.projectId, event\.target\.value\)\}/);
-  // Cleared means no key at all, which is what a project with its own card
-  // has always looked like in the stored settings.
-  assert.match(settings, /group\.trim\(\) \? \{ \.\.\.p, group: group\.trim\(\) \}/);
+  // Typed freely: trimming a controlled input on every keystroke ate the space
+  // as it was typed, so a name of more than one word could not be written.
+  assert.match(settings, /\{ \.\.\.p, group \} : p\)\) \} : previous\)\);/);
+  assert.doesNotMatch(settings, /group: group\.trim\(\) \}/);
+  // Tidied once, on the way out. Cleared means no key at all, which is what a
+  // project with a card of its own has always looked like.
+  assert.match(settings, /const group = \(link\.group \?\? ""\)\.trim\(\);/);
   assert.match(settings, /key !== "group"/);
 });
