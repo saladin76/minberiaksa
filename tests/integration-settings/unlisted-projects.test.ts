@@ -82,6 +82,11 @@ test("a category card does not count what the catalogue will not show", async ()
   // three would send people looking for one the catalogue never lists.
   assert.equal(counts.get("gaza")!.listed, 2);
   assert.match(read("app/api/categories/[id]/route.ts"), /campaignCount: counts\?\.listed,/);
+  // Every public surface reads `listed`; the dashboard routes keep `published`.
+  assert.match(read("lib/minbar/categories.ts"), /projectCount: counts\.get\(row\.id\)\?\.listed \?\? 0,/);
+  for (const dashboardRoute of ["app/api/categories/route.ts", "app/api/categories/detailed/route.ts"]) {
+    assert.match(read(dashboardRoute), /campaignCount: counts\?\.get\(cat\.id\)\?\.published,/);
+  }
 });
 
 test("pages that pick projects by name still find them", () => {
