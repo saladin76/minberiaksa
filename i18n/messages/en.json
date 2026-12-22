@@ -4043,6 +4043,10 @@
     "statFitr": "Zakat al-Fitr beneficiaries",
     "closingTitle": "Make your Ramadan a minbar for Al-Quds",
     "closingSubtitle": "Let us be a minbar for Al-Quds",
-    "closingCta": "Start giving"
+    "closingCta": "Start giving",
+    "chooseRegion": "Choose where your gift goes",
+    "donateQuds": "Give to Jerusalem",
+    "donateGaza": "Give to Gaza",
+    "donateBoth": "Give to both"
   }
 }

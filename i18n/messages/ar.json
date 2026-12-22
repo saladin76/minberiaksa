@@ -4041,6 +4041,10 @@
     "statFitr": "مستفيد من زكاة الفطر",
     "closingTitle": "اجعل رمضانك منبرًا للقدس",
     "closingSubtitle": "لنكن للقدس منبرًا",
-    "closingCta": "ابدأ عطاءك"
+    "closingCta": "ابدأ عطاءك",
+    "chooseRegion": "اختر وجهة تبرعك",
+    "donateQuds": "تبرّع للقدس",
+    "donateGaza": "تبرّع لغزة",
+    "donateBoth": "تبرّع للاثنين"
   }
 }

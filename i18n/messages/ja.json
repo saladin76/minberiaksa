@@ -3017,6 +3017,10 @@
     "statFitr": "ザカート・アル=フィトルの受益者",
     "closingTitle": "あなたのラマダンをアル=クッズのためのミンバルに",
     "closingSubtitle": "アル=クッズのためのミンバルになりましょう",
-    "closingCta": "寄付を始める"
+    "closingCta": "寄付を始める",
+    "chooseRegion": "Choose where your gift goes",
+    "donateQuds": "Give to Jerusalem",
+    "donateGaza": "Give to Gaza",
+    "donateBoth": "Give to both"
   }
 }

@@ -6,8 +6,26 @@ const projectId = z.string().regex(/^[a-f0-9]{24}$/i).transform((id) => id.toLow
 const amounts = z.array(z.number().finite().positive()).min(1, "أدخل مبلغًا مقترحًا واحدًا على الأقل")
   .refine((values) => new Set(values).size === values.length, "احذف المبالغ المكررة");
 
-const projectsSchema = z.array(z.object({ projectId, region: z.enum(["quds", "gaza", "both"]) }).strict())
-  .refine((rows) => new Set(rows.map((r) => r.projectId)).size === rows.length, "المشروع مكرر في القائمة");
+const projectsSchema = z.array(
+  /* `group` is optional and trimmed: the links already stored carry no such
+     key, and this schema is strict, so a required field would stop the saved
+     settings parsing and take the page down on deploy. */
+  z.object({ projectId, region: z.enum(["quds", "gaza", "both"]), group: z.string().trim().max(80, "اسم الكارت طويل").optional() }).strict(),
+)
+  .refine((rows) => new Set(rows.map((r) => r.projectId)).size === rows.length, "المشروع مكرر في القائمة")
+  /* One card cannot offer the same region twice: the selector would show two
+     identical segments and the second would be unreachable. */
+  .refine((rows) => {
+    const seen = new Set<string>();
+    return rows.every((row) => {
+      const group = (row.group ?? "").trim();
+      if (!group) return true;
+      const key = `${group}\u0000${row.region}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, "لا يمكن تكرار نفس المنطقة داخل كارت واحد");
 
 const doorsSchema = z.array(z.object({ day: z.number().int().min(1).max(RAMADAN_LANDING_DOOR_COUNT), projectId: projectId.nullable() }).strict())
   .length(RAMADAN_LANDING_DOOR_COUNT, `الأبواب يجب أن تكون ${RAMADAN_LANDING_DOOR_COUNT} بابًا بالضبط`)

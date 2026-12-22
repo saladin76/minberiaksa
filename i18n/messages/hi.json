@@ -3017,6 +3017,10 @@
     "statFitr": "ज़कात-उल-फ़ित्र के लाभार्थी",
     "closingTitle": "अपने रमज़ान को अल-क़ुद्स के लिए मिनबर बनाएँ",
     "closingSubtitle": "आइए अल-क़ुद्स के लिए मिनबर बनें",
-    "closingCta": "दान देना शुरू करें"
+    "closingCta": "दान देना शुरू करें",
+    "chooseRegion": "Choose where your gift goes",
+    "donateQuds": "Give to Jerusalem",
+    "donateGaza": "Give to Gaza",
+    "donateBoth": "Give to both"
   }
 }

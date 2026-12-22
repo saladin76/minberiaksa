@@ -3017,6 +3017,10 @@
     "statFitr": "Modtagere af Zakat al-Fitr",
     "closingTitle": "Gør din Ramadan til en minbar for Al-Quds",
     "closingSubtitle": "Lad os være en minbar for Al-Quds",
-    "closingCta": "Begynd at donere"
+    "closingCta": "Begynd at donere",
+    "chooseRegion": "Choose where your gift goes",
+    "donateQuds": "Give to Jerusalem",
+    "donateGaza": "Give to Gaza",
+    "donateBoth": "Give to both"
   }
 }

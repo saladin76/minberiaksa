@@ -4043,6 +4043,10 @@
     "statFitr": "Empfänger von Zakat al-Fitr",
     "closingTitle": "Machen Sie Ihren Ramadan zu einer Kanzel für Al-Quds",
     "closingSubtitle": "Lasst uns eine Kanzel für Al-Quds sein",
-    "closingCta": "Jetzt spenden"
+    "closingCta": "Jetzt spenden",
+    "chooseRegion": "Choose where your gift goes",
+    "donateQuds": "Give to Jerusalem",
+    "donateGaza": "Give to Gaza",
+    "donateBoth": "Give to both"
   }
 }

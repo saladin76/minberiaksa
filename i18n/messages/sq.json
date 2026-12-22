@@ -3017,6 +3017,10 @@
     "statFitr": "Përfitues të Zekatit el-Fitr",
     "closingTitle": "Bëjeni Ramazanin tuaj një minber për Al-Kudsin",
     "closingSubtitle": "Le të jemi një minber për Al-Kudsin",
-    "closingCta": "Filloni të dhuroni"
+    "closingCta": "Filloni të dhuroni",
+    "chooseRegion": "Choose where your gift goes",
+    "donateQuds": "Give to Jerusalem",
+    "donateGaza": "Give to Gaza",
+    "donateBoth": "Give to both"
   }
 }

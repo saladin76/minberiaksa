@@ -4043,6 +4043,10 @@
     "statFitr": "Fitreden yararlanan",
     "closingTitle": "Ramazanınızı Kudüs için bir minber yapın",
     "closingSubtitle": "Kudüs için bir minber olalım",
-    "closingCta": "Bağışa başlayın"
+    "closingCta": "Bağışa başlayın",
+    "chooseRegion": "Bağışının gideceği yeri seç",
+    "donateQuds": "Kudüs'e bağışla",
+    "donateGaza": "Gazze'ye bağışla",
+    "donateBoth": "İkisine de bağışla"
   }
 }

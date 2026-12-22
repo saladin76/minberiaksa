@@ -45,6 +45,10 @@ export type RamadanLandingProject = {
   /** What a basket row carries: checkout matches rows by slug, never by id. */
   slug: string;
   title: string; note: string; region: "quds" | "gaza" | "both";
+  /** The card this project shares with others, as the team named it. Projects
+   *  with the same name become one card with a region selector; empty means a
+   *  card of its own. */
+  group: string;
   /** The campaign's real cover photo, when it has one — the PDF handoff
    * draws a dome-shaped photo panel here; falls back to the drawn icon. */
   image: string | null;
@@ -195,7 +199,19 @@ const ProjectRegionIcon = ({ region }: { region: "quds" | "gaza" | "both" }) => 
 // the first pass. Shared by the door-detail reveal and the projects grid so
 // both read as the same visual language (2026-12-12 redesign, per the handoff
 // PDF and the owner's "شكل الكروت/الشبكة يتغير").
-function ProjectCard({ project, t, tc, onDonate, onAdd, added, compact, format, formatPct }: { project: RamadanLandingProject; t: (key: string) => string; tc: (key: string) => string; onDonate: () => void; onAdd: () => void; added: boolean; compact?: boolean; format: (amount: number) => string; formatPct: (value: number) => string }) {
+/**
+ * One card. Given several projects the team gave the same card name, it shows
+ * a Jerusalem / Gaza / both selector, and the badge, the price and the button
+ * all follow the region chosen — each region being its own project, with its
+ * own price and its own donations.
+ */
+function ProjectCard({ variants, t, tc, onDonate, onAdd, addedId, compact, format, formatPct, priceOf }: { variants: RamadanLandingProject[]; t: (key: string) => string; tc: (key: string) => string; onDonate: (project: RamadanLandingProject) => void; onAdd: (project: RamadanLandingProject) => void; addedId: string; compact?: boolean; format: (amount: number) => string; formatPct: (value: number) => string; priceOf: (project: RamadanLandingProject) => string }) {
+  const [chosen, setChosen] = useState(variants[0]!.id);
+  // A card the team regrouped must not be left pointing at a region it no
+  // longer offers.
+  const project = variants.find((variant) => variant.id === chosen) ?? variants[0]!;
+  const added = addedId === `p${project.id}`;
+  const price = priceOf(project);
   const regionLabel = project.region === "both" ? t("regionBoth") : project.region === "gaza" ? t("regionGaza") : t("regionQuds");
   const regionColor = project.region === "gaza" ? "#1F7A4D" : RED;
   // Open-ended campaigns (no `goal`) show no bar or percentage, same rule the
@@ -223,8 +239,21 @@ function ProjectCard({ project, t, tc, onDonate, onAdd, added, compact, format, 
         </span>
       </div>
       <div style={{ padding: compact ? 16 : 18, display: "grid", gap: 10, flex: "1 1 auto" }}>
-        <b style={{ fontSize: compact ? 15.5 : 17, lineHeight: 1.4 }}>{project.title}</b>
+        <b style={{ fontSize: compact ? 15.5 : 17, lineHeight: 1.4 }}>{project.group || project.title}</b>
         <p style={{ margin: 0, color: MUTED, fontSize: 14, lineHeight: 1.75, flex: "1 1 auto" }}>{project.note}</p>
+        {variants.length > 1 ? (
+          <div role="group" aria-label={t("chooseRegion")} style={{ display: "flex", gap: 4, padding: 4, borderRadius: 999, background: CREAM, border: `1px solid ${LINE}` }}>
+            {variants.map((variant) => {
+              const on = variant.id === project.id;
+              return (
+                <button key={variant.id} type="button" aria-pressed={on} onClick={() => setChosen(variant.id)}
+                  style={{ flex: 1, minHeight: 34, borderRadius: 999, border: "none", cursor: "pointer", fontFamily: "inherit", fontWeight: 800, fontSize: 12.5, background: on ? NAVY : "transparent", color: on ? "#fff" : NAVY }}>
+                  {variant.region === "both" ? t("regionBoth") : variant.region === "gaza" ? t("regionGaza") : t("regionQuds")}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
         {hasProgress ? (
           <div style={{ display: "grid", gap: 5 }}>
             <div style={{ height: 6, borderRadius: 999, background: LINE, overflow: "hidden" }}>
@@ -236,9 +265,16 @@ function ProjectCard({ project, t, tc, onDonate, onAdd, added, compact, format, 
             </div>
           </div>
         ) : null}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          <Button variant="primary" onClick={onDonate}>{tc("donateNow")}</Button>
-          <Button variant="outline" onClick={onAdd}>{added ? tc("addedToCart") : tc("addToCart")}</Button>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, borderTop: `1px solid ${LINE}`, paddingTop: 12 }}>
+          {price ? <span style={{ fontSize: 19, fontWeight: 900, color: NAVY }}>{price}</span> : <span />}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {/* The button says where the money goes, so the region stays on
+                screen at the moment of deciding. */}
+            <Button variant="primary" onClick={() => onDonate(project)}>
+              {t(project.region === "both" ? "donateBoth" : project.region === "gaza" ? "donateGaza" : "donateQuds")}
+            </Button>
+            <Button variant="outline" onClick={() => onAdd(project)}>{added ? tc("addedToCart") : tc("addToCart")}</Button>
+          </div>
         </div>
       </div>
     </article>
@@ -329,6 +365,34 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
     if (!given || !giveToCart({ projectId: project.slug, title: project.title }, given, { addedKey: `p${project.id}` })) goToProject(project);
   }, [code, rate, fromChip, giveToCart, goToProject]);
 
+  /** The price a card shows: the campaign's own figure, in the visitor's
+   *  currency when the admin set one there, else the dollar figure converted.
+   *  A campaign with no amount set shows none rather than an invented one. */
+  const priceOf = useCallback((project: RamadanLandingProject) => {
+    const local = project.suggestedAmountsByCurrency?.[code];
+    if (local?.length && rate && rate > 0) return formatLocal(local[0]!);
+    const usd = project.defaultDonationAmountUSD ?? project.suggestedAmounts?.[0];
+    return usd ? format(usd) : "";
+  }, [code, rate, formatLocal, format]);
+
+  /** Projects the team gave the same card name become one card; the rest keep
+   *  a card of their own. Order follows the first time each name appears, so
+   *  the grid reads in the order the team linked them. */
+  const projectCards = useMemo(() => {
+    const cards: RamadanLandingProject[][] = [];
+    const byGroup = new Map<string, RamadanLandingProject[]>();
+    for (const project of projects) {
+      const group = (project.group || "").trim();
+      if (!group) { cards.push([project]); continue; }
+      const existing = byGroup.get(group);
+      if (existing) { existing.push(project); continue; }
+      const created = [project];
+      byGroup.set(group, created);
+      cards.push(created);
+    }
+    return cards;
+  }, [projects]);
+
   const [quickRegion, setQuickRegion] = useState<"quds" | "gaza">("quds");
   const [quickKey, setQuickKey] = useState("");
   const [customAmount, setCustomAmount] = useState("");
@@ -345,7 +409,9 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
   const quickValue = quickGiven.usd;
 
   const [filter, setFilter] = useState<"all" | "quds" | "gaza">("all");
-  const filteredProjects = projects.filter((p) => filter === "all" || p.region === filter || p.region === "both");
+  const filteredCards = projectCards
+    .map((variants) => variants.filter((p) => filter === "all" || p.region === filter || p.region === "both"))
+    .filter((variants) => variants.length > 0);
 
   const [selectedDay, setSelectedDay] = useState(() => today ?? 1);
   const selectedDoor = doors.find((d) => d.day === selectedDay) ?? null;
@@ -487,15 +553,16 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
               <span style={{ display: "block", marginBottom: 8, fontSize: 13, fontWeight: 800, color: MUTED }}>{t("doorLabel", { day: selectedDay })}</span>
               {selectedDoor?.project ? (
                 <ProjectCard
-                  project={selectedDoor.project}
+                  variants={[selectedDoor.project]}
                   t={t}
                   tc={tc}
                   format={format}
                   formatPct={formatPct}
                   compact
-                  onDonate={() => goToProject(selectedDoor.project!)}
-                  onAdd={() => addProject(selectedDoor.project!)}
-                  added={addedKey === `p${selectedDoor.project!.id}`}
+                  onDonate={goToProject}
+                  onAdd={addProject}
+                  addedId={addedKey}
+                  priceOf={priceOf}
                 />
               ) : (
                 <div style={{ background: "#fff", border: `1px solid ${LINE}`, borderRadius: 18, padding: 22, color: MUTED, fontSize: 14, lineHeight: 1.8 }}>
@@ -544,10 +611,10 @@ export default function RamadanLandingPage({ locale, hijriYear, startDate, quick
               ))}
             </div>
           </div>
-          {filteredProjects.length ? (
+          {filteredCards.length ? (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 20 }}>
-              {filteredProjects.map((project) => (
-                <ProjectCard key={project.id} project={project} t={t} tc={tc} format={format} formatPct={formatPct} onDonate={() => goToProject(project)} onAdd={() => addProject(project)} added={addedKey === `p${project.id}`} />
+              {filteredCards.map((variants) => (
+                <ProjectCard key={variants[0]!.id} variants={variants} t={t} tc={tc} format={format} formatPct={formatPct} priceOf={priceOf} onDonate={goToProject} onAdd={addProject} addedId={addedKey} />
               ))}
             </div>
           ) : <p style={{ color: MUTED }}>{t("projectsEmpty")}</p>}

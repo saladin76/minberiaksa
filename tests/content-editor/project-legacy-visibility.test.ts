@@ -114,7 +114,7 @@ test("archived category badges disappear while their shared project and legacy a
 test("a project written for a page of its own is kept out of the catalogue, and still found by name", async () => {
   const h = fixture();
   // The team's Ramadan basket: active, donatable, and not for the catalogue.
-  h.rows.push({ ...h.rows[2], id: "6".repeat(24), title: "Ramadan basket", slug: "ramadan-basket", unlisted: true });
+  h.rows.push({ ...h.rows[2], id: "6".repeat(24), title: "Ramadan basket", slug: "ramadan-basket", unlisted: true } as (typeof h.rows)[number]);
 
   const browsed = (await h.cms.listProjects("ar")).map(row => row.id);
   assert.ok(!browsed.includes("6".repeat(24)), "the catalogue must not list it");

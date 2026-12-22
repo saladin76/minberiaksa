@@ -54,8 +54,9 @@ test("a row is only sent when there is something to give, and above the floor", 
 
 test("both actions the owner asked for: give now, or keep collecting", () => {
   const src = page();
-  assert.match(src, /onDonate: \(\) => void; onAdd: \(\) => void; added: boolean;/);
+  assert.match(src, /onDonate: \(project: RamadanLandingProject\) => void; onAdd: \(project: RamadanLandingProject\) => void; addedId: string;/);
   assert.match(src, /\{added \? tc\("addedToCart"\) : tc\("addToCart"\)\}/);
+  assert.match(src, /onAdd\(project\)/);
   // "Donate now" opens the campaign's own page, where the real donate card
   // offers amounts, shares and frequencies.
   assert.match(src, /router\.push\(miaPath\("projectDetail", locale, project\.slug\)\)/);

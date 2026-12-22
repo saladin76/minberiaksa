@@ -3017,6 +3017,10 @@
     "statFitr": "开斋捐受益人",
     "closingTitle": "让您的斋月成为圣城的宣教台",
     "closingSubtitle": "让我们成为圣城的宣教台",
-    "closingCta": "开始捐助"
+    "closingCta": "开始捐助",
+    "chooseRegion": "Choose where your gift goes",
+    "donateQuds": "Give to Jerusalem",
+    "donateGaza": "Give to Gaza",
+    "donateBoth": "Give to both"
   }
 }

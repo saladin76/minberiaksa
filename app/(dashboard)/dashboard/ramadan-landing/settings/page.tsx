@@ -59,6 +59,13 @@ export default function RamadanLandingSettingsPage() {
       return { ...previous, projects, doors };
     });
   }
+  /* Projects given the same card name become one card with a region selector.
+     Empty is stored as no key at all, which is how a project with a card of
+     its own has always looked. */
+  function setGroup(id: string, group: string) {
+    setDraft((previous) => (previous ? { ...previous, projects: previous.projects.map((p) => (p.projectId === id ? (group.trim() ? { ...p, group: group.trim() } : (Object.fromEntries(Object.entries(p).filter(([key]) => key !== "group")) as typeof p)) : p)) } : previous));
+  }
+
   function setRegion(id: string, region: RamadanLandingRegion) {
     setDraft((previous) => (previous ? { ...previous, projects: previous.projects.map((p) => (p.projectId === id ? { ...p, region } : p)) } : previous));
   }
@@ -150,6 +157,7 @@ export default function RamadanLandingSettingsPage() {
           </div>
           <div>
             <h3 className="mb-3 text-sm font-semibold">{dt("المشاريع المختارة وتصنيفها")}</h3>
+            <p className="mb-3 text-sm text-slate-500">{dt("اكتب نفس «اسم الكارت المشترك» على عدة مشاريع ليظهروا كارتًا واحدًا فيه اختيار المنطقة، لكل منطقة سعرها وزرارها. اتركه فارغًا ليكون للمشروع كارت مستقل.")}</p>
             {!draft.projects.length ? <p className="rounded-lg bg-amber-50 p-3 text-sm">{dt("اختر مشروعًا منشورًا واحدًا على الأقل")}</p> : <ul className="space-y-2">
               {draft.projects.map((link) => (
                 <li key={link.projectId} className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
@@ -157,6 +165,8 @@ export default function RamadanLandingSettingsPage() {
                   <select className="rounded-lg border p-2 text-sm" value={link.region} onChange={(event) => setRegion(link.projectId, event.target.value as RamadanLandingRegion)}>
                     {(Object.keys(REGION_LABEL) as RamadanLandingRegion[]).map((region) => <option key={region} value={region}>{REGION_LABEL[region]}</option>)}
                   </select>
+                  <input className="w-44 rounded-lg border p-2 text-sm" value={link.group ?? ""} placeholder={dt("اسم كارت مشترك (اختياري)")}
+                    onChange={(event) => setGroup(link.projectId, event.target.value)} />
                   <Button variant="ghost" type="button" onClick={() => toggleProject(link.projectId, false)}>{dt("إزالة")}</Button>
                 </li>
               ))}
