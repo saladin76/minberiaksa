@@ -8,17 +8,13 @@
  * most-clicked element on the page, which is what that looks like from the
  * visitor's side.
  *
- * A currency the visitor picks themselves always wins and is never overwritten
- * — see `CURRENCY_AUTO_COOKIE` below, which marks a value this module chose so
- * that it, and only it, may be revised when the language changes.
+ * A currency the visitor picks themselves always wins: choosing one writes the
+ * cookie, and a cookie is never overridden here. No cookie means they have not
+ * chosen, so the language decides — including after they switch it.
  */
 
 /** Locales whose readers are quoted something other than USD. */
 const BY_LOCALE: Record<string, string> = { tr: "TRY" };
-
-/** The marker that says the currency cookie was derived from the language
- *  rather than chosen by the visitor. Absent means the visitor chose. */
-export const CURRENCY_AUTO_COOKIE = "mia_ccy_auto";
 
 export function defaultCurrencyForLocale(locale: string | null | undefined): string {
   const key = (locale ?? "").toLowerCase().split("-")[0];

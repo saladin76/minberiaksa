@@ -6,6 +6,7 @@ import { profileHref } from "@/lib/minbar/profile-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { defaultCurrencyForLocale, localeFromPath } from "@/lib/minbar/locale-currency";
 import Cookies from "js-cookie";
 import { useLocale, useTranslations } from "next-intl";
 import { LOCALES, SUPPORTED_LOCALES, localeDirection } from "@/lib/locales";
@@ -237,12 +238,15 @@ export default function Header({
   useEffect(() => {
     const sync = () => {
       const saved = Cookies.get("currency");
-      setCurrency(!saved || saved === "DEFAULT" ? "USD" : saved);
+      // No cookie means the visitor has not chosen, so the chip shows what the
+      // prices show: the language's currency. Otherwise it would read USD
+      // beside amounts printed in lira.
+      setCurrency(!saved || saved === "DEFAULT" ? defaultCurrencyForLocale(localeFromPath(window.location.pathname)) : saved);
     };
     sync();
     window.addEventListener(CURRENCY_COOKIE_UPDATED_EVENT, sync);
     return () => window.removeEventListener(CURRENCY_COOKIE_UPDATED_EVENT, sync);
-  }, []);
+  }, [pathname]);
 
   /* A new page closes every panel, including via back/forward. */
   useEffect(() => {

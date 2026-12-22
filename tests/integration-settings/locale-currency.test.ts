@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CURRENCY_AUTO_COOKIE, defaultCurrencyForLocale, localeFromPath } from "../../lib/minbar/locale-currency";
+import { defaultCurrencyForLocale, localeFromPath } from "../../lib/minbar/locale-currency";
 
-const selector = () => readFileSync("components/CurrencySelector.tsx", "utf8");
+const converter = () => readFileSync("hooks/useCurrencyConverter.ts", "utf8");
+const header = () => readFileSync("components/minbar/shell/Header.tsx", "utf8");
 
 /**
  * A visitor reading the site in Turkish was quoted dollars. The currency
@@ -40,31 +41,34 @@ test("the locale is read from the path, and only when it is really a locale", ()
   assert.equal(localeFromPath(null), "");
 });
 
-test("the first visit takes the language's currency instead of hardcoded USD", () => {
-  const src = selector();
-  assert.match(src, /const fromLocale = defaultCurrencyForLocale\(localeFromPath\(window\.location\.pathname\)\);/);
-  assert.match(src, /Cookies\.set\(cookieName, fromLocale, \{ expires: 365 \}\);/);
-  // The old line is what quoted every Turkish reader in dollars.
-  assert.doesNotMatch(src, /if \(!saved \|\| saved === DEFAULT_CURRENCY_CODE\) \{\s*Cookies\.set\(cookieName, "USD"/);
+test("every price follows the language until the visitor chooses", () => {
+  const src = converter();
+  // This is the hook every price on the site reads. The currency selector is
+  // mounted only in the dashboard topbar, so putting this there would have
+  // left the public site on dollars — which is exactly what happened to my
+  // first attempt.
+  assert.match(src, /const chosen = readSelectedCurrency\(\);\s*if \(chosen !== "DEFAULT"\) return chosen;\s*return defaultCurrencyForLocale\(localeFromPath\(window\.location\.pathname\)\);/);
+  // Still "DEFAULT" before hydration, so the first client render matches the
+  // server's and React does not have to recover.
+  assert.match(src, /if \(!hydrated\) return "DEFAULT";/);
 });
 
-test("a currency the visitor picks is theirs, and the language stops revising it", () => {
-  const src = selector();
-  // Choosing drops the marker...
-  assert.match(src, /Cookies\.remove\(CURRENCY_AUTO_COOKIE\);/);
-  // ...and the language-change effect does nothing without it.
-  assert.match(src, /if \(!Cookies\.get\(CURRENCY_AUTO_COOKIE\)\) return;/);
-  assert.equal(CURRENCY_AUTO_COOKIE, "mia_ccy_auto");
+test("a currency the visitor chose is never overridden", () => {
+  // The cookie's presence is the whole signal: choosing writes it, and the
+  // branch above returns it untouched whatever language they then read in.
+  assert.match(converter(), /if \(chosen !== "DEFAULT"\) return chosen;/);
+  assert.match(readFileSync("components/minbar/shell/Header.tsx", "utf8"), /Cookies\.set\("currency", code, \{ expires: 365 \}\);/);
 });
 
-test("switching language moves an un-chosen currency, and tells the page", () => {
-  const src = selector();
-  assert.match(src, /const wanted = defaultCurrencyForLocale\(localeFromPath\(pathname\)\);/);
-  // No write when it already matches, so this cannot loop.
-  assert.match(src, /if \(Cookies\.get\(cookieName\) === wanted\) return;/);
-  // Prices read the cookie through this event; without it the page would keep
-  // showing the old currency until a reload.
-  assert.match(src, /window\.dispatchEvent\(new CustomEvent\(CURRENCY_COOKIE_UPDATED_EVENT, \{ detail: \{ code: wanted \} \}\)\)/);
-  // The dashboard has its own currency and is left alone.
-  assert.match(src, /if \(showDefaultCurrencyOption\) return;\s*if \(!Cookies\.get\(CURRENCY_AUTO_COOKIE\)\) return;/);
+test("the header chip shows what the prices show", () => {
+  const src = header();
+  // Otherwise it read "USD" beside amounts printed in lira.
+  assert.match(src, /setCurrency\(!saved \|\| saved === "DEFAULT" \? defaultCurrencyForLocale\(localeFromPath\(window\.location\.pathname\)\) : saved\);/);
+  // And it re-reads on a language change, not only on mount.
+  assert.match(src, /window\.removeEventListener\(CURRENCY_COOKIE_UPDATED_EVENT, sync\);\s*\}, \[pathname\]\);/);
+});
+
+test("the dashboard is left on its own currency", () => {
+  // It has no locale segment, so the language rule cannot reach it.
+  assert.equal(defaultCurrencyForLocale(localeFromPath("/dashboard/donations")), "USD");
 });
