@@ -4031,7 +4031,7 @@
     "fitrNote": "Ceci n'est qu'un aperçu pour l'instant  aucun montant n'a été prélevé. Nous avons noté votre intention de verser {amount} de Zakat al-Fitr.",
     "zakatTitle": "Calculez votre zakat",
     "zakatText": "Indiquez le total de vos biens détenus depuis une année lunaire entière et atteignant le nisab.",
-    "zakatAmountLabel": "Montant (USD)",
+    "zakatAmountLabel": "Le total de tes avoirs",
     "zakatDueLabel": "Votre zakat (2,5 %)",
     "zakatCta": "Verser votre zakat maintenant",
     "zakatNote": "Ceci n'est qu'un aperçu pour l'instant  aucun montant n'a été prélevé. Nous avons noté votre intention de verser {amount}.",

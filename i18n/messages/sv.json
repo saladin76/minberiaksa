@@ -3005,7 +3005,7 @@
     "fitrNote": "Detta är bara en förhandsvisning tills vidare  inget har debiterats. Vi har noterat din avsikt att ge {amount} i Zakat al-Fitr.",
     "zakatTitle": "Beräkna din zakat",
     "zakatText": "Ange den totala förmögenhet du innehaft i ett helt månår och som når nisab.",
-    "zakatAmountLabel": "Belopp (USD)",
+    "zakatAmountLabel": "Belopp",
     "zakatDueLabel": "Din zakat (2,5 %)",
     "zakatCta": "Ge din zakat nu",
     "zakatNote": "Detta är bara en förhandsvisning tills vidare  inget har debiterats. Vi har noterat din avsikt att ge {amount}.",

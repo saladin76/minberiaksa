@@ -39,7 +39,18 @@ export type RamadanLandingSettings = {
   projects: RamadanLandingProjectLink[];
   doors: RamadanLandingDoor[];
   quickAmounts: number[]; // USD chips on the quick-donate widget
+  /** Chips an admin has set for a given currency, shown as entered rather than
+   * converted. The USD list above run through the day's rate gave a Turkish
+   * visitor 5,148 / 10,295 / 15,443 / 20,591 / 25,738 / 36,034 / 51,477 /
+   * 77,215 / 102,954 / 154,431 lira, none of which anyone would press. Same
+   * contract as `Campaign.suggestedDonations.byCurrency`: a currency with no
+   * entry falls back to converting the USD list. */
+  quickAmountsByCurrency: Record<string, number[]>;
   zakatFitrPerPerson: number; // USD, the pre-Ramadan default per-head amount
+  /** The per-head Zakat al-Fitr an admin has set for a given currency. The
+   * converted USD figure read as 515 lira a head, where the real pre-Ramadan
+   * figure is a round number the committee announces. */
+  zakatFitrByCurrency: Record<string, number>;
   /** Last Ramadan's giving, for the page's own stats row. Unverified until the
    * team enters real figures  the brand never invents impact numbers, so the
    * page shows these as "to be verified" while `lastYear.verified` is false. */
@@ -53,7 +64,9 @@ export const DEFAULT_RAMADAN_LANDING_SETTINGS: RamadanLandingSettings = {
   projects: [],
   doors: Array.from({ length: RAMADAN_LANDING_DOOR_COUNT }, (_, i) => ({ day: i + 1, projectId: null })),
   quickAmounts: [25, 50, 100],
+  quickAmountsByCurrency: {},
   zakatFitrPerPerson: 10,
+  zakatFitrByCurrency: {},
   lastYear: { meals: 0, baskets: 0, zakatFamilies: 0, fitrBeneficiaries: 0, verified: false },
 };
 

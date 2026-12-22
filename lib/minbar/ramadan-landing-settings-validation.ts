@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SUPPORTED_CURRENCY_CODES } from "../supported-currencies";
 import { DEFAULT_RAMADAN_LANDING_SETTINGS, RAMADAN_LANDING_DOOR_COUNT, type RamadanLandingSettings } from "./ramadan-landing-settings";
 
 const projectId = z.string().regex(/^[a-f0-9]{24}$/i).transform((id) => id.toLowerCase());
@@ -18,7 +19,14 @@ export const ramadanLandingSettingsSchema = z.object({
   projects: projectsSchema,
   doors: doorsSchema,
   quickAmounts: amounts,
+  /* Both carry `.default({})`: the settings already stored have neither key,
+     and this schema is `.strict()`, so without a default the saved record
+     would stop parsing and the page would go down on deploy. */
+  quickAmountsByCurrency: z.record(amounts).default({})
+    .refine((value) => Object.keys(value).every((code) => SUPPORTED_CURRENCY_CODES.includes(code)), "اختر عملة مدعومة للمبالغ المقترحة"),
   zakatFitrPerPerson: z.number().finite().positive(),
+  zakatFitrByCurrency: z.record(z.number().finite().positive()).default({})
+    .refine((value) => Object.keys(value).every((code) => SUPPORTED_CURRENCY_CODES.includes(code)), "اختر عملة مدعومة لزكاة الفطر"),
   lastYear: z.object({
     meals: z.number().int().nonnegative(),
     baskets: z.number().int().nonnegative(),

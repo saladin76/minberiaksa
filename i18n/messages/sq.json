@@ -3005,7 +3005,7 @@
     "fitrNote": "Kjo është vetëm një parashikim për momentin  nuk është ngarkuar asnjë shumë. E kemi shënuar qëllimin tuaj për të dhënë {amount} Zekat el-Fitr.",
     "zakatTitle": "Llogaritni zekatin tuaj",
     "zakatText": "Shkruani pasurinë totale që e keni zotëruar për një vit të plotë hënor dhe që arrin nisabin.",
-    "zakatAmountLabel": "Shuma (USD)",
+    "zakatAmountLabel": "Shuma",
     "zakatDueLabel": "Zekati juaj (2.5%)",
     "zakatCta": "Jepni zekatin tuaj tani",
     "zakatNote": "Kjo është vetëm një parashikim për momentin  nuk është ngarkuar asnjë shumë. E kemi shënuar qëllimin tuaj për të dhënë {amount}.",

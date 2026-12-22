@@ -3005,7 +3005,7 @@
     "fitrNote": "Dette er kun en forhåndsvisning indtil videre  intet er blevet trukket. Vi har noteret dit ønske om at give {amount} i Zakat al-Fitr.",
     "zakatTitle": "Beregn din zakat",
     "zakatText": "Indtast den samlede formue, du har haft i et fuldt måneår, og som når nisab.",
-    "zakatAmountLabel": "Beløb (USD)",
+    "zakatAmountLabel": "Beløb",
     "zakatDueLabel": "Din zakat (2,5 %)",
     "zakatCta": "Giv din zakat nu",
     "zakatNote": "Dette er kun en forhåndsvisning indtil videre  intet er blevet trukket. Vi har noteret dit ønske om at give {amount}.",

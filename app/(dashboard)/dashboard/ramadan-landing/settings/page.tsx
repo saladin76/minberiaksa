@@ -12,6 +12,10 @@ import { defaultDoorMapping, type RamadanLandingSettings, type RamadanLandingReg
 type Document = { settings: RamadanLandingSettings; revision: string | null; projects: { id: string; title: string }[] };
 const endpoint = "/api/admin/ramadan-landing-settings";
 const REGION_LABEL: Record<RamadanLandingRegion, string> = { quds: dt("القدس"), gaza: dt("غزة"), both: dt("القدس وغزة") };
+/* The currencies worth a box here: the ones donors actually give in. Any other
+   supported currency keeps converting the USD list, which is the sane default
+   for a currency nobody has priced by hand. */
+const CURRENCY_FIELDS = ["TRY", "EUR", "GBP", "SAR"] as const;
 
 export default function RamadanLandingSettingsPage() {
   const [document, setDocument] = useState<Document | null>(null), [draft, setDraft] = useState<RamadanLandingSettings | null>(null);
@@ -22,8 +26,11 @@ export default function RamadanLandingSettingsPage() {
   // text's own saved baseline, so editing only this field still makes the
   // page dirty  compared alongside `draft` below, not instead of it.
   const [amountsText, setAmountsText] = useState(""), [initialAmountsText, setInitialAmountsText] = useState("");
+  /* The per-currency chips are edited as free text too, one line per currency,
+     and parsed on save for the same reason as the USD list above. */
+  const [perCurrencyText, setPerCurrencyText] = useState<Record<string, string>>({}), [initialPerCurrencyText, setInitialPerCurrencyText] = useState<Record<string, string>>({});
   const request = useRef<AbortController | null>(null);
-  const dirty = Boolean(document && draft && (JSON.stringify(document.settings) !== JSON.stringify(draft) || amountsText !== initialAmountsText));
+  const dirty = Boolean(document && draft && (JSON.stringify(document.settings) !== JSON.stringify(draft) || amountsText !== initialAmountsText || JSON.stringify(perCurrencyText) !== JSON.stringify(initialPerCurrencyText)));
   useDashboardUnsavedChanges(dirty);
 
   useEffect(() => {
@@ -34,6 +41,8 @@ export default function RamadanLandingSettingsPage() {
       setDocument(data); setDraft(structuredClone(data.settings));
       const loadedAmountsText = data.settings.quickAmounts.join(", ");
       setAmountsText(loadedAmountsText); setInitialAmountsText(loadedAmountsText);
+      const loadedPerCurrency = Object.fromEntries(CURRENCY_FIELDS.map((currency) => [currency, (data.settings.quickAmountsByCurrency?.[currency] ?? []).join(", ")]));
+      setPerCurrencyText(loadedPerCurrency); setInitialPerCurrencyText(loadedPerCurrency);
     }).catch((error) => { if (!controller.signal.aborted) setError(error instanceof Error ? dtMaybe(error.message) : dt("تعذر تحميل إعدادات صفحة رمضان")); });
     return () => controller.abort();
   }, [attempt]);
@@ -65,8 +74,14 @@ export default function RamadanLandingSettingsPage() {
   }
   async function save() {
     if (!draft || !document || saving) return;
-    const quickAmounts = amountsText.split(",").map((part) => Number(part.trim())).filter((n) => Number.isFinite(n) && n > 0);
-    const toSave: RamadanLandingSettings = { ...draft, quickAmounts: quickAmounts.length ? quickAmounts : draft.quickAmounts };
+    const parseList = (text: string) => text.split(",").map((part) => Number(part.trim())).filter((n) => Number.isFinite(n) && n > 0);
+    const quickAmounts = parseList(amountsText);
+    /* A currency whose box is left empty keeps no entry at all, which is what
+       tells the page to convert the USD list for it instead. */
+    const quickAmountsByCurrency = Object.fromEntries(
+      CURRENCY_FIELDS.map((currency) => [currency, parseList(perCurrencyText[currency] ?? "")]).filter(([, values]) => (values as number[]).length),
+    ) as Record<string, number[]>;
+    const toSave: RamadanLandingSettings = { ...draft, quickAmounts: quickAmounts.length ? quickAmounts : draft.quickAmounts, quickAmountsByCurrency };
     setSaving(true); setError(""); setSaved(false);
     try {
       const response = await fetch(endpoint, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: toSave, revision: document.revision }), signal: AbortSignal.any([request.current!.signal, AbortSignal.timeout(20_000)]) });
@@ -75,6 +90,8 @@ export default function RamadanLandingSettingsPage() {
       const verified = await readDashboardJson<Document>(endpoint, request.current!.signal);
       if (verified.revision !== result.revision) throw new Error(dt("تغيرت الإعدادات لدى مسؤول آخر. أعد تحميلها قبل الحفظ."));
       setDocument(verified); setDraft(structuredClone(verified.settings));
+      const savedPerCurrency = Object.fromEntries(CURRENCY_FIELDS.map((currency) => [currency, (verified.settings.quickAmountsByCurrency?.[currency] ?? []).join(", ")]));
+      setPerCurrencyText(savedPerCurrency); setInitialPerCurrencyText(savedPerCurrency);
       const savedAmountsText = verified.settings.quickAmounts.join(", ");
       setAmountsText(savedAmountsText); setInitialAmountsText(savedAmountsText); setSaved(true);
     } catch (error) { if (!request.current?.signal.aborted) setError(error instanceof Error ? dtMaybe(error.message) : dt("تعذر حفظ إعدادات صفحة رمضان")); }
@@ -93,12 +110,29 @@ export default function RamadanLandingSettingsPage() {
       <Card className="space-y-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">{dt("حالة الصفحة")}</h2><span className={draft.enabled ? "rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800" : "rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700"}>{draft.enabled ? dt("مفعّلة") : dt("موقوفة")}</span></div>
         <label className="flex items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={draft.enabled} onChange={(event) => set("enabled", event.target.checked)} />{dt("تفعيل صفحة رمضان للزوار على المسار /ramadan")}</label>
-        <p className="text-sm text-slate-500">{dt("لا دفع فعلي على هذه الصفحة بعد  كل أزرار التبرع عرض واجهة فقط، حسب تعليمات المالك.")}</p>
+        <p className="text-sm text-slate-500">{dt("أزرار التبرع على هذه الصفحة تضيف إلى السلة وتكمل الدفع كبقية الموقع.")}</p>
       </Card>
 
       <Card className="space-y-4 p-5"><h2 className="text-lg font-bold">{dt("التبرع السريع وزكاة الفطر")}</h2>
         <label className="block space-y-2 text-sm"><span>{dt("المبالغ السريعة بالدولار (مفصولة بفاصلة)")}</span><input className="w-full rounded-lg border p-3" dir="ltr" value={amountsText} onChange={(event) => setAmountsText(event.target.value)} placeholder="25, 50, 100" /></label>
         <label className="block space-y-2 text-sm"><span>{dt("زكاة الفطر للفرد بالدولار (قبل تحديثها قرب رمضان)")}</span><input type="number" min={0} step="0.5" dir="ltr" className="w-full max-w-xs rounded-lg border p-3" value={draft.zakatFitrPerPerson} onChange={(event) => set("zakatFitrPerPerson", Number(event.target.value) || 0)} /></label>
+        <p className="text-sm text-slate-500">{dt("المبالغ أعلاه بالدولار وتُحوَّل بسعر الصرف، فتظهر للزائر بأرقام مكسورة مثل ₺10,295. اكتب هنا المبالغ التي تريدها لكل عملة وستظهر كما كتبتها بالضبط. اترك العملة فارغة لتبقى محوَّلة.")}</p>
+        <div className="grid gap-4 md:grid-cols-2">
+          {CURRENCY_FIELDS.map((currency) => (
+            <div key={currency} className="space-y-2 rounded-lg border p-3">
+              <div className="text-sm font-semibold">{currency}</div>
+              <label className="block space-y-1 text-xs"><span>{dt("المبالغ السريعة (مفصولة بفاصلة)")}</span>
+                <input className="w-full rounded-lg border p-2" dir="ltr" value={perCurrencyText[currency] ?? ""} placeholder={dt("اتركه فارغًا للتحويل التلقائي")}
+                  onChange={(event) => setPerCurrencyText((previous) => ({ ...previous, [currency]: event.target.value }))} /></label>
+              <label className="block space-y-1 text-xs"><span>{dt("زكاة الفطر للفرد")}</span>
+                <input type="number" min={0} step="1" dir="ltr" className="w-full rounded-lg border p-2" value={draft.zakatFitrByCurrency?.[currency] ?? ""} placeholder={dt("اتركه فارغًا للتحويل التلقائي")}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    set("zakatFitrByCurrency", (() => { const next = { ...(draft.zakatFitrByCurrency ?? {}) }; if (Number.isFinite(value) && value > 0) next[currency] = value; else delete next[currency]; return next; })());
+                  }} /></label>
+            </div>
+          ))}
+        </div>
       </Card>
 
       <Card className="space-y-4 p-5"><h2 className="text-lg font-bold">{dt("مشاريع صفحة رمضان")}</h2><p className="text-sm text-slate-500">{dt("المشاريع التي تظهر في شبكة \"مشاريع رمضان\" وتُربط بالأبواب الثلاثين. صنّف كل مشروع بالقدس أو غزة لتصفيته في شريط \"الكل / القدس / غزة\".")}</p>

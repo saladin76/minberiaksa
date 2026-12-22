@@ -3005,7 +3005,7 @@
     "fitrNote": "Questa è solo un'anteprima per ora  non è stato addebitato nulla. Abbiamo registrato la tua intenzione di versare {amount} di Zakat al-Fitr.",
     "zakatTitle": "Calcola la tua zakat",
     "zakatText": "Inserisci il totale dei tuoi beni posseduti per un intero anno lunare e che raggiungono il nisab.",
-    "zakatAmountLabel": "Importo (USD)",
+    "zakatAmountLabel": "Importo",
     "zakatDueLabel": "La tua zakat (2,5%)",
     "zakatCta": "Versa la tua zakat ora",
     "zakatNote": "Questa è solo un'anteprima per ora  non è stato addebitato nulla. Abbiamo registrato la tua intenzione di versare {amount}.",
