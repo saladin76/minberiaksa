@@ -56,7 +56,8 @@ async function visitorCountry(): Promise<string | null> {
 export default async function Checkout({ params }: Props) {
   const { locale } = await params;
   const [projects, projectAliases, categories, session, banks, ipCountry] = await Promise.all([
-    listProjects(locale),
+    // Same as the basket: resolved by name, so nothing may be filtered out.
+    listProjects(locale, undefined, { includeUnlisted: true }),
     listProjectSlugAliases(),
     listCategoryTitles(locale),
     getServerSession(authOptions),

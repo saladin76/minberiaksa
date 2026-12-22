@@ -156,6 +156,7 @@ const formSchema = z
   // Many-to-many: the campaign can belong to multiple categories simultaneously.
   categoryIds: z.array(z.string().min(1)).min(1, dt("حمله واحدة على الأقل مطلوبة")),
   isActive: z.boolean(),
+  unlisted: z.boolean(),
   images: z.array(z.string())
     .min(1, dt("صورة واحدة على الأقل مطلوبة"))
     .max(20, dt("الحد الأقصى 20 صورة")),
@@ -331,6 +332,7 @@ export default function EditCampaignPage() {
       currentAmount: 0,
       categoryIds: [],
       isActive: true,
+      unlisted: false,
       recommendedFrequency: 'monthly',
       images: [],
       videoUrl: '',
@@ -415,6 +417,7 @@ export default function EditCampaignPage() {
             ? campaign.categoryIds
             : (campaign.category?.id ? [campaign.category.id] : []),
           isActive: Boolean(campaign.isActive),
+          unlisted: Boolean(campaign.unlisted),
           // Unset on the campaign means the default, monthly.
           recommendedFrequency: isRecommendedFrequencySetting(campaign.recommendedFrequency)
             ? campaign.recommendedFrequency
@@ -532,6 +535,7 @@ export default function EditCampaignPage() {
           values.fundraisingMode === 'SHARES' ? values.sharePriceUSD : null,
         categoryIds: values.categoryIds,
         isActive: values.isActive,
+        unlisted: values.unlisted,
         recommendedFrequency: values.recommendedFrequency,
         images: values.images,
         videoUrl: values.videoUrl,
@@ -1632,6 +1636,28 @@ export default function EditCampaignPage() {
                       checked={field.value}
                       onCheckedChange={field.onChange}
                     />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+          </Card>
+
+          {/* Not the same as unpublishing: it still takes donations, it is
+              only kept out of the catalogue  for the projects the team writes
+              for the Ramadan pages. */}
+          <Card className="p-6">
+            <FormField
+              control={form.control}
+              name="unlisted"
+              render={({ field }) => (
+                <FormItem className="flex items-center justify-between">
+                  <div>
+                    <FormLabel>{dt("إخفاء من قائمة المشاريع")}</FormLabel>
+                    <FormDescription>
+                      {dt("المشروع يستقبل التبرعات كالمعتاد، لكنه لا يظهر في صفحة المشاريع ولا في التصنيفات. للمشاريع التي تُكتب لصفحات رمضان وحدها.")}</FormDescription>
+                  </div>
+                  <FormControl>
+                    <Switch checked={field.value} onCheckedChange={field.onChange} />
                   </FormControl>
                 </FormItem>
               )}

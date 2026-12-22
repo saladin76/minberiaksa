@@ -6,7 +6,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { RANKED_CAMPAIGNS, UNRANKED_CAMPAIGNS } from "../../lib/campaign/priority-filter";
-import { CATEGORY_ACTIVE_OR_UNSET, NOT_SOFT_DELETED } from "../../lib/campaign/soft-delete-filter";
+import { CATEGORY_ACTIVE_OR_UNSET, NOT_SOFT_DELETED, NOT_UNLISTED } from "../../lib/campaign/soft-delete-filter";
 import { mergeProjectPriorityGroups } from "../../lib/minbar/project-order";
 import { selectProjectImages } from "../../lib/minbar/project-image-fallback";
 import { selectProgrammeRelatedProjects } from "../../lib/minbar/project-filter-options";
@@ -53,7 +53,7 @@ function fixture(restoration = false) {
     "@/lib/content/public-rich-text": { publicRichText },
     "next/server": { NextResponse: { json: Response.json } }, "@prisma/client": {}, "@/lib/prisma": { prisma: db }, "server-only": {},
     "next-auth": {}, "../auth/[...nextauth]/options": {}, "@/lib/dashboard/api-auth": {}, "@/lib/audit-log": {}, "@/lib/dashboard/write-error-message": {}, "@/lib/campaign/admin-create-core": {}, "@/lib/campaign/admin-create": {},
-    "@/lib/campaign/priority-filter": { RANKED_CAMPAIGNS, UNRANKED_CAMPAIGNS }, "@/lib/campaign/soft-delete-filter": { CATEGORY_ACTIVE_OR_UNSET, NOT_SOFT_DELETED },
+    "@/lib/campaign/priority-filter": { RANKED_CAMPAIGNS, UNRANKED_CAMPAIGNS }, "@/lib/campaign/soft-delete-filter": { CATEGORY_ACTIVE_OR_UNSET, NOT_SOFT_DELETED, NOT_UNLISTED },
     "@/lib/campaign/include-inactive-query": { parseIncludeInactive: () => false },
     "@/lib/campaign/suggested-donations": { parseSuggestedDonations: () => ({ byCurrency: {} }), cardDonationAmounts: () => [] },
     "@/lib/campaign/suggested-team-support": { parseSuggestedTeamSupport: () => ({}) }, "@/lib/campaign/share-labels": { parseShareLabels: () => ({}) },
@@ -68,7 +68,7 @@ function fixture(restoration = false) {
   function load<T>(file: string): T { const loaded = { exports: {} }; const source = ts.transpileModule(fs.readFileSync(file, "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText; new vm.Script(source).runInNewContext({ module: loaded, exports: loaded.exports, console, require: (name: string) => { if (!(name in deps)) throw new Error(name); return deps[name]; } }); return loaded.exports as T; }
   const api = load<{ GET: (request: { nextUrl: URL }) => Promise<Response> }>("app/api/campaigns/route.ts");
   type Project = { id: string; slug: string; baseSlug?: string };
-  const cms = load<{ listProjects: (locale: string, limit?: number) => Promise<Project[]>; listRelatedProjects: (project: Project, locale: string) => Promise<Project[]> }>("lib/minbar/projects.ts");
+  const cms = load<{ listProjects: (locale: string, limit?: number, options?: { includeUnlisted?: boolean }) => Promise<Project[]>; listRelatedProjects: (project: Project, locale: string) => Promise<Project[]> }>("lib/minbar/projects.ts");
   return { rows, initial, reads, get: async (query: string) => (await api.GET({ nextUrl: new URL("https://fixture.test/?" + query) })).json(), cms };
 }
 test("public project pages include legacy unset priority across offset and cursor pagination without publishing inactive or deleted projects", async () => {
@@ -109,4 +109,28 @@ test("archived category badges disappear while their shared project and legacy a
   assert.equal(project.region, "active");
   assert.equal(project.raised, 15);
   assert.deepEqual(h.rows, before);
+});
+
+test("a project written for a page of its own is kept out of the catalogue, and still found by name", async () => {
+  const h = fixture();
+  // The team's Ramadan basket: active, donatable, and not for the catalogue.
+  h.rows.push({ ...h.rows[2], id: "6".repeat(24), title: "Ramadan basket", slug: "ramadan-basket", unlisted: true });
+
+  const browsed = (await h.cms.listProjects("ar")).map(row => row.id);
+  assert.ok(!browsed.includes("6".repeat(24)), "the catalogue must not list it");
+  // Everything else is untouched: this is a filter, not a reordering.
+  assert.deepEqual(browsed, [h.rows[0].id, h.rows[2].id, h.rows[1].id]);
+
+  // The basket, the checkout and the Ramadan pages look a project up by name.
+  const byName = (await h.cms.listProjects("ar", undefined, { includeUnlisted: true })).map(row => row.id);
+  assert.ok(byName.includes("6".repeat(24)), "a row naming it would otherwise be lost at checkout");
+  assert.equal(byName.length, browsed.length + 1);
+});
+
+test("every project already in the database stays in the catalogue", async () => {
+  // They all have the field unset, so a filter written as `unlisted: false`
+  // would have emptied the catalogue on deploy.
+  const h = fixture();
+  assert.ok(h.rows.every(row => !("unlisted" in row)), "the fixture must mirror rows written before the field");
+  assert.deepEqual((await h.cms.listProjects("ar")).map(row => row.id), [h.rows[0].id, h.rows[2].id, h.rows[1].id]);
 });

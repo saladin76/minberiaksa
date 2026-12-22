@@ -695,6 +695,13 @@ model Campaign {
   isDeleted      Boolean? @default(false)
   /// Editorial archive is separate from temporarily disabling donations.
   editorArchived Boolean? @default(false)
+  /// Takes donations as usual, but is not listed in the public catalogue: the
+  /// Ramadan pages carry projects of their own that the team writes for those
+  /// pages alone, and they would otherwise crowd /bagislar alongside the
+  /// standing work. Reached by its own link, and by the pages that name it.
+  /// `isActive: false` cannot do this: it hides the project everywhere,
+  /// including from the pages that need it.
+  unlisted       Boolean? @default(false)
   priority       Int?
 
   /// { "amounts": number[], "byCurrency"?: Record<string, number[]> }  quick-pick donation amounts; omit/null uses app defaults

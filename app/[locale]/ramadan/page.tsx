@@ -44,7 +44,8 @@ export default async function Ramadan({ params }: Props) {
   const admin = (session?.user as { role?: string } | undefined)?.role === "ADMIN";
   if (!landing.enabled && !admin) notFound();
 
-  const published = await listProjects(locale);
+  // This page names its projects, and the team writes some of them for it alone.
+  const published = await listProjects(locale, undefined, { includeUnlisted: true });
   const byId = new Map(published.map((p) => [p.id.toLowerCase(), p]));
   const projects: RamadanLandingProject[] = landing.projects
     /* `slug`, not `id`, is what a basket row carries: checkout resolves a row

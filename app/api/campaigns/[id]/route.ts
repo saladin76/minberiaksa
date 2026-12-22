@@ -124,6 +124,7 @@ export async function GET(
         currentAmount: true,
         targetAmount: true,
         isActive: true,
+        unlisted: true,
         createdAt: true,
         updatedAt: true,
         suggestedDonations: true,
@@ -297,6 +298,7 @@ export async function GET(
       // Stored value as set ("none" kept); null means the default, monthly.
       recommendedFrequency: campaign.recommendedFrequency ?? null,
       isActive: campaign.isActive,
+      unlisted: campaign.unlisted ?? false,
 
       // All categories this campaign belongs to. `category` is kept as a
       // single-value alias (first entry) for legacy consumers that haven't
@@ -469,6 +471,9 @@ export async function PUT(
     if (body.images !== undefined) updateData.images = body.images;
     if (body.videoUrl !== undefined) updateData.videoUrl = body.videoUrl;
     if (body.isActive !== undefined) updateData.isActive = body.isActive;
+    /* Kept out of the catalogue while still taking donations: the projects the
+       team writes for the Ramadan pages. Not a synonym for unpublishing. */
+    if (body.unlisted !== undefined) updateData.unlisted = Boolean(body.unlisted);
     /* The giving dialog's recommended cadence; null/"" resets to the default
        (monthly). */
     if (body.recommendedFrequency !== undefined) {

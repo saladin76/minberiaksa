@@ -32,7 +32,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
  */
 export default async function Cart({ params }: Props) {
   const { locale } = await params;
-  const [projects, categories] = await Promise.all([listProjects(locale), listCategoryTitles(locale)]);
+  // Rows are resolved by name here, so a project written for the Ramadan
+  // pages must be found too, or the donor's line would vanish from the basket.
+  const [projects, categories] = await Promise.all([listProjects(locale, undefined, { includeUnlisted: true }), listCategoryTitles(locale)]);
 
   return (
     <MinbarMessages locale={locale} namespaces={NAMESPACES}>
