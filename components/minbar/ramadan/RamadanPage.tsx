@@ -7,6 +7,7 @@ import { SavedCardPicker, type SavedCardOption } from "@/components/minbar/check
 import { withLatn } from "@/lib/i18n/latn";
 import { ZONE_CITIES } from "@/lib/donations/ramadan-schedule";
 import { useMinbarMoney } from "@/hooks/useMinbarMoney";
+import { useDonationAmount } from "@/hooks/useDonationAmount";
 
 type Settings = { amounts: number[]; byCurrency: Record<string, number[]>; doubleLast10: boolean; startDate: string; hijriYear: number; startConfirmed: boolean };
 type Project = { id: string; title: string; note: string };
@@ -77,7 +78,11 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
 
   const planDays = (k: PlanKey) => days.filter((d) => k === "all" || (k === "fridays" && d.friday) || (k === "last10" && d.last10) || (k === "witr" && d.witr)).map((d) => d.n);
   const selected = useMemo(() => new Set(draft.picked ?? draft.plans.flatMap(planDays)), [draft.picked, draft.plans, days]); // eslint-disable-line react-hooks/exhaustive-deps
-  const perDay = Math.max(0, Number(draft.customAmount) || draft.amount);
+  /* A typed amount is in the visitor's own currency, as it is everywhere else
+     on the site, and is converted here to the USD the rest of the page counts
+     in. It used to be read as dollars: with the chips showing lira, someone
+     typing 1000 meant 1,000 lira and would have been charged 1,000 dollars. */
+  const perDay = Math.max(0, draft.customAmount ? fromLocal(Number(draft.customAmount)).usd : draft.amount);
   const base = (n: number) => (draft.doubleLast10 && settings.doubleLast10 && n >= 21 ? perDay * 2 : perDay);
   const amountFor = (n: number) => draft.overrides[n] ?? base(n);
   const sorted = [...selected].sort((a, b) => a - b);
@@ -85,7 +90,8 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
   // Owner, 2026-12-11: amounts must follow the visitor's chosen currency, like everywhere else on
   // the site  the stored numbers are USD; this hook converts and formats them (and sidesteps the
   // bidi bug a plain Intl currency formatter has in Arabic, "US$" reading as "$US").
-  const { format: money, formatLocal, code: currencyCode, rate } = useMinbarMoney();
+  const { format: money, formatLocal, code: currencyCode, rate, symbol: currencySymbol } = useMinbarMoney();
+  const { fromLocal } = useDonationAmount();
   /* The daily-amount chips, the same way a project's donate card builds its
      own (`useProjectPricing`): when an admin has set amounts for the visitor's
      currency those are shown exactly as entered, and the chip still carries
@@ -298,7 +304,7 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
               <h2 style={{ ...h2, marginBottom: 16 }}>{num("02")}{t("amountTitle")}</h2>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
                 {amountChips.map((c) => <button key={c.label} type="button" aria-pressed={!draft.customAmount && sameAmount(draft.amount, c.usd)} onClick={() => { setAmountTouched(true); set({ amount: c.usd, customAmount: "" }); }} style={{ ...chip(!draft.customAmount && sameAmount(draft.amount, c.usd)), minWidth: 96, minHeight: 56, padding: "0 18px" }}>{c.label}</button>)}
-                <label style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 56, padding: "0 16px", borderRadius: 14, border: `1.5px solid ${LINE}`, background: "#FCFAF5", color: MUTED }}>{t("otherAmount")}<input type="number" min={1} inputMode="numeric" value={draft.customAmount} onChange={(e) => { setAmountTouched(true); set({ customAmount: e.target.value.replace(/\D/g, "") }); }} aria-label={t("otherAmount")} style={{ width: 90, border: 0, background: "transparent", font: "inherit", fontSize: 18, fontWeight: 800, color: INK, outline: "none" }} /></label>
+                <label style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 56, padding: "0 16px", borderRadius: 14, border: `1.5px solid ${LINE}`, background: "#FCFAF5", color: MUTED }}>{t("otherAmount")}<span aria-hidden="true" style={{ fontWeight: 800, color: MUTED }}>{currencySymbol}</span><input type="number" min={1} inputMode="numeric" value={draft.customAmount} onChange={(e) => { setAmountTouched(true); set({ customAmount: e.target.value.replace(/\D/g, "") }); }} aria-label={t("otherAmount")} style={{ width: 90, border: 0, background: "transparent", font: "inherit", fontSize: 18, fontWeight: 800, color: INK, outline: "none" }} /></label>
               </div>
               {settings.doubleLast10 ? <label style={{ marginTop: 16, display: "flex", alignItems: "center", gap: 14, padding: "14px 16px", borderRadius: 16, background: "#FBEEDC", border: "1px solid #E9CFA3", cursor: "pointer" }}>
                 <input type="checkbox" checked={draft.doubleLast10} onChange={(e) => set({ doubleLast10: e.target.checked })} style={{ width: 22, height: 22, accentColor: GOLD }} />
@@ -451,7 +457,7 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
             {amountChips.map((c) => <button key={c.label} type="button" aria-pressed={!draft.customAmount && sameAmount(draft.amount, c.usd)} onClick={() => { setAmountTouched(true); set({ amount: c.usd, customAmount: "" }); }} style={chip(!draft.customAmount && sameAmount(draft.amount, c.usd))}>{c.label}</button>)}
           </div>
           <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: 52, padding: "0 14px", borderRadius: 14, border: `1.5px solid ${LINE}`, background: "#fff", color: MUTED }}>
-            {t("otherAmount")}<input type="number" min={1} inputMode="numeric" value={draft.customAmount} onChange={(e) => { setAmountTouched(true); set({ customAmount: e.target.value.replace(/\D/g, "") }); }} aria-label={t("otherAmount")} style={{ width: 90, border: 0, background: "transparent", font: "inherit", fontSize: 17, fontWeight: 800, color: INK, textAlign: "end", outline: "none" }} />
+            {t("otherAmount")}<span aria-hidden="true" style={{ fontWeight: 800, color: MUTED }}>{currencySymbol}</span><input type="number" min={1} inputMode="numeric" value={draft.customAmount} onChange={(e) => { setAmountTouched(true); set({ customAmount: e.target.value.replace(/\D/g, "") }); }} aria-label={t("otherAmount")} style={{ width: 90, border: 0, background: "transparent", font: "inherit", fontSize: 17, fontWeight: 800, color: INK, textAlign: "end", outline: "none" }} />
           </label>
           {settings.doubleLast10 ? <label style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 14, background: "#FBEEDC", border: "1px solid #E9CFA3", cursor: "pointer" }}>
             <input type="checkbox" checked={draft.doubleLast10} onChange={(e) => set({ doubleLast10: e.target.checked })} style={{ width: 22, height: 22, accentColor: GOLD }} />
@@ -521,6 +527,7 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
           <section style={{ borderRadius: 20, padding: 18, background: `radial-gradient(130% 120% at 90% 0%, ${BRICK} 0%, ${RED} 70%)`, color: "#FFF6EA", display: "flex", flexDirection: "column", gap: 12 }}>
             <span style={{ fontSize: 13, color: "#F1D9C6" }}>{t("totalLabel")}</span>
             <b style={{ fontSize: 40, lineHeight: 1, color: "#F6D08B" }}>{money(total)}</b>
+            {doubleNote ? <span style={{ fontSize: 12.5, lineHeight: 1.5, color: "#F1D9C6" }}>{doubleNote}</span> : null}
             <div role="img" aria-label={t("mapAria", { count: sorted.length })} style={{ display: "grid", gridTemplateColumns: "repeat(30, minmax(0, 1fr))", gap: 2, alignItems: "end", height: 44 }}>
               {days.map((d) => { const on = selected.has(d.n), max = Math.max(1, ...sorted.map(amountFor)); return <span key={d.n} style={{ display: "block", height: on ? Math.round(8 + (amountFor(d.n) / max) * 34) : 4, borderRadius: 2, background: on ? (draft.overrides[d.n] != null ? "#F2C27A" : d.last10 ? GOLD : "#EBCFB9") : "rgba(255,255,255,.14)" }} />; })}
             </div>

@@ -76,3 +76,21 @@ test("every locale has the note, and none of them names a currency in the amount
     assert.doesNotMatch(ramadan.otherAmount || "", /USD|\$|دولار|doları/i, `${locale}: ramadan.otherAmount names a currency`);
   }
 });
+
+test("a typed amount is the visitor's own currency, not dollars", () => {
+  const src = read("components/minbar/ramadan/RamadanPage.tsx");
+  // Read as dollars while the chips showed lira, someone typing 1000 meant
+  // 1,000 lira and would have been charged 1,000 dollars  51x.
+  assert.match(src, /const perDay = Math\.max\(0, draft\.customAmount \? fromLocal\(Number\(draft\.customAmount\)\)\.usd : draft\.amount\);/);
+  assert.doesNotMatch(src, /Number\(draft\.customAmount\) \|\| draft\.amount/);
+  // The box says which currency it takes, instead of the label naming one.
+  assert.equal((src.match(/\{currencySymbol\}<\/span><input type="number"/g) || []).length, 2);
+});
+
+test("the doubling is explained on both summaries, not just the wide one", () => {
+  const src = read("components/minbar/ramadan/RamadanPage.tsx");
+  // The page draws the total twice, once for each layout; the narrow one was
+  // left showing a total a third larger than days x daily with no reason.
+  assert.equal((src.match(/t\("totalLabel"\)/g) || []).length, 2);
+  assert.equal((src.match(/\{doubleNote\}<\/span> : null\}/g) || []).length, 2);
+});
