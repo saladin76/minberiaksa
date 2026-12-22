@@ -98,7 +98,11 @@ const useCurrencyConverter = () => {
     if (!hydrated) return "DEFAULT";
     const chosen = readSelectedCurrency();
     if (chosen !== "DEFAULT") return chosen;
-    return defaultCurrencyForLocale(localeFromPath(window.location.pathname));
+    /* Off the public site there is no locale segment, and "DEFAULT" is the
+       dashboard's own meaning  show each row in the currency it was stored
+       in rather than converting it  so it must pass through untouched. */
+    const locale = localeFromPath(window.location.pathname);
+    return locale ? defaultCurrencyForLocale(locale) : "DEFAULT";
   };
 
   const convertToCurrency = (value: number) => {

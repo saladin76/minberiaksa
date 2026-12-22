@@ -47,7 +47,7 @@ test("every price follows the language until the visitor chooses", () => {
   // mounted only in the dashboard topbar, so putting this there would have
   // left the public site on dollars — which is exactly what happened to my
   // first attempt.
-  assert.match(src, /const chosen = readSelectedCurrency\(\);\s*if \(chosen !== "DEFAULT"\) return chosen;\s*return defaultCurrencyForLocale\(localeFromPath\(window\.location\.pathname\)\);/);
+  assert.match(src, /const chosen = readSelectedCurrency\(\);\s*if \(chosen !== "DEFAULT"\) return chosen;/);
   // Still "DEFAULT" before hydration, so the first client render matches the
   // server's and React does not have to recover.
   assert.match(src, /if \(!hydrated\) return "DEFAULT";/);
@@ -68,7 +68,19 @@ test("the header chip shows what the prices show", () => {
   assert.match(src, /window\.removeEventListener\(CURRENCY_COOKIE_UPDATED_EVENT, sync\);\s*\}, \[pathname\]\);/);
 });
 
-test("the dashboard is left on its own currency", () => {
-  // It has no locale segment, so the language rule cannot reach it.
-  assert.equal(defaultCurrencyForLocale(localeFromPath("/dashboard/donations")), "USD");
+test('the dashboard keeps "DEFAULT", which is not the same as USD there', () => {
+  // On the dashboard "DEFAULT" means: show each row in the currency it was
+  // stored in, rather than converting it. Resolving it to USD made donation
+  // rows display converted dollars instead of the amounts actually taken.
+  const src = converter();
+  assert.match(src, /const locale = localeFromPath\(window\.location\.pathname\);\s*return locale \? defaultCurrencyForLocale\(locale\) : "DEFAULT";/);
+  assert.equal(localeFromPath("/dashboard/donations"), "");
+});
+
+test("the no-cookie fallback follows the language instead of a flat USD", () => {
+  // The proxy picks a currency from the visitor's country first; this runs
+  // only when it could not. It used to write USD for everyone.
+  const src = readFileSync("components/CurrencyFromUrlSync.tsx", "utf8");
+  assert.match(src, /const fallback = defaultCurrencyForLocale\(localeFromPath\(pathname\)\);/);
+  assert.doesNotMatch(src, /Cookies\.set\("currency", "USD", \{ expires: 365 \}\);/);
 });
