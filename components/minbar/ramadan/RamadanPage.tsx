@@ -78,6 +78,8 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
 
   const planDays = (k: PlanKey) => days.filter((d) => k === "all" || (k === "fridays" && d.friday) || (k === "last10" && d.last10) || (k === "witr" && d.witr)).map((d) => d.n);
   const selected = useMemo(() => new Set(draft.picked ?? draft.plans.flatMap(planDays)), [draft.picked, draft.plans, days]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { format: money, formatLocal, code: currencyCode, rate, symbol: currencySymbol } = useMinbarMoney();
+  const { fromLocal } = useDonationAmount();
   /* A typed amount is in the visitor's own currency, as it is everywhere else
      on the site, and is converted here to the USD the rest of the page counts
      in. It used to be read as dollars: with the chips showing lira, someone
@@ -90,8 +92,6 @@ export default function RamadanPage({ locale, signedIn, preview, settings, proje
   // Owner, 2026-12-11: amounts must follow the visitor's chosen currency, like everywhere else on
   // the site  the stored numbers are USD; this hook converts and formats them (and sidesteps the
   // bidi bug a plain Intl currency formatter has in Arabic, "US$" reading as "$US").
-  const { format: money, formatLocal, code: currencyCode, rate, symbol: currencySymbol } = useMinbarMoney();
-  const { fromLocal } = useDonationAmount();
   /* The daily-amount chips, the same way a project's donate card builds its
      own (`useProjectPricing`): when an admin has set amounts for the visitor's
      currency those are shown exactly as entered, and the chip still carries
