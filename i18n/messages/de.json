@@ -3694,7 +3694,7 @@
     "plan_custom": "Tage selbst im Kalender wählen",
     "daysCount": "{count, plural, one {# Tag} other {# Tage}}",
     "amountTitle": "Täglicher Betrag",
-    "otherAmount": "Anderer Betrag (USD)",
+    "otherAmount": "Anderer Betrag",
     "doubleTitle": "In den letzten zehn Nächten verdoppeln",
     "doubleHint": "Den doppelten Tagesbetrag vom 21. bis 30. Ramadan",
     "calendarTitle": "Kalender für Ramadan {year}",
@@ -3756,7 +3756,9 @@
     "failedBody": "Die Bank hat die Karte nicht bestätigt, und es wurde nichts abgebucht. Sie können es erneut versuchen.",
     "failedCta": "Erneut versuchen",
     "existingPlanTitle": "Sie haben bereits einen aktiven Ramadan-Spendenplan",
-    "existingPlanBody": "Ihr Plan umfasst {total} über {days} Tage. Sie können ihn in Ihrem Konto ansehen und ändern."
+    "existingPlanBody": "Ihr Plan umfasst {total} über {days} Tage. Sie können ihn in Ihrem Konto ansehen und ändern.",
+    "rDoubleNote": "{plain} days at {daily}, and {doubled} of the last ten at {doubledAmount}",
+    "rDoubleNoteAll": "All {doubled} days fall in the last ten, at {doubledAmount} each"
   },
   "giftPage": {
     "metaTitle": "Schenken Sie einem geliebten Menschen eine Spende",

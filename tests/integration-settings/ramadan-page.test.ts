@@ -59,7 +59,10 @@ test("amounts follow the visitor's chosen currency, like the rest of the site", 
   // re-priced for the visitor's selected currency (owner, 2026-12-11: "even when the currency
   // changes, it doesn't change").
   assert.match(ui, /import \{ useMinbarMoney \} from "@\/hooks\/useMinbarMoney";/);
-  assert.match(ui, /const \{ format: money \} = useMinbarMoney\(\);/);
+  // `money` is still the hook's converting formatter. The page now also takes
+  // `formatLocal`, `code` and `rate` from it, to show an admin's per-currency
+  // daily amounts exactly as entered  see ramadan-schedule-clarity.test.ts.
+  assert.match(ui, /const \{ format: money[^}]*\} = useMinbarMoney\(\);/);
   assert.doesNotMatch(ui, /"\$" \+ new Intl\.NumberFormat/, "money() must not hand-roll a USD-only format again");
 });
 

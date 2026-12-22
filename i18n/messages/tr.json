@@ -3694,7 +3694,7 @@
     "plan_custom": "Günleri takvimden kendim seçeyim",
     "daysCount": "{count} gün",
     "amountTitle": "Günlük tutar",
-    "otherAmount": "Başka tutar (USD)",
+    "otherAmount": "Başka tutar",
     "doubleTitle": "Son on gecede ikiye katla",
     "doubleHint": "21–30 Ramazan arasında günlük tutarın iki katı",
     "calendarTitle": "Ramazan {year} takvimi",
@@ -3756,7 +3756,9 @@
     "failedBody": "Banka kartı doğrulamadı ve hiçbir tutar çekilmedi. Tekrar deneyebilirsiniz.",
     "failedCta": "Tekrar dene",
     "existingPlanTitle": "Zaten aktif bir Ramazan planınız var",
-    "existingPlanBody": "Planınız {days} gün süresince toplam {total}. Hesabınızdan inceleyip düzenleyebilirsiniz."
+    "existingPlanBody": "Planınız {days} gün süresince toplam {total}. Hesabınızdan inceleyip düzenleyebilirsiniz.",
+    "rDoubleNote": "{plain} gün {daily}, son on gecedeki {doubled} gün {doubledAmount}",
+    "rDoubleNoteAll": "{doubled} günün tamamı son on gecede, her biri {doubledAmount}"
   },
   "giftPage": {
     "metaTitle": "Sevdiğinize bir sadaka hediye edin",

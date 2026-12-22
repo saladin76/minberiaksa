@@ -46,7 +46,13 @@ export default async function RamadanSchedule({ params }: Props) {
   return (
     <MinbarMessages locale={locale} namespaces={NAMESPACES}>
       <RamadanPage locale={locale} signedIn={Boolean(session?.user?.id)} preview={!settings.enabled}
-        settings={{ amounts: settings.amounts, doubleLast10: settings.doubleLast10, startDate: settings.startDate, hijriYear: settings.hijriYear, startConfirmed: settings.startConfirmed }}
+        /* `byCurrency` carries the daily amounts an admin set for a given
+           currency. The dashboard has always saved them and the schema has
+           always validated them, but this page never passed them on, so every
+           visitor got the USD list run through the day's exchange rate: a
+           Turkish donor was offered 1,030, 2,574, 3,861, 5,148, 10,295 and
+           15,443 lira a day. */
+        settings={{ amounts: settings.amounts, byCurrency: settings.byCurrency, doubleLast10: settings.doubleLast10, startDate: settings.startDate, hijriYear: settings.hijriYear, startConfirmed: settings.startConfirmed }}
         projects={projects} />
     </MinbarMessages>
   );
