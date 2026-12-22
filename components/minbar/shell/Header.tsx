@@ -6,7 +6,7 @@ import { profileHref } from "@/lib/minbar/profile-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { defaultCurrencyForLocale, localeFromPath } from "@/lib/minbar/locale-currency";
+import { CURRENCY_CHOICE_COOKIE, resolveCurrency } from "@/lib/minbar/locale-currency";
 import Cookies from "js-cookie";
 import { useLocale, useTranslations } from "next-intl";
 import { LOCALES, SUPPORTED_LOCALES, localeDirection } from "@/lib/locales";
@@ -241,7 +241,8 @@ export default function Header({
       // No cookie means the visitor has not chosen, so the chip shows what the
       // prices show: the language's currency. Otherwise it would read USD
       // beside amounts printed in lira.
-      setCurrency(!saved || saved === "DEFAULT" ? defaultCurrencyForLocale(localeFromPath(window.location.pathname)) : saved);
+      // The chip says what the prices say; it used to read USD beside lira.
+      setCurrency(resolveCurrency({ pathname: window.location.pathname, chosen: saved, picked: Boolean(Cookies.get(CURRENCY_CHOICE_COOKIE)) }) || "USD");
     };
     sync();
     window.addEventListener(CURRENCY_COOKIE_UPDATED_EVENT, sync);
@@ -306,6 +307,9 @@ export default function Header({
 
   const selectCurrency = (code: string) => {
     Cookies.set("currency", code, { expires: 365 });
+    /* Their own choice, which outlasts a language change: without this marker
+       the Turkish rule would overwrite it the next time they switched. */
+    Cookies.set(CURRENCY_CHOICE_COOKIE, "1", { expires: 365 });
     setCurrency(code);
     setLocaleOpen(false);
     window.dispatchEvent(new CustomEvent(CURRENCY_COOKIE_UPDATED_EVENT, { detail: { code } }));

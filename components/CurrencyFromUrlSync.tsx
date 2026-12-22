@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Cookies from "js-cookie";
-import { defaultCurrencyForLocale, localeFromPath } from "@/lib/minbar/locale-currency";
+import { CURRENCY_CHOICE_COOKIE, resolveCurrency } from "@/lib/minbar/locale-currency";
 import {
   isValidCurrencyParam,
   normalizeCurrencyParamToCookie,
@@ -34,6 +34,8 @@ export function CurrencyFromUrlSync() {
     if (raw && isValidCurrencyParam(raw)) {
       const normalized = normalizeCurrencyParamToCookie(raw);
       Cookies.set("currency", normalized, { expires: 365 });
+      // A link that names a currency is as deliberate as using the switcher.
+      Cookies.set(CURRENCY_CHOICE_COOKIE, "1", { expires: 365 });
       dispatchCurrencyCookieUpdated(normalized);
 
       // Strip ?currency= from the URL so it doesn't persist
@@ -48,7 +50,7 @@ export function CurrencyFromUrlSync() {
          visit; this runs only when it could not (no country in the edge
          headers). The language is a better guess then than a flat USD: a
          reader on the Turkish pages is quoted lira. */
-      const fallback = defaultCurrencyForLocale(localeFromPath(pathname));
+      const fallback = resolveCurrency({ pathname, chosen: null, picked: false }) || "USD";
       Cookies.set("currency", fallback, { expires: 365 });
       dispatchCurrencyCookieUpdated(fallback);
     }

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { projectImageAttempts } from "../../lib/minbar/project-image-fallback";
-import { defaultCurrencyForLocale, localeFromPath } from "../../lib/minbar/locale-currency";
+import { CURRENCY_CHOICE_COOKIE, resolveCurrency } from "../../lib/minbar/locale-currency";
 
 function expression(path: string, name: string): string {
   const ast = ts.createSourceFile(path, fs.readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -54,7 +54,7 @@ test("actual currency hook has a matching first render and uses fetched rates wi
   const imports: Record<string, unknown> = {
     react, "js-cookie": { get: () => "TRY" }, "@/lib/dashboard/currency": { currencyCookieName: () => "currency", onDashboard: () => false },
     "@/components/CurrencyFromUrlSync": { CURRENCY_COOKIE_UPDATED_EVENT: "currency-updated" },
-    "@/lib/minbar/locale-currency": { defaultCurrencyForLocale, localeFromPath },
+    "@/lib/minbar/locale-currency": { CURRENCY_CHOICE_COOKIE, resolveCurrency },
   };
   const sandbox = { module: loaded, exports: loaded.exports, require: (name: string) => { assert.ok(name in imports, name); return imports[name]; },
     document: { cookie: "currency=TRY" }, window: { location: { pathname: "/tr/bagislar/test" }, addEventListener: () => {}, removeEventListener: () => {} },

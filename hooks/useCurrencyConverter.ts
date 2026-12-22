@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Cookies from 'js-cookie';
 import { currencyCookieName, onDashboard } from '@/lib/dashboard/currency';
 import { CURRENCY_COOKIE_UPDATED_EVENT } from '@/components/CurrencyFromUrlSync';
-import { defaultCurrencyForLocale, localeFromPath } from '@/lib/minbar/locale-currency';
+import { CURRENCY_CHOICE_COOKIE, resolveCurrency } from '@/lib/minbar/locale-currency';
 
 const CACHE_KEY = "cachedExchangeRates";
 /** Slightly under 1h so we pick up server hourly refresh without extra third-party API calls. */
@@ -96,14 +96,13 @@ const useCurrencyConverter = () => {
   // locale segment, so the dashboard keeps USD.
   const getSelectedCurrency = () => {
     if (!hydrated) return "DEFAULT";
-    const chosen = readSelectedCurrency();
-    if (chosen !== "DEFAULT") return chosen;
-    /* Off the public site there is no locale segment, and "DEFAULT" is the
-       dashboard's own meaning  show each row in the currency it was stored
-       in rather than converting it  so it must pass through untouched. */
-    const locale = localeFromPath(window.location.pathname);
-    return locale ? defaultCurrencyForLocale(locale) : "DEFAULT";
+    return resolveCurrency({
+      pathname: window.location.pathname,
+      chosen: readSelectedCurrency(),
+      picked: Boolean(Cookies.get(CURRENCY_CHOICE_COOKIE)),
+    }) || "DEFAULT";
   };
+;
 
   const convertToCurrency = (value: number) => {
     const currency = getSelectedCurrency();
