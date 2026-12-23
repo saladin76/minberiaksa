@@ -46,6 +46,9 @@ import { PAGE_SIZE } from "@/lib/minbar/project-page-size";
  */
 
 const ALL_KEY = "all";
+/* The filter lives in the address bar so a chosen category can be shared and
+   reopened; the page itself never changes route. */
+const CATEGORY_PARAM = "category";
 
 export interface ProjectsPageProps {
   locale: string;
@@ -141,7 +144,26 @@ export default function ProjectsPage({ locale, initialProjects, initialHasMore, 
       .finally(() => { if (requestIdRef.current === requestId) setLoading(false); });
   }, [loading, page, category, fetchPage]);
 
+  /* Opening a shared link, and Back and Forward between chips. The chips write
+     the address bar without navigating, so nothing else would bring the list
+     back in step with it. */
+  const applyFromUrl = useCallback(() => {
+    const slug = new URLSearchParams(window.location.search).get(CATEGORY_PARAM);
+    const match = slug ? filters.find(option => option.kind === "category" && option.slug === slug) : undefined;
+    selectCategory(match ? match.key : ALL_KEY);
+    return Boolean(slug);
+  }, [filters, selectCategory]);
+
   useEffect(() => {
+    const onPop = () => { applyFromUrl(); };
+    window.addEventListener("popstate", onPop);
+    return () => { window.removeEventListener("popstate", onPop); };
+  }, [applyFromUrl]);
+
+  useEffect(() => {
+    /* A category in the address bar wins: it is the view the visitor asked for.
+       The hash below is the older deep link, kept for addresses already out. */
+    if (new URLSearchParams(window.location.search).get(CATEGORY_PARAM)) { applyFromUrl(); return; }
     let hash: string; try { hash = decodeURIComponent(window.location.hash.slice(1)); } catch { return; }
     const match = filters.find(option => option.slug === hash || option.slug === `region-${hash}` || option.key === hash || option.hashes?.includes(hash));
     if (match?.href) {
@@ -182,41 +204,34 @@ export default function ProjectsPage({ locale, initialProjects, initialHasMore, 
   const regions = categories.filter(c => !c.href);
   const campaigns = categories.filter(c => c.href && c.kind === "programme");
   const pages = categories.filter(c => c.href && c.kind !== "programme");
-  /* The canonical category address, built exactly as the category page builds
-     it when it redirects an id to a slug, so a chip lands on the final URL
-     without a round trip. A category bound to a template (al-aqsa, zakat) is
-     the one exception: that page redirects on to its dedicated route, and it
-     stays the single place that decides where a template category lives. */
-  const categoryHref = (c: ProjectFilterOption) =>
-    c.key === ALL_KEY || c.kind !== "category" ? undefined : `/${locale}/category/${encodeURIComponent(c.slug)}`;
-  const filterButton = (c: ProjectFilterOption, className: string) => {
-    const body = (
-      <>
-        <span className="proj-ico"><CategoryIcon name={c.icon} /></span>
-        {c.name}
-        <span className="proj-cat-count" aria-hidden="true">{c.projectIds.length}</span>
-      </>
-    );
-    const href = categoryHref(c);
-    return href ? (
-      <Link key={c.key} href={href} prefetch={false} data-filter-key={c.key} className={className}>
-        {body}
-      </Link>
-    ) : (
-      <button
-        key={c.key}
-        type="button"
-        data-filter-key={c.key}
-        data-cat={category === c.key ? "1" : ""}
-        aria-pressed={category === c.key}
-        aria-controls="all"
-        onClick={() => selectCategory(c.key)}
-        className={className}
-      >
-        {body}
-      </button>
-    );
+  /* Picking a category filters this page in place. The address bar follows, so
+     the view can be shared and Back returns to the previous chip, but it is
+     rewritten rather than navigated to: a Link or router.push to this same
+     route would cost a round trip and rebuild a list the browser already has. */
+  const chooseCategory = (c: ProjectFilterOption) => {
+    selectCategory(c.key);
+    const url = new URL(window.location.href);
+    if (c.key === ALL_KEY || c.kind !== "category") url.searchParams.delete(CATEGORY_PARAM);
+    else url.searchParams.set(CATEGORY_PARAM, c.slug);
+    url.hash = "";
+    window.history.pushState(null, "", url.pathname + url.search);
   };
+  const filterButton = (c: ProjectFilterOption, className: string) => (
+    <button
+      key={c.key}
+      type="button"
+      data-filter-key={c.key}
+      data-cat={category === c.key ? "1" : ""}
+      aria-pressed={category === c.key}
+      aria-controls="all"
+      onClick={() => chooseCategory(c)}
+      className={className}
+    >
+      <span className="proj-ico"><CategoryIcon name={c.icon} /></span>
+      {c.name}
+      <span className="proj-cat-count" aria-hidden="true">{c.projectIds.length}</span>
+    </button>
+  );
 
   return (
     <div className="mia-projects-page" style={{ position: "relative" }}>
