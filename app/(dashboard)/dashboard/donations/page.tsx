@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useDebounce } from 'use-debounce';
 import axios from 'axios';
 import { Card } from '@/components/ui/card';
@@ -111,6 +112,19 @@ interface Donation {
 
 export default function DonationsPage() {
   const router = useRouter();
+  /* The address can narrow this list. It used to be read by nobody, so
+     /dashboard/donations?status=FAILED showed every donation under a heading
+     that said otherwise, and the pagination count was read as a count of
+     failures. The API has always understood these four. */
+  const searchParams = useSearchParams();
+  const statusParam = searchParams.get('status')?.trim().toUpperCase();
+  const statusFilter = statusParam && ['FAILED', 'PAID', 'PENDING', 'RESOLVED'].includes(statusParam) ? statusParam : undefined;
+  const statusFilterLabel: Record<string, string> = {
+    FAILED: dt("التبرعات الفاشلة"),
+    PAID: dt("التبرعات المدفوعة"),
+    PENDING: dt("قيد التأكيد"),
+    RESOLVED: dt("المدفوعة والفاشلة"),
+  };
   const [donations, setDonations] = useState<Donation[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -129,7 +143,7 @@ export default function DonationsPage() {
       try {
         setLoading(true);
         const response = await axios.get('/api/donations', {
-          params: { page, limit: itemsPerPage, search: debouncedSearch || undefined, hideRecoveredFailures: '1' },
+          params: { page, limit: itemsPerPage, search: debouncedSearch || undefined, status: statusFilter, hideRecoveredFailures: '1' },
         });
         setDonations(response.data.donations);
         setTotalPages(response.data.pagination.pages);
@@ -142,11 +156,11 @@ export default function DonationsPage() {
     };
 
     fetchData();
-  }, [page, itemsPerPage, debouncedSearch]);
+  }, [page, itemsPerPage, debouncedSearch, statusFilter]);
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch]);
+  }, [debouncedSearch, statusFilter]);
 
   const handleSort = (field: keyof Donation) => {
     if (field === sortField) {
@@ -276,6 +290,17 @@ export default function DonationsPage() {
       {/* Filters Section */}
       <Card className="p-4">
         <div className="flex flex-col gap-4">
+          {/* A list narrowed by the address says so. Silently showing a subset
+              under the usual heading is how its pagination count came to be
+              read as a count of failed donations. */}
+          {statusFilter && (
+            <div data-active-status={statusFilter} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <span>
+                {dt("معروض الآن:")} <b>{statusFilterLabel[statusFilter] ?? statusFilter}</b> {dt("فقط — وليس كل التبرعات.")}
+              </span>
+              <Link href="/dashboard/donations" className="min-h-11 content-center font-bold underline">{dt("عرض كل التبرعات")}</Link>
+            </div>
+          )}
           <div className="flex gap-4">
             <div className="relative flex-1">
               <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
