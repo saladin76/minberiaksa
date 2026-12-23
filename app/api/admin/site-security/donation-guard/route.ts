@@ -5,6 +5,7 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/options";
 import { requireAdminSession } from "@/lib/dashboard/api-auth";
 import { prisma } from "@/lib/prisma";
 import { clearGuardSettingsCache, ENFORCEMENT_AVAILABLE, GUARD_ATTEMPTS, GUARD_CASES, GUARD_EVENTS, GUARD_SETTINGS, readGuardSettings } from "@/lib/site-security/donation-guard";
+import { turnstileRefusalSummary } from "@/lib/site-security/turnstile-refusals";
 import { auditActorFromSiteSession, writeAuditLog } from "@/lib/audit-log";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,9 @@ export async function GET() {
   if (denied) return denied;
   try {
     const now = Date.now(), week = now - 7 * 864e5;
-    const [settings, events, recent, cases, openList, attempts] = await Promise.all([
+    /* Turnstile sits in front of this guard and answers the same question the
+       console is for, so its refusals are read beside the guard's own. */
+    const [settings, events, recent, cases, openList, attempts, turnstile] = await Promise.all([
       readGuardSettings({ fresh: true }),
       raw({ aggregate: GUARD_EVENTS, pipeline: [{ $match: { at: { $gte: week } } }, { $group: { _id: { t: "$transition", k: "$keyType", known: "$known" }, n: { $sum: 1 } } }], cursor: {}, maxTimeMS: 3000 }),
       raw({ find: GUARD_EVENTS, filter: {}, sort: { at: -1 }, limit: 50, projection: { _id: 0, expiresAt: 0 }, maxTimeMS: 3000 }),
@@ -27,6 +30,7 @@ export async function GET() {
          abuse case, not about a named person. */
       raw({ find: GUARD_CASES, filter: { phase: { $in: ["BLOCKED", "COOLDOWN"] } }, sort: { updatedAt: -1 }, limit: 100, maxTimeMS: 3000 }),
       raw({ count: GUARD_ATTEMPTS, query: { at: { $gte: now - 864e5 } }, maxTimeMS: 3000 }),
+      turnstileRefusalSummary(7),
     ]);
     return NextResponse.json({
       settings, enforcementAvailable: ENFORCEMENT_AVAILABLE,
@@ -44,6 +48,7 @@ export async function GET() {
         cooldownUntil: c.cooldownUntil ? new Date(Number(c.cooldownUntil)).toISOString() : null,
       })),
       cardAttemptsLast24h: (attempts as { n?: number }).n ?? 0,
+      turnstile,
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[donation-guard] overview failed:", error instanceof Error ? error.message : "unknown");

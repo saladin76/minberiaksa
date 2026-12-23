@@ -10539,5 +10539,10 @@
   "، وتوجيه المتبرعين بين البوابات في": "; bağışçıların ağ geçitleri arasında yönlendirilmesi ise şurada:",
   "قسمان: قواعد تمنع أو تسمح بالوصول للموقع كله، وسجل بزيارات الأعضاء وعناوين IP. السجل يُحفظ 90 يومًا، وعدد الزيارات تقريبي لأن التسجيل يُجمَّع مرة كل دقيقة لكل عنوان وعضو.": "İki bölüm: tüm siteye erişimi engelleyen veya izin veren kurallar ve üye ziyaretlerinin IP adresleriyle birlikte tutulduğu kayıt. Kayıt 90 gün saklanır; ziyaret sayıları yaklaşıktır çünkü kayıt her adres ve üye için dakikada bir toplanır.",
   "لا يُحدَّد بلد الزائر إلا عند وجود قاعدة دولة مفعّلة، توفيرًا للتكلفة.": "Ziyaretçinin ülkesi, yalnızca etkin bir ülke kuralı gerektirdiğinde sorgulanır; maliyetten tasarruf için.",
-  "لم يُطلب": "Sorgulanmadı"
+  "لم يُطلب": "Sorgulanmadı",
+  "رفض تحقق كلاود فلير — آخر {0} أيام": "Reddedilen Cloudflare doğrulamaları — son {0} gün",
+  "توكن ناقص": "Eksik token",
+  "توكن مرفوض": "Reddedilen token",
+  "مصدر مختلف": "farklı kaynaktan",
+  "عدد كبير من مصادر قليلة يعني أن التحقق يوقف روبوتاً. عدد صغير من مصادر كثيرة يعني أنه يمنع متبرعين حقيقيين.": "Az sayıda kaynaktan gelen çok sayıda ret, doğrulamanın bir botu durdurduğu anlamına gelir. Çok sayıda kaynaktan gelen azar ret ise gerçek bağışçıların engellendiği anlamına gelir."
 }

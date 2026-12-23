@@ -37,6 +37,13 @@ type Overview = {
   openCases: Record<string, number>;
   cases: Case[];
   cardAttemptsLast24h: number;
+  turnstile?: {
+    days: number;
+    total: number;
+    sources: number;
+    byReason: { missing_token: number; invalid_token: number };
+    byCountry: { country: string | null; n: number }[];
+  };
   recentEvents: Array<{ at: string; keyType?: string; key?: string; transition?: string; known?: boolean }>;
 };
 
@@ -183,6 +190,37 @@ export default function DonationGuardPanel({ onChanged }: { onChanged?: () => vo
           );
         })}
       </div>
+
+      {/* Turnstile stands in front of this guard, and the question asked of it
+          is whether it stops bots or donors. One refusal count cannot answer
+          that; the count of distinct sources beside it can. Many refusals from
+          few sources is the check working. */}
+      {data.turnstile && (
+        <div className="rounded-xl border bg-white p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-xs text-slate-500">{dt("رفض تحقق كلاود فلير — آخر {0} أيام", [data.turnstile.days])}</span>
+            <span className="text-xs text-slate-500">
+              {dt("توكن ناقص")}: <b className="tabular-nums">{data.turnstile.byReason.missing_token.toLocaleString(dashIntl("ar"))}</b>
+              {" · "}
+              {dt("توكن مرفوض")}: <b className="tabular-nums">{data.turnstile.byReason.invalid_token.toLocaleString(dashIntl("ar"))}</b>
+            </span>
+          </div>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+            <span className="text-2xl font-bold tabular-nums">{data.turnstile.total.toLocaleString(dashIntl("ar"))}</span>
+            <span className="text-sm text-slate-600">
+              {dt("من")} <b className="tabular-nums">{data.turnstile.sources.toLocaleString(dashIntl("ar"))}</b> {dt("مصدر مختلف")}
+            </span>
+            {data.turnstile.byCountry.length > 0 && (
+              <span className="text-xs text-slate-500">
+                {data.turnstile.byCountry.slice(0, 4).map((row) => `${row.country ?? dt("غير معروف")} ${row.n}`).join(" · ")}
+              </span>
+            )}
+          </div>
+          <p className="mt-2 text-xs text-slate-500">
+            {dt("عدد كبير من مصادر قليلة يعني أن التحقق يوقف روبوتاً. عدد صغير من مصادر كثيرة يعني أنه يمنع متبرعين حقيقيين.")}
+          </p>
+        </div>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-3">
         {[

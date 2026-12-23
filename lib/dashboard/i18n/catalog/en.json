@@ -10611,5 +10611,10 @@
   "، وتوجيه المتبرعين بين البوابات في": ", and routing donors between gateways is in",
   "قسمان: قواعد تمنع أو تسمح بالوصول للموقع كله، وسجل بزيارات الأعضاء وعناوين IP. السجل يُحفظ 90 يومًا، وعدد الزيارات تقريبي لأن التسجيل يُجمَّع مرة كل دقيقة لكل عنوان وعضو.": "Two parts: rules that block or allow access to the whole site, and a log of member visits with IP addresses. The log is kept for 90 days, and visit counts are approximate because logging is batched once a minute per address and member.",
   "لا يُحدَّد بلد الزائر إلا عند وجود قاعدة دولة مفعّلة، توفيرًا للتكلفة.": "A visitor's country is only looked up when an active country rule needs it, to save the cost.",
-  "لم يُطلب": "Not looked up"
+  "لم يُطلب": "Not looked up",
+  "رفض تحقق كلاود فلير — آخر {0} أيام": "Cloudflare checks refused — last {0} days",
+  "توكن ناقص": "Token missing",
+  "توكن مرفوض": "Token rejected",
+  "مصدر مختلف": "distinct sources",
+  "عدد كبير من مصادر قليلة يعني أن التحقق يوقف روبوتاً. عدد صغير من مصادر كثيرة يعني أنه يمنع متبرعين حقيقيين.": "Many refusals from few sources means the check is holding off a bot. A few each from many sources means it is turning real donors away."
 }
