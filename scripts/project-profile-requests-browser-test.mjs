@@ -121,22 +121,36 @@ try{
   await page.goto(`${origin}/${locale}/bagislar?lang=${locale}`);
   const identities=()=>page.locator('[data-project-id]').evaluateAll(rows=>rows.map(row=>row.dataset.projectId));
   await expect(page.locator('[data-project-id]')).toHaveCount(3);assert.deepEqual(await identities(),ids);checks++;
-  // A category chip now carries the reader to the category's own page rather
-  // than filtering this grid at an address that never changed, so what there is
-  // to assert here is the link: its role, and that it points at the category's
-  // canonical slug address. This harness serves /bagislar alone, so the click
-  // through to that page belongs to the category page's own test.
-  const categoryChips=page.locator('a[data-filter-key^="category:"]');
+  // A category chip filters this grid in place and rewrites the address, so the
+  // things worth driving here are the ones a reader would notice: the grid
+  // narrows, the address carries the category, the page itself never reloads,
+  // and Back returns to the full list.
+  const categoryChips=page.locator('button[data-filter-key^="category:"]');
   await expect(categoryChips).toHaveCount(2);checks++;
-  for(const name of ['Category A','Category B']){
-    const chip=categoryChips.filter({hasText:name});
-    await expect(chip).toHaveCount(1);
-    await expect(chip).toHaveAttribute('href',new RegExp(`^/${locale}/category/[^/]+$`));
-    // "All" is the only chip that still filters in place, having no page.
-    await expect(page.getByRole('button',{name,exact:false})).toHaveCount(0);
-  }
-  checks++;
+  await expect(page.locator('a[data-filter-key^="category:"]')).toHaveCount(0);checks++;
   await expect(page.locator('button[data-filter-key="all"]')).toHaveCount(1);checks++;
+  // Marks this document, so a reload anywhere below is caught rather than read
+  // as a filter that happened to work.
+  await page.evaluate(()=>{window.__noReload=true;});
+  const chipA=categoryChips.filter({hasText:'Category A'});
+  await expect(chipA).toHaveCount(1);
+  await chipA.click();
+  await expect(chipA).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('[data-project-id]')).not.toHaveCount(3);
+  const filteredCount=await page.locator('[data-project-id]').count();
+  assert.ok(filteredCount>0&&filteredCount<3,`expected the grid to narrow, got ${filteredCount} of 3`);checks++;
+  const filteredUrl=new URL(page.url());
+  assert.equal(filteredUrl.pathname,`/${locale}/bagislar`);
+  const shareSlug=filteredUrl.searchParams.get('category');
+  assert.ok(shareSlug,'the chip left no category in the address');checks++;
+  assert.ok(await page.evaluate(()=>window.__noReload===true),'the chip reloaded the page instead of filtering it');checks++;
+  await page.goBack();
+  await expect(page.locator('[data-project-id]')).toHaveCount(3);
+  assert.equal(new URL(page.url()).searchParams.get('category'),null);checks++;
+  assert.ok(await page.evaluate(()=>window.__noReload===true),'going back reloaded the page');checks++;
+  // And that address opens on its category when it is followed from cold.
+  await page.goto(`${origin}/${locale}/bagislar?category=${encodeURIComponent(shareSlug)}`);
+  await expect(page.locator('[data-project-id]')).toHaveCount(filteredCount);checks++;
   const profileLinks=page.locator(`a[href='/${locale}/profile?tab=donations']`);assert.ok(await profileLinks.count()>=2);await profileLinks.filter({visible:true}).first().click();await expect(page.locator('aside button[aria-current="page"]')).toContainText(messages[locale].Profile.nav.donations);assert.equal(new URL(page.url()).searchParams.get('tab'),'donations');checks++;
   await page.goto(`${origin}/${locale}/profile?tab=donations&lang=${locale}&profileMode=stats`);
   const months=page.getByRole('group',{name:messages[locale].Profile.donations.recurringGivingMonths,exact:true});
