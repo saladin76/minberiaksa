@@ -69,3 +69,7 @@ e2e/.artifacts/
 # Python bytecode caches (left by scripts and test runs)
 __pycache__/
 *.pyc
+
+# A deploy in progress marks itself here (scripts/deploy-vps.sh).
+.deploy-vps.lock
+.deploy-vps.pid

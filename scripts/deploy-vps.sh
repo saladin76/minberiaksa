@@ -14,6 +14,39 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 
+# One deploy at a time. On 2026-12-22 the command was pasted three times and all
+# three ran together: each had its own staging worktree, but all three built into
+# the same .next-build and all three would have swapped it into .next and
+# reloaded pm2. The builds were killed and the directory removed before any of
+# them finished, so the site was never affected — but only because somebody was
+# watching. The kernel drops this lock when the holder exits, however it exits,
+# so a killed deploy leaves nothing behind to clear by hand.
+LOCK_FILE="$ROOT/.deploy-vps.lock"
+if command -v flock >/dev/null 2>&1; then
+  exec 9>"$LOCK_FILE"
+  if ! flock -n 9; then
+    holder="$(cat "$ROOT/.deploy-vps.pid" 2>/dev/null || true)"
+    holder_pid="${holder#pid }"; holder_pid="${holder_pid%%,*}"
+    echo "✗ a deploy is already running here${holder:+ ($holder)}." >&2
+    if [[ -n "$holder_pid" ]] && ! kill -0 "$holder_pid" 2>/dev/null; then
+      # The build and install run as children and inherit this lock, so a
+      # half-killed deploy still holds it — correctly, because that build is
+      # still writing into .next-build and a second deploy would race it.
+      echo "  That process has exited, but part of its deploy has not:" >&2
+      echo "  a build or install it started is still running and still holds the lock." >&2
+    fi
+    echo "  See what holds it:  fuser -v '$LOCK_FILE'   (or: lsof '$LOCK_FILE')" >&2
+    echo "  Then wait for it, or stop those processes, before starting another." >&2
+    exit 1
+  fi
+  # Only so the next caller can be told who holds it. The lock itself is the fd
+  # above, never this file, so a stale one cannot block a deploy.
+  printf 'pid %s, started %s\n' "$$" "$(date -Is)" >"$ROOT/.deploy-vps.pid"
+else
+  # Deploying is more important than the guard; say so rather than pretend.
+  echo "⚠ flock not found: cannot hold the single-deploy lock. Make sure no other deploy is running." >&2
+fi
+
 # SSH commands usually start a non-interactive shell, so NVM is not loaded and
 # `node` may be visible while the matching `npm` is not. Select an installed
 # NVM version that matches package.json, installing the required major if needed.
@@ -148,6 +181,11 @@ NODE
 STAGE_ROOT=""
 STAGE_APP=""
 cleanup() {
+  # Set only while this process holds the deploy lock (top of the file). The
+  # single EXIT trap below is the one place that runs on the way out, so the
+  # note about who is deploying is removed here rather than by a second trap,
+  # which would have replaced this one and left the file behind.
+  rm -f "$ROOT/.deploy-vps.pid"
   if [[ -n "$STAGE_APP" && -d "$STAGE_APP" ]]; then
     git -C "$ROOT" worktree remove --force "$STAGE_APP" >/dev/null 2>&1 || true
   fi
