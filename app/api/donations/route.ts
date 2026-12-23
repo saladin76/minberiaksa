@@ -486,7 +486,7 @@ export async function POST(request: NextRequest) {
       if (!turnstile.ok) {
         /* Written down so "is the check costing us real donors?" has a number
            behind it. Not awaited: the visitor is being refused either way. */
-        recordTurnstileRefusal({ reason: turnstile.reason, headers: request.headers, ip: clientIp ?? null, currency: typeof currency === "string" ? currency : null });
+        recordTurnstileRefusal({ reason: turnstile.reason, headers: request.headers, currency: typeof currency === "string" ? currency : null });
         return NextResponse.json({ error: "Verification failed. Please reload the page and try again.", code: "TURNSTILE_FAILED" }, { status: 400 });
       }
     }

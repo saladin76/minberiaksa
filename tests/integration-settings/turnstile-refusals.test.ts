@@ -23,7 +23,10 @@ test("both gates record the refusal they return", () => {
     assert.match(src, /import \{ recordTurnstileRefusal \} from "@\/lib\/site-security\/turnstile-refusals"/, route);
     // Recorded with the reason the check already distinguishes, beside the
     // refusal itself rather than in place of it.
-    assert.match(src, /recordTurnstileRefusal\(\{ reason: turnstile\.reason, headers: request\.headers, ip: clientIp \?\? null/, route);
+    assert.match(src, /recordTurnstileRefusal\(\{ reason: turnstile\.reason, headers: request\.headers, currency:/, route);
+    // The address is taken from the headers by the recorder, not handed in by
+    // the caller: see the source-of-truth test below.
+    assert.doesNotMatch(src, /recordTurnstileRefusal\(\{[^}]*\bip:/, route);
     assert.match(src, /code: "TURNSTILE_FAILED" \}, \{ status: 400 \}\)/, route);
   }
 });
@@ -42,14 +45,45 @@ test("the write cannot slow or break the refusal", () => {
   assert.doesNotMatch(src, /lookupIpGeo|resolveCountryCodeFromRequest|paymentRoutingCountry/);
 });
 
+test("a bot cannot inflate the count of distinct sources", () => {
+  const src = lib();
+  /* getTrackingClientIp reads the FIRST X-Forwarded-For hop, which the visitor
+     writes, and prefers it over the proxy's own header. For tracking a wrong
+     address is noise; here it decides whether refusals look like one bot or
+     many donors, so a bot free to write it could argue for removing the check
+     that is stopping it. */
+  assert.doesNotMatch(src, /getTrackingClientIp\(/);
+  assert.doesNotMatch(src, /import[^;]*getTrackingClientIp/);
+  assert.match(src, /function sourceIp/);
+  assert.match(src, /publicRoutingIp\(headers\.get\("x-real-ip"\)\)/);
+  // The LAST hop is the one our own proxy appended.
+  assert.match(src, /headers\.get\("x-forwarded-for"\)\?\.split\(","\)\.at\(-1\)/);
+  assert.match(src, /TRACKING_TRUST_CLOUDFLARE === "true"[\s\S]{0,200}cf-connecting-ip/);
+});
+
+test("an unread count is not reported as zero", () => {
+  const src = lib();
+  /* This file exists because "we could not tell" was being read as a number.
+     Returning zeros from the catch would have rebuilt that fault one level up:
+     a failed query would read as "nobody was refused", which is the strongest
+     possible argument for removing the check. */
+  assert.match(src, /measured: boolean/);
+  assert.match(src, /const unavailable: TurnstileRefusalSummary = \{\s*\n\s*measured: false/);
+  assert.match(src, /measured: true/);
+  assert.match(src, /\} catch \{[\s\S]*?return unavailable;/);
+  const panel = read("app/(dashboard)/dashboard/security/DonationGuardPanel.tsx");
+  assert.match(panel, /data\.turnstile\.measured \? \(/);
+  assert.match(panel, /تعذّرت قراءة العدد الآن/);
+});
+
 test("a source is counted without being named", () => {
   const src = lib();
   // The guard's console states the rule for this area: hashed keys only, no
   // personal data. Telling two visitors apart does not require naming either.
   assert.match(src, /createHmac\("sha256", secret\(\)\)/);
   assert.match(src, /DONATION_ABUSE_HASH_SECRET \|\| process\.env\.NEXTAUTH_SECRET/);
-  assert.doesNotMatch(src, /\bip: input\.ip\b/);
-  assert.match(src, /ipHash: input\.ip \? hashIp\(input\.ip\) : null/);
+  assert.doesNotMatch(src, /\bip: ip\b/);
+  assert.match(src, /ipHash: ip \? hashIp\(ip\) : null/);
   // Rows expire, like the guard's own events.
   assert.match(src, /expiresAt: now \+ RETAIN_MS/);
 });
@@ -62,7 +96,7 @@ test("the summary answers the keep-or-remove question, not just the count", () =
   assert.match(src, /\$count: "n"/);
   assert.match(src, /byReason: \{ missing_token: number; invalid_token: number \}/);
   // A slow or absent collection must not empty the whole console panel.
-  assert.match(src, /\} catch \{[\s\S]*?return empty;/);
+  assert.match(src, /\} catch \{[\s\S]*?return unavailable;/);
 });
 
 test("the console shows it beside the guard", () => {

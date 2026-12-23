@@ -2,6 +2,7 @@ import "server-only";
 import { createHmac } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
+import { publicRoutingIp } from "@/lib/donations/payment-routing-country";
 import type { TurnstileCheck } from "./turnstile";
 
 /**
@@ -46,6 +47,30 @@ const rows = (r: unknown) => ((r as { cursor?: { firstBatch?: Record<string, unk
  * being refused: a slow answer here would make a bad moment worse. An unknown
  * country is recorded as such rather than guessed.
  */
+/**
+ * The source address, taken only from somewhere the visitor cannot write.
+ *
+ * Not `getTrackingClientIp`: that reads the *first* X-Forwarded-For hop, which
+ * the visitor supplies, and prefers it over the proxy's own header. For
+ * tracking a wrong address is noise; here it would be worse than noise. The
+ * count of distinct sources is the figure that separates one bot from many
+ * donors, so a bot free to write that header could present itself as hundreds
+ * of refused donors and argue for removing the check that is stopping it.
+ *
+ * So: Cloudflare's header where Cloudflare is trusted, then the address the VPS
+ * writes, then the last X-Forwarded-For hop — the one added by our own proxy.
+ */
+function sourceIp(headers: Pick<Headers, "get">): string | null {
+  if (process.env.TRACKING_TRUST_CLOUDFLARE === "true") {
+    const cf = publicRoutingIp(headers.get("cf-connecting-ip"));
+    if (cf) return cf;
+  }
+  return (
+    publicRoutingIp(headers.get("x-real-ip")) ??
+    publicRoutingIp(headers.get("x-forwarded-for")?.split(",").at(-1) ?? null)
+  );
+}
+
 function countryFromHeaders(headers: Pick<Headers, "get">): string | null {
   const trusted =
     process.env.VERCEL === "1"
@@ -66,10 +91,10 @@ function countryFromHeaders(headers: Pick<Headers, "get">): string | null {
 export function recordTurnstileRefusal(input: {
   reason: Extract<TurnstileCheck, { ok: false }>["reason"];
   headers: Pick<Headers, "get">;
-  ip: string | null;
   currency: string | null;
 }): void {
   const now = Date.now();
+  const ip = sourceIp(input.headers);
   try {
     void raw({
       insert: TURNSTILE_REFUSALS,
@@ -77,7 +102,7 @@ export function recordTurnstileRefusal(input: {
         {
           at: now,
           reason: input.reason,
-          ipHash: input.ip ? hashIp(input.ip) : null,
+          ipHash: ip ? hashIp(ip) : null,
           country: countryFromHeaders(input.headers),
           currency: input.currency?.slice(0, 8) ?? null,
           expiresAt: now + RETAIN_MS,
@@ -96,6 +121,10 @@ export function recordTurnstileRefusal(input: {
 }
 
 export type TurnstileRefusalSummary = {
+  /** False when a query failed or timed out. Zero refusals and "we could not
+   *  count" are different answers, and this whole file exists because the
+   *  second was being read as the first. */
+  measured: boolean;
   days: number;
   total: number;
   sources: number;
@@ -109,7 +138,8 @@ export type TurnstileRefusalSummary = {
  */
 export async function turnstileRefusalSummary(days = 7): Promise<TurnstileRefusalSummary> {
   const since = Date.now() - Math.max(1, days) * 864e5;
-  const empty: TurnstileRefusalSummary = {
+  const unavailable: TurnstileRefusalSummary = {
+    measured: false,
     days,
     total: 0,
     sources: 0,
@@ -146,7 +176,7 @@ export async function turnstileRefusalSummary(days = 7): Promise<TurnstileRefusa
         maxTimeMS: 3000,
       }),
     ]);
-    const out = { ...empty, byReason: { ...empty.byReason } };
+    const out: TurnstileRefusalSummary = { ...unavailable, measured: true, byReason: { ...unavailable.byReason } };
     for (const row of rows(totals)) {
       const n = Number(row.n) || 0;
       out.total += n;
@@ -159,8 +189,9 @@ export async function turnstileRefusalSummary(days = 7): Promise<TurnstileRefusa
     }));
     return out;
   } catch {
-    /* The console asks for this beside everything else it shows; one slow or
-       missing collection must not empty the whole panel. */
-    return empty;
+    /* One slow or missing collection must not empty the whole console panel,
+       but it must not report a measured zero either: a false "nobody was
+       refused" is exactly the wrong answer to the question this feeds. */
+    return unavailable;
   }
 }

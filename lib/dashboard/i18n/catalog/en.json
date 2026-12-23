@@ -10616,5 +10616,6 @@
   "توكن ناقص": "Token missing",
   "توكن مرفوض": "Token rejected",
   "مصدر مختلف": "distinct sources",
-  "عدد كبير من مصادر قليلة يعني أن التحقق يوقف روبوتاً. عدد صغير من مصادر كثيرة يعني أنه يمنع متبرعين حقيقيين.": "Many refusals from few sources means the check is holding off a bot. A few each from many sources means it is turning real donors away."
+  "عدد كبير من مصادر قليلة يعني أن التحقق يوقف روبوتاً. عدد صغير من مصادر كثيرة يعني أنه يمنع متبرعين حقيقيين.": "Many refusals from few sources means the check is holding off a bot. A few each from many sources means it is turning real donors away.",
+  "تعذّرت قراءة العدد الآن. أعد المحاولة بعد قليل.": "The count could not be read just now. Try again shortly."
 }

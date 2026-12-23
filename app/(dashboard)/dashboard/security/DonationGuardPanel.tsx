@@ -38,6 +38,7 @@ type Overview = {
   cases: Case[];
   cardAttemptsLast24h: number;
   turnstile?: {
+    measured: boolean;
     days: number;
     total: number;
     sources: number;
@@ -205,20 +206,28 @@ export default function DonationGuardPanel({ onChanged }: { onChanged?: () => vo
               {dt("توكن مرفوض")}: <b className="tabular-nums">{data.turnstile.byReason.invalid_token.toLocaleString(dashIntl("ar"))}</b>
             </span>
           </div>
-          <div className="mt-1 flex flex-wrap items-baseline gap-x-6 gap-y-1">
-            <span className="text-2xl font-bold tabular-nums">{data.turnstile.total.toLocaleString(dashIntl("ar"))}</span>
-            <span className="text-sm text-slate-600">
-              {dt("من")} <b className="tabular-nums">{data.turnstile.sources.toLocaleString(dashIntl("ar"))}</b> {dt("مصدر مختلف")}
-            </span>
-            {data.turnstile.byCountry.length > 0 && (
-              <span className="text-xs text-slate-500">
-                {data.turnstile.byCountry.slice(0, 4).map((row) => `${row.country ?? dt("غير معروف")} ${row.n}`).join(" · ")}
-              </span>
-            )}
-          </div>
-          <p className="mt-2 text-xs text-slate-500">
-            {dt("عدد كبير من مصادر قليلة يعني أن التحقق يوقف روبوتاً. عدد صغير من مصادر كثيرة يعني أنه يمنع متبرعين حقيقيين.")}
-          </p>
+          {data.turnstile.measured ? (
+            <>
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+                <span className="text-2xl font-bold tabular-nums">{data.turnstile.total.toLocaleString(dashIntl("ar"))}</span>
+                <span className="text-sm text-slate-600">
+                  {dt("من")} <b className="tabular-nums">{data.turnstile.sources.toLocaleString(dashIntl("ar"))}</b> {dt("مصدر مختلف")}
+                </span>
+                {data.turnstile.byCountry.length > 0 && (
+                  <span className="text-xs text-slate-500">
+                    {data.turnstile.byCountry.slice(0, 4).map((row) => `${row.country ?? dt("غير معروف")} ${row.n}`).join(" · ")}
+                  </span>
+                )}
+              </div>
+              <p className="mt-2 text-xs text-slate-500">
+                {dt("عدد كبير من مصادر قليلة يعني أن التحقق يوقف روبوتاً. عدد صغير من مصادر كثيرة يعني أنه يمنع متبرعين حقيقيين.")}
+              </p>
+            </>
+          ) : (
+            /* Not zero: a zero here would read as "nobody was refused", which
+               is the opposite of what an unread count means. */
+            <p className="mt-1 text-sm text-amber-800">{dt("تعذّرت قراءة العدد الآن. أعد المحاولة بعد قليل.")}</p>
+          )}
         </div>
       )}
 
