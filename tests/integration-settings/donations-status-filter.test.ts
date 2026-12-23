@@ -53,6 +53,26 @@ test("a narrowed list says so, and offers the way back", () => {
   assert.ok(labels > component && component !== -1, "the labels must be built per render, inside the component");
 });
 
+test("only the newest request is allowed to speak", () => {
+  const src = page();
+  // Changing the filter asks for two lists at once: this effect reruns with the
+  // page the reader was on, and the reset asks for page 1. Without this guard
+  // the slower answer wins, and the table can show page 5 under a control that
+  // reads 1. The same race was already there for the search box.
+  assert.match(src, /const requestId = \+\+requestIdRef\.current;/);
+  assert.match(src, /if \(requestIdRef\.current !== requestId\) return;\s*\n\s*setDonations/);
+  assert.match(src, /if \(requestIdRef\.current === requestId\) setLoading\(false\)/);
+});
+
+test("the banner speaks the dashboard's language", () => {
+  const en = JSON.parse(read("lib/dashboard/i18n/catalog/en.json")) as Record<string, string>;
+  const tr = JSON.parse(read("lib/dashboard/i18n/catalog/tr.json")) as Record<string, string>;
+  for (const phrase of ["معروض الآن:", "عرض كل التبرعات", "التبرعات الفاشلة", "المدفوعة والفاشلة"]) {
+    assert.ok(en[phrase], `English missing: ${phrase}`);
+    assert.ok(tr[phrase], `Turkish missing: ${phrase}`);
+  }
+});
+
 test("changing the filter goes back to the first page", () => {
   const src = page();
   // Page 7 of the whole table is not page 7 of the failures; keeping the old

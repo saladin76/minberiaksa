@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useDebounce } from 'use-debounce';
 import axios from 'axios';
@@ -137,21 +137,32 @@ export default function DonationsPage() {
   const [selectedDonations, setSelectedDonations] = useState<string[]>([]);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [viewingDonation, setViewingDonation] = useState<DonationDetailsTarget | null>(null);
+  const requestIdRef = useRef(0);
 
+  /* Changing the filter asks for two lists at once: this effect reruns with the
+     page the reader was on, and the reset below then asks for page 1. Whichever
+     answer lands last used to win, so the slower old page could overwrite the
+     reset list and leave the table showing page 5 under a control reading 1.
+     Only the newest request is allowed to speak. The same race was already
+     there for the search box. */
   useEffect(() => {
+    const requestId = ++requestIdRef.current;
     const fetchData = async () => {
       try {
         setLoading(true);
         const response = await axios.get('/api/donations', {
           params: { page, limit: itemsPerPage, search: debouncedSearch || undefined, status: statusFilter, hideRecoveredFailures: '1' },
         });
+        if (requestIdRef.current !== requestId) return;
         setDonations(response.data.donations);
         setTotalPages(response.data.pagination.pages);
       } catch (error) {
+        if (requestIdRef.current !== requestId) return;
         console.error('Error fetching donations:', error);
         toast.error('Failed to fetch donations');
       } finally {
-        setLoading(false);
+        /* A superseded request leaves the spinner to the one that replaced it. */
+        if (requestIdRef.current === requestId) setLoading(false);
       }
     };
 
