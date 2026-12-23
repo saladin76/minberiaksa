@@ -41,9 +41,9 @@ function stopGroup(pid: string) {
   execFileSync("bash", ["-c", `kill -9 -${pid} 2>/dev/null; kill -9 ${pid} 2>/dev/null; sleep 1; true`]);
 }
 
-const run = (path: string, env: NodeJS.ProcessEnv = {}) => {
+const run = (path: string) => {
   try {
-    return { code: 0, out: execFileSync("bash", [path], { encoding: "utf8", stdio: "pipe", env: { ...process.env, ...env } }) };
+    return { code: 0, out: execFileSync("bash", [path], { encoding: "utf8", stdio: "pipe" }) };
   } catch (error) {
     const e = error as { status?: number; stderr?: string; stdout?: string };
     return { code: e.status ?? 1, out: `${e.stdout ?? ""}${e.stderr ?? ""}` };
