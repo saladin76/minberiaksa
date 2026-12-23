@@ -10545,5 +10545,11 @@
   "عرض كل التبرعات": "Tüm bağışları göster",
   "التبرعات الفاشلة": "Başarısız bağışlar",
   "التبرعات المدفوعة": "Ödenen bağışlar",
-  "المدفوعة والفاشلة": "Ödenen ve başarısız"
+  "المدفوعة والفاشلة": "Ödenen ve başarısız",
+  "رفض تحقق كلاود فلير — آخر {0} أيام": "Reddedilen Cloudflare doğrulamaları — son {0} gün",
+  "توكن ناقص": "Eksik token",
+  "توكن مرفوض": "Reddedilen token",
+  "مصدر مختلف": "farklı kaynaktan",
+  "عدد كبير من مصادر قليلة يعني أن التحقق يوقف روبوتاً. عدد صغير من مصادر كثيرة يعني أنه يمنع متبرعين حقيقيين.": "Az sayıda kaynaktan gelen çok sayıda ret, doğrulamanın bir botu durdurduğu anlamına gelir. Çok sayıda kaynaktan gelen azar ret ise gerçek bağışçıların engellendiği anlamına gelir.",
+  "تعذّرت قراءة العدد الآن. أعد المحاولة بعد قليل.": "Sayı şu anda okunamadı. Birazdan tekrar deneyin."
 }

@@ -40,6 +40,7 @@ function orderFixture() {
        Turnstile gate never runs; the stub is here because this harness refuses
        any import it was not told about. */
     "@/lib/site-security/turnstile": { verifyTurnstileToken: async () => ({ ok: true }) },
+    "@/lib/site-security/turnstile-refusals": { recordTurnstileRefusal: () => {} },
     "next/server": { NextResponse: { json: (body: Row, init?: Row) => ({ body, status: init?.status ?? 200 }) } },
     "next-auth": { getServerSession: async () => ({ user: { id: donorId, name: "Fixture", role: "DONOR" } }) },
     "../../auth/[...nextauth]/options": { authOptions: {} },

@@ -45,6 +45,7 @@ import { mintDonationAccessToken } from "@/lib/donations/access-token";
 import { giftCardData, giftLineData, parseGiftOrder, type GiftOrderInput } from "@/lib/donations/gift-order";
 import { recordConciergeEvents } from "@/lib/ai/concierge/events";
 import { verifyTurnstileToken } from "@/lib/site-security/turnstile";
+import { recordTurnstileRefusal } from "@/lib/site-security/turnstile-refusals";
 
 /**
  * Analytics-only marker sent by the checkout when the basket went through the
@@ -231,6 +232,9 @@ export async function POST(request: NextRequest) {
     if (paymentMethod === "CARD" && !session?.user?.id) {
       const turnstile = await verifyTurnstileToken(body.turnstileToken, clientIp);
       if (!turnstile.ok) {
+        /* Written down so "is the check costing us real donors?" has a number
+           behind it. Not awaited: the visitor is being refused either way. */
+        recordTurnstileRefusal({ reason: turnstile.reason, headers: request.headers, currency: typeof requestedCurrency === "string" ? requestedCurrency : null });
         return NextResponse.json({ error: "Verification failed. Please reload the page and try again.", code: "TURNSTILE_FAILED" }, { status: 400 });
       }
     }

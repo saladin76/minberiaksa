@@ -77,6 +77,7 @@ import { accountingDateWhere, canUseAccountingDate } from "@/lib/dashboard/accou
 import { dashboardLocaleWhere, dashboardCountryWhere } from "@/lib/dashboard/donation-location-scope";
 import { dashboardDonationDateSortField } from "@/lib/dashboard/donation-ledger-date";
 import { verifyTurnstileToken } from "@/lib/site-security/turnstile";
+import { recordTurnstileRefusal } from "@/lib/site-security/turnstile-refusals";
 
 // GET /api/donations - Get all donations (admin) or user's donations
 export async function GET(request: NextRequest) {
@@ -483,6 +484,9 @@ export async function POST(request: NextRequest) {
     if (paymentMethod === "CARD" && !session?.user?.id) {
       const turnstile = await verifyTurnstileToken(body.turnstileToken, clientIp);
       if (!turnstile.ok) {
+        /* Written down so "is the check costing us real donors?" has a number
+           behind it. Not awaited: the visitor is being refused either way. */
+        recordTurnstileRefusal({ reason: turnstile.reason, headers: request.headers, currency: typeof currency === "string" ? currency : null });
         return NextResponse.json({ error: "Verification failed. Please reload the page and try again.", code: "TURNSTILE_FAILED" }, { status: 400 });
       }
     }
