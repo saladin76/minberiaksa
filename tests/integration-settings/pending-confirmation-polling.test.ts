@@ -1,3 +1,4 @@
+import * as mixedCart from "../../lib/donations/mixed-cart";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -32,7 +33,7 @@ function fixture(options: { age?: number; state?: "approved" | "absent" | "unkno
   } };
   const cfg = { merchantNo: "merchant", terminalNo: "terminal" };
   const deps: Record<string, unknown> = {
-    stripe: class {}, "node:crypto": crypto, "@/lib/payfor": { PAYFOR_UNVERIFIED_APPROVAL: "UNVERIFIED" }, "@/lib/prisma": { prisma }, "./mongo-null": nulls,
+    stripe: class {}, "node:crypto": crypto, "./mixed-cart": mixedCart, "@/lib/payfor": { PAYFOR_UNVERIFIED_APPROVAL: "UNVERIFIED" }, "@/lib/prisma": { prisma }, "./mongo-null": nulls,
     "@/lib/events/after-response": {}, "@/lib/events/dispatch": {},
     "@/lib/donations/paypal-donation": { reconcilePayPalDonation: async () => { throw new Error("Unexpected PayPal call"); } },
     "@/lib/albaraka": { albarakaConfig: () => cfg, albaraka2DConfig: () => cfg, albarakaRecurringConfig: () => cfg, isAlbarakaConfigured: () => true,

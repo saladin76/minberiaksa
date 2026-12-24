@@ -30,6 +30,7 @@ import {
   normalizeDonorCountryCode,
 } from "@/lib/donations/donor-country-code";
 import { sanitizeDonationAttribution } from "@/lib/attribution/sanitize";
+import { hasVisitIdentifier } from "@/lib/site-security/visit-identifier";
 import { inferLocaleFromRequest } from "@/lib/preferred-lang";
 import { resolveGuestDonor } from "@/lib/users/resolve-guest-donor";
 import { istanbulDateKeysToUtcRange } from "@/lib/admin/istanbul-calendar";
@@ -478,6 +479,13 @@ export async function POST(request: NextRequest) {
     const amountProblem = validateOrderAmounts({ items, categoryItems, teamSupport });
     if (amountProblem) {
       return NextResponse.json({ error: amountProblem, code: "INVALID_AMOUNT" }, { status: 400 });
+    }
+
+    /* Our own pages always send a visit identifier; a script posting straight
+       here does not. Same message as the robot check: reloading the page fixes it. */
+    if (paymentMethod === "CARD" && !session?.user?.id && !hasVisitIdentifier(attribution)) {
+      console.warn("[checkout] guest card order refused: no visit identifier");
+      return NextResponse.json({ error: "Verification failed. Please reload the page and try again.", code: "TURNSTILE_FAILED" }, { status: 400 });
     }
 
     // Guest CARD checkouts only — see app/api/cart/payment/route.ts for why.

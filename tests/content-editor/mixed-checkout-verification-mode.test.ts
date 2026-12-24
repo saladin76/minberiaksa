@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { albarakaCheckoutMode, isMixedRecurringCheckout } from "../../lib/donations/albaraka-checkout-mode";
-test("all recurring first payments and renewals require 2D", () => {
-  assert.equal(albarakaCheckoutMode("2D", true, true), "2D");
-  assert.equal(albarakaCheckoutMode("3D", true, false), "2D");
+test("the first payment of every recurring plan requires 3D, whatever the client asks", () => {
+  assert.equal(albarakaCheckoutMode("2D", true, true), "3D");
+  assert.equal(albarakaCheckoutMode("3D", true, false), "3D");
+  assert.equal(albarakaCheckoutMode(undefined, true, false, "2D"), "3D", "the admin default for one-time gifts cannot lower it");
+  assert.equal(albarakaCheckoutMode("2D", false, false), "2D");
   assert.equal(albarakaCheckoutMode("3D", false, false), "3D");
   assert.equal(isMixedRecurringCheckout({ one_time_principal: 10, recurring_principal: 5 }), true);
   for (const value of [null, [], {}, { one_time_principal: 0, recurring_principal: 5 }, { one_time_principal: "10", recurring_principal: 5 }]) {
@@ -18,7 +20,7 @@ test("all new recurring baskets use Albaraka, including TRY and forced Stripe fa
     for (const currency of ["TRY", "USD", "EUR", "SAR"]) {
       for (const mainGateway of ["STRIPE", "ALBARAKA"] as const) {
         assert.equal(resolveGateway({ mainGateway, currency, donationType, payforEnabled: true, forceStripe: true }), "ALBARAKA");
-        assert.equal(albarakaCheckoutMode("3D", true, true), "2D");
+        assert.equal(albarakaCheckoutMode("2D", true, true), "3D");
       }
     }
   }

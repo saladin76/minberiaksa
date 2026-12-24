@@ -437,7 +437,7 @@ for(const rail of ["ALBARAKA","PAYPAL"] as const)test(`${rail}: Friday window is
  const row=[...f.donations.values()].find(row=>row.billingReason==="subscription_cycle")!;assert.equal(row.paidAt,null);assert.match(row.providerErrorMessage,/NOT_SENT/);
 });
 
-for (const [frequency, verificationPassed] of [["DAILY", true], ["FRIDAY", true], ["MONTHLY", true], ["MONTHLY", false], ["MULTI", true], ["MULTI", false]] as const) test(`mixed TRY ${frequency} ${verificationPassed ? "approved" : "rejected"}: split accounting → single 2D sale → recurring-only renewal`, async () => {
+for (const [frequency, verificationPassed] of [["DAILY", true], ["FRIDAY", true], ["MONTHLY", true], ["MONTHLY", false], ["MULTI", true], ["MULTI", false]] as const) test(`mixed TRY ${frequency} ${verificationPassed ? "approved" : "rejected"}: split accounting → 3D page → one capture → recurring-only 2D renewal`, async () => {
   const f = fixture();
   const multi = frequency === "MULTI";
   const principal = multi ? 1 : 250, onceAmount = multi ? 1 : 500, combined = multi ? 4 : 750;
@@ -506,13 +506,18 @@ for (const [frequency, verificationPassed] of [["DAILY", true], ["FRIDAY", true]
     "@/lib/donations/albaraka-settlement": f.settlement,
   };
   const initiate = load("app/api/albaraka/3d/initiate/route.ts", bankDependencies);
-  const saleBefore = bankAdapter.albarakaService;
-  bankAdapter.albarakaService = async (...args: unknown[]) => verificationPassed ? saleBefore(...args) : { ServiceResponseData: { ResponseCode: "N7", ResponseDescription: "CVV2 validation failed" } };
-  const response = await initiate.POST(request({ donationId: first.id, securityMode: "3D", card: { number: "4242424242424242", expiry: "12/35", cvv: "123", holder: "Fixture" } }));
+  const response = await initiate.POST(request({ donationId: first.id, securityMode: "2D", card: { number: "4242424242424242", expiry: "12/35", cvv: "123", holder: "Fixture" } }));
   assert.equal(response.status, 200);
-  assert.notEqual(response.data.actionUrl, cfg.tdsUrl);
+  assert.equal(response.data.actionUrl, cfg.tdsUrl, "the first payment goes to the bank's 3D page even when 2D was asked for");
+  assert.equal(bankPayloads.length, 0); assert.equal(first.paidAt, null);
+  assert.equal((await f.albarakaWorker.chargeDueAlbarakaSubscriptions({ now: new Date(plan.nextBillingDate) })).scanned, 0, "a plan abandoned on the bank page is never billed");
   assert.ok(plan.paymentCardId); assert.equal(cards.get(plan.paymentCardId)!.cvc, "");
-  assert.equal(first.providerRaw.albarakaRequest.mode, "2D");
+  assert.equal(first.providerRaw.albarakaRequest.mode, "3D");
+  const sent = first.providerRaw.albarakaRequest;
+  const answer: Record<string, string> = { TranType: "Sale", OrderId: sent.orderId, MerchantId: cfg.merchantNo, Amount: String(sent.amount), Currency: sent.currencyCode, MdStatus: verificationPassed ? "1" : "0", SecureTransactionId: "fixture-secure", CAVV: "fixture-cavv", ECI: "05", MD: "fixture-md" };
+  answer.MacNew = albaraka.albarakaResponseMac(answer, cfg.encKey);
+  const callback = load("app/api/albaraka/3d/callback/route.ts", bankDependencies);
+  await callback.POST(new Request(`https://fixture.invalid/api/albaraka/3d/callback?donationId=${first.id}&locale=ar`, { method: "POST", body: new URLSearchParams(answer) }));
   assert.equal((await initiate.POST(request({ donationId: oneTime.id }))).status, 409, "linked one-time record cannot be paid independently");
   if (!verificationPassed) {
     assert.equal(first.paidAt, null); assert.equal(oneTime.paidAt, null);
@@ -525,7 +530,7 @@ for (const [frequency, verificationPassed] of [["DAILY", true], ["FRIDAY", true]
   if (multi) { assert.ok([...f.donations.values()].every(row => row.paidAt)); assert.ok([...f.plans.values()].every(row => row.paymentCardId && row.lastBillingDate)); }
   assert.ok(first.paidAt); assert.ok(oneTime.paidAt); assert.ok(plan.lastBillingDate); assert.equal(f.calls(), 1);
   assert.equal(first.paidAmount, principal); assert.equal(oneTime.paidAmount, onceAmount);
-  assert.equal(bankTerminals[0], "90000004");
+  assert.equal(bankTerminals[0], cfg.terminalNo); assert.equal(bankPayloads[0].IsTDSecureMerchant, "Y");
   assert.equal(Number(bankPayloads[0].Amount), combined * 100);
   await f.settlement.settleAlbarakaDonation(first.id, { ServiceResponseData: { ResponseCode: "00" } });
   assert.equal(f.calls(), 1, "settlement replay must not recapture");

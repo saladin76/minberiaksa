@@ -12,6 +12,7 @@ import { userHasDashboardPermission } from "@/lib/dashboard/permissions";
 import { donationListSafeFields } from "@/lib/dashboard/donation-list-privacy";
 import { inferLocaleFromRequest } from "@/lib/preferred-lang";
 import { sanitizeDonationAttribution } from "@/lib/attribution/sanitize";
+import { hasVisitIdentifier } from "@/lib/site-security/visit-identifier";
 import { writeAuditLog } from "@/lib/audit-log";
 import {
   convertAmountInCurrencyToUsd,
@@ -247,6 +248,13 @@ export async function POST(request: NextRequest) {
       client_ip: clientIp,
       client_ip_address: undefined,
     }, request.headers.get("cookie")) as Record<string, unknown> | undefined;
+    /* Our own pages always send a visit identifier; a script posting straight
+       here does not. Same message as the robot check: reloading the page fixes it. */
+    if (paymentMethod === "CARD" && !session?.user?.id && !hasVisitIdentifier(adAttribution)) {
+      console.warn("[checkout] guest card order refused: no visit identifier");
+      return NextResponse.json({ error: "Verification failed. Please reload the page and try again.", code: "TURNSTILE_FAILED" }, { status: 400 });
+    }
+
     const donationAttribution = concierge || conciergeTouch || adAttribution
       ? ({
           ...(adAttribution ?? {}),

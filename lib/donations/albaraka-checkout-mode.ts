@@ -5,8 +5,13 @@ export type AlbarakaCheckoutMode = "2D" | "3D";
  *
  * 2026-12-13: one-time donations default to 3D Secure (owner decision) an
  * explicit "2D" request from the client is still honoured as an opt-out.
- * Recurring plans are unchanged and always resolve to "2D" regardless of
- * what the client sends, until the new recurring/Albaraka setup is tested.
+ *
+ * 2026-12-24 (owner decision, replacing "recurring is always 2D"): the FIRST
+ * payment of every recurring plan goes through 3D Secure, for guests and
+ * signed-in donors alike, whatever the client asks for. A card-testing bot had
+ * found that a recurring first charge was the one card payment that always
+ * reached the bank with no authentication. Later instalments never pass through
+ * here: the scheduler (`albaraka-recurring.ts`) charges them in 2D as before.
  *
  * 2026-12-14: the one-time default itself ("3D" above) is now an admin
  * setting (GlobalSettings.albarakaDefaultVerificationMode, dashboard →
@@ -19,7 +24,7 @@ export function albarakaCheckoutMode(requested: unknown, recurring: boolean, _mi
   if (requested !== undefined && requested !== null && requested !== "2D" && requested !== "3D") throw new Error("INVALID_PAYMENT_MODE");
   // Retained for older callers; a mixed basket follows the same recurring policy.
   void _mixedBasket;
-  if (recurring) return "2D";
+  if (recurring) return "3D";
   if (requested === "2D" || requested === "3D") return requested;
   return defaultMode;
 }

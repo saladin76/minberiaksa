@@ -428,52 +428,6 @@ export async function initiateBankPayment(
 }
 
 /**
- * Whether the signed-in donor may use the test-only "3DS before the first
- * charge" flow for a brand new recurring signup. Always ask the server: this
- * never decides the real gate, which lives in
- * `POST /api/albaraka/new-signup-3ds/initiate` and is re-checked there from
- * the database on every call regardless of what this returns.
- */
-export async function newSignup3dsTestEligible(): Promise<boolean> {
-  try {
-    const response = await fetch("/api/users/me/albaraka-new-signup-3ds-eligible", { cache: "no-store" });
-    if (!response.ok) return false;
-    const payload = (await response.json().catch(() => null)) as { eligible?: boolean } | null;
-    return payload?.eligible === true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The test-only sibling of `initiateBankPayment`: a brand new recurring
- * (daily/Friday/monthly) plan's first card goes through a real bank 3DS
- * authentication first, and the first charge itself follows automatically
- * once the bank confirms it  from `/api/albaraka/3d/callback`, not from this
- * call. Returns the same `{ actionUrl, fields }` shape so the caller submits
- * it exactly like any other gateway form (`submitGatewayForm`).
- */
-export async function initiateNewRecurringSignup3DS(
-  donationId: string,
-  subscriptionId: string,
-  locale: string,
-  card?: { number: string; expiry: string; cvv: string; holder: string },
-  savedCardId?: string,
-): Promise<GatewayForm> {
-  const response = await fetch("/api/albaraka/new-signup-3ds/initiate", {
-    method: "POST",
-    signal: AbortSignal.timeout(30_000),
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ donationId, subscriptionId, locale, ...(savedCardId ? { savedCardId } : {}), ...(card ? { card } : {}) }),
-  });
-  const payload = (await response.json().catch(() => null)) as (GatewayForm & { error?: string; code?: string }) | null;
-  if (!response.ok || !payload?.actionUrl) {
-    throw new OrderRejectedError(payload?.error || "gateway-failed", response.status, payload?.code);
-  }
-  return { actionUrl: payload.actionUrl, method: payload.method === "GET" ? "GET" : "POST", fields: payload.fields ?? {} };
-}
-
-/**
  * Post the bank's form and hand the screen over to its 3-D Secure page.
  *
  * `browserFields` are the card values the gateway does not sign  PayFor only.

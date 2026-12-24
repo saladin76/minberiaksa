@@ -6,6 +6,7 @@ import { settlePayForDonation } from "./payfor-settlement";
 import { bankOperationsReady, callBankOperation, type BankReply } from "./bank-operations-provider";
 import { bankSale, type BankDonation } from "./bank-operations-core";
 import { donationFieldEmpty, donationWhereAll } from "./mongo-null";
+import { mixedCheckoutIds } from "./mixed-cart";
 import { reconcilePayPalDonation } from "@/lib/donations/paypal-donation";
 import { prisma } from "@/lib/prisma";
 import { runAfterResponse } from "@/lib/events/after-response";
@@ -95,6 +96,22 @@ async function askStripe(providerOrderId: string | null): Promise<{ verdict: Str
 
   // Anything else is the legacy PayFor convention of echoing the donation's own id.
   return { verdict: "unknown" };
+}
+
+/**
+ * A recurring plan whose first payment never happened, usually a donor who left
+ * the bank's 3D Secure page. It was never billable (the scheduler requires a paid
+ * donation), but it stayed ACTIVE forever. A bank approval that turns up later
+ * still activates it: `settleAlbarakaDonation` accepts PAYMENT_FAILED.
+ */
+async function closeUnpaidPlans(donation: { subscriptionId: string | null; providerRaw: unknown }): Promise<void> {
+  const linked = mixedCheckoutIds(donation.providerRaw);
+  const children = linked.length ? await prisma.donation.findMany({ where: { id: { in: linked } }, select: { subscriptionId: true } }) : [];
+  const ids = [donation, ...children].flatMap((row) => row.subscriptionId ? [row.subscriptionId] : []);
+  if (ids.length) await prisma.subscription.updateMany({
+    where: { id: { in: ids }, status: "ACTIVE", lastBillingDate: null },
+    data: { status: "PAYMENT_FAILED", lastChargeError: "FIRST_PAYMENT_NEVER_COMPLETED" },
+  });
 }
 
 export async function reconcileUnconfirmedDonations(options: ReconcileOptions = {}): Promise<ReconcileSummary> {
@@ -245,6 +262,7 @@ export async function reconcileUnconfirmedDonations(options: ReconcileOptions = 
         summary.credited.push({ donationId: donation.id, amountUSD: donation.amountUSD ?? 0, paidAt: now.toISOString() }); summary.creditedTotalUSD += donation.amountUSD ?? 0;
       } else if (donation.status === "PAID" && answer.state === "absent" && ageHours >= staleAfterHours && request.terminalNo === cfg.terminalNo && request.merchantNo === cfg.merchantNo) {
         const failed = await prisma.donation.updateMany({ where: donationWhereAll({ id: donation.id, status: "PAID" }, donationFieldEmpty("paidAt")), data: { status: "FAILED", providerTxnResult: "ConfirmationExpired", providerErrorMessage: "PAYMENT_CONFIRMATION_TIMED_OUT — Bank confirmed no sale after 24 hours" } });
+        if (failed.count) await closeUnpaidPlans(donation);
         if (failed.count) summary.markedFailed.push({ donationId: donation.id, amountUSD: donation.amountUSD ?? 0, ageDays: Math.round(ageHours / 24) });
       } else summary.leftAlone++;
       continue;
