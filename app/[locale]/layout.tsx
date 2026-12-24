@@ -10,7 +10,7 @@ import MobileBottomNav from "@/components/minbar/shell/MobileBottomNav";
 import CartPendingCheck from "@/components/minbar/checkout/CartPendingCheck";
 import NavProgress from "@/components/minbar/shell/NavProgress";
 import MinbarFooter from "@/components/minbar/shell/Footer";
-import ConciergeLauncher from "@/components/minbar/concierge/ConciergeLauncher";
+import LazyConciergeLauncher from "@/components/minbar/concierge/LazyConciergeLauncher";
 import CartReminder from "@/components/CartReminder";
 import DonationPauseBanner from "@/components/minbar/shell/DonationPauseBanner";
 import FieldGallery from "@/components/minbar/shell/FieldGallery";
@@ -175,7 +175,7 @@ export default async function Rootlayout({
               <Suspense fallback={null}>
                 <MinbarFooter tagline={tagline} categories={navCategories} />
               </Suspense>
-              <ConciergeLauncher />
+              <LazyConciergeLauncher />
               <CartReminder />
               <ConfettiProvider />
               <Toaster position="top-center" />

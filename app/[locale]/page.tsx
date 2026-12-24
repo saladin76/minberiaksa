@@ -17,7 +17,7 @@ import MinbarMessages from "@/components/minbar/MinbarMessages";
 import HomePage from "@/components/minbar/home/HomePage";
 import PageBanners from "@/components/minbar/banners/PageBanners";
 import { publicRamadanSettings } from "@/lib/minbar/ramadan-settings-service";
-import { RamadanHomeSection } from "@/components/minbar/ramadan/RamadanHome";
+import RamadanHomeSection from "@/components/minbar/ramadan/LazyRamadanHomeSection";
 import { withLatn } from "@/lib/i18n/latn";
 import { jsonLdString } from "@/lib/seo/json-ld";
 

@@ -141,8 +141,33 @@ export function reportConciergeEvents(locale: string, events: ClientConciergeEve
   void fetch("/api/ai/donation-concierge/events", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => undefined);
 }
 
+type OpenDetail = { message?: string; intent?: string };
+let pendingOpen: OpenDetail | null = null;
+let pendingOpenAt = 0;
+
 /** Ask the launcher to open, optionally with a message to send straight away. */
-export function openConcierge(detail: { message?: string; intent?: string } = {}): void {
+export function openConcierge(detail: OpenDetail = {}): void {
   if (!isBrowser()) return;
+  // The launcher's own JS can still be loading (it's code-split and mounts
+  // after idle  see LazyConciergeLauncher), so a tap on this CTA can land
+  // before its window listener exists. Latch it so the listener can replay
+  // it once it attaches, instead of the tap silently doing nothing.
+  pendingOpen = detail;
+  pendingOpenAt = Date.now();
   window.dispatchEvent(new CustomEvent(CONCIERGE_OPEN_EVENT, { detail }));
+}
+
+/**
+ * Consumes a still-fresh open request made before the launcher's listener was
+ * attached. `maxAgeMs` keeps a stale request from a much earlier tap (or a
+ * previous page) from reopening the panel out of nowhere.
+ */
+export function takePendingConciergeOpen(maxAgeMs = 8000): OpenDetail | null {
+  if (!pendingOpen || Date.now() - pendingOpenAt > maxAgeMs) {
+    pendingOpen = null;
+    return null;
+  }
+  const detail = pendingOpen;
+  pendingOpen = null;
+  return detail;
 }

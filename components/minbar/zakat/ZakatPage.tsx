@@ -13,6 +13,7 @@ import { youtubeEmbed } from "@/lib/minbar/content/media";
 import { useMinbarMoney } from "@/hooks/useMinbarMoney";
 import TravelBanner from "@/components/minbar/banners/TravelBanner";
 import IbadanBanner from "@/components/minbar/banners/IbadanBanner";
+import LazyZakatFaq from "./LazyZakatFaq";
 import { ArrowGlyph } from "@/components/minbar/home/TopSections";
 import type { CategoryPageContent } from "@/lib/minbar/category-page";
 
@@ -140,8 +141,8 @@ const FIELD_ICONS: Record<string, ReactElement> = {
  * The handoff's page took them from `props.faqs` with no fallback so no
  * placeholder could ship; reusing the reviewed set keeps the section real
  * without inventing anything, and the dashboard can still override it.
+ * (Moved into ZakatFaq.tsx, lazy-mounted below as LazyZakatFaq.)
  */
-const FAQS = ["hawl", "metal", "salary", "jewelry", "early", "channels"] as const;
 
 const QUICK_AMOUNTS = [1000, 2000, 3000, 5000];
 const ZAKAT_RATE = 0.025;
@@ -185,7 +186,6 @@ export default function ZakatPage({
   const [added, setAdded] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
-  const [openFaq, setOpenFaq] = useState(-1);
 
   /* Switching to a currency with its own list can orphan the chosen chip. */
   useEffect(() => {
@@ -599,35 +599,7 @@ export default function ZakatPage({
       </section>
 
       {/* ── FAQ ──────────────────────────────────────────────────────────── */}
-      <section id="faq" style={{ position: "relative", background: "var(--sand)", padding: "62px 0", borderBottom: "1px solid var(--border)", overflow: "hidden" }}>
-        <div aria-hidden="true" data-aqsa-pattern="" style={pattern(520)} />
-        <div style={{ position: "relative", maxWidth: 1240, margin: "0 auto", padding: "0 24px" }}>
-          <h2 style={{ margin: "0 0 18px", fontSize: "clamp(24px,2.6vw,34px)", lineHeight: 1.2, fontWeight: 900 }}>{t("faqTitle")}</h2>
-          <div style={{ display: "grid", borderTop: "1px solid var(--border)", background: "#fff", maxWidth: 900 }}>
-            {FAQS.map((id, i) => {
-              const open = openFaq === i;
-              return (
-                <div key={id} style={{ borderBottom: "1px solid var(--border)" }}>
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaq(open ? -1 : i)}
-                    aria-expanded={open}
-                    style={{ width: "100%", display: "flex", alignItems: "center", gap: 14, padding: 18, background: "transparent", border: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 16, fontWeight: 800, color: "var(--deep)", textAlign: "start" }}
-                  >
-                    {t(`faq_${id}_q`)}
-                    <span aria-hidden="true" style={{ marginInlineStart: "auto", color: "var(--gold)", fontSize: 18 }}>
-                      {open ? "−" : "+"}
-                    </span>
-                  </button>
-                  <div style={{ maxHeight: open ? 500 : 0, opacity: open ? 1 : 0, padding: open ? "0 18px 18px" : "0 18px", overflow: "hidden", color: "var(--muted)", fontSize: 15, lineHeight: 1.85, transition: "all .3s cubic-bezier(.22,.61,.36,1)" }}>
-                    {t(`faq_${id}_a`)}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+      <LazyZakatFaq />
 
       {/* ── Closing CTA ──────────────────────────────────────────────────── */}
       <section style={{ position: "relative", background: "var(--deep)", padding: "56px 0", overflow: "hidden" }}>

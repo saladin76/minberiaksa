@@ -12,6 +12,7 @@ import ZakatBanner from "@/components/minbar/banners/ZakatBanner";
 import TravelBanner from "@/components/minbar/banners/TravelBanner";
 import IbadanBanner from "@/components/minbar/banners/IbadanBanner";
 import WaqfCertificatePreview from "./WaqfCertificatePreview";
+import LazyWaqfFaq from "./LazyWaqfFaq";
 import GiftFields, { type GiftState } from "@/components/minbar/gift/GiftFields";
 
 /**
@@ -77,7 +78,6 @@ const AID_ICONS: Record<string, ReactElement> = {
 const FACTS = ["ongoing", "irrevocable", "dedicated", "certificate"] as const;
 const GOALS = ["goal1", "goal2", "goal3", "goal4", "goal5", "goal6"] as const;
 const PARTS = ["waqf-part-1", "waqf-part-2", "waqf-part-3", "waqf-part-4", "waqf-part-5", "waqf-part-6"] as const;
-const FAQS = ["q1", "q2", "q3", "q4", "q5"] as const;
 
 /** The introductory film is a separate recording per language edition. */
 function waqfVideoSrc(locale: string): string {
@@ -112,7 +112,6 @@ export default function WaqfPage({ donorName }: WaqfPageProps) {
   /* A waqf may be given in someone else's name: the certificate is issued to them. */
   const [gift, setGift] = useState<GiftState>({ configured: false, ready: false, value: null });
   const [giftError, setGiftError] = useState(false);
-  const [openFaq, setOpenFaq] = useState(-1);
   /* On a phone the certificate sits behind a button (`#waqf-cert-toggle`);
      on wider screens it is always beside the picker. */
   const [certPreviewOpen, setCertPreviewOpen] = useState(false);
@@ -510,34 +509,7 @@ export default function WaqfPage({ donorName }: WaqfPageProps) {
       </section>
 
       {/* ── FAQ ──────────────────────────────────────────────────────────── */}
-      <section id="faq" style={{ background: "#fff", padding: "62px 0", borderBottom: "1px solid var(--border)" }}>
-        <div style={{ maxWidth: 900, margin: "0 auto", padding: "0 24px" }}>
-          <h2 style={{ margin: "0 0 18px", fontSize: "clamp(24px,2.6vw,34px)", lineHeight: 1.2, fontWeight: 900 }}>{t("waqfFaq")}</h2>
-          <div style={{ display: "grid", borderTop: "1px solid var(--border)" }}>
-            {FAQS.map((id, i) => {
-              const open = openFaq === i;
-              return (
-                <div key={id} style={{ borderBottom: "1px solid var(--border)" }}>
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaq(open ? -1 : i)}
-                    aria-expanded={open}
-                    style={{ width: "100%", display: "flex", alignItems: "center", gap: 14, padding: "18px 0", background: "transparent", border: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 16, fontWeight: 800, color: "var(--deep)", textAlign: "start" }}
-                  >
-                    {t(`faq_${id}`)}
-                    <span aria-hidden="true" style={{ marginInlineStart: "auto", color: "var(--gold)", fontSize: 18 }}>
-                      {open ? "−" : "+"}
-                    </span>
-                  </button>
-                  <div style={{ maxHeight: open ? 500 : 0, opacity: open ? 1 : 0, padding: open ? "0 0 18px" : 0, overflow: "hidden", color: "var(--muted)", fontSize: 15, lineHeight: 1.9, transition: "all .3s cubic-bezier(.22,.61,.36,1)" }}>
-                    {t(`faqA_${id}`)}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+      <LazyWaqfFaq />
 
       {/* ── Closing CTA ──────────────────────────────────────────────────── */}
       <section id="waqf-cta" style={{ position: "relative", background: "var(--deep)", padding: "56px 0", overflow: "hidden" }}>
