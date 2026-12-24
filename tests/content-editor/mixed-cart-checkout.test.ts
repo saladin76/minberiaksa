@@ -51,6 +51,7 @@ function orderFixture() {
     "@/lib/dashboard/donation-list-privacy": { donationListSafeFields },
     "@/lib/preferred-lang": { inferLocaleFromRequest: () => "ar" },
     "@/lib/attribution/sanitize": { sanitizeDonationAttribution: () => null },
+    "@/lib/site-security/visit-identifier": { hasVisitIdentifier: () => true },
     "@/lib/audit-log": { writeAuditLog: async () => {} },
     "@/lib/exchange/convert-amount-in-currency-to-usd": { normalizeDonationCurrencyCode: (v: string) => v, convertAmountInCurrencyToUsd: async (amount: number, currency: string) => currency === "TRY" ? amount / 50 : amount },
     "@/lib/donations/donor-country-code": { getDonorCountryCodeForSnapshot: async () => "TR", normalizeDonorCountryCode: () => null, countryCodeFromPhone: () => null },

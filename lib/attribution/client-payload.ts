@@ -62,6 +62,9 @@ function currentGa4SessionStreams(): string | undefined {
   return pairs.length ? pairs.join(",") : undefined;
 }
 
+/** Used when the browser refuses storage, so a real visitor still sends an identifier. */
+let memorySessionId: string | undefined;
+
 function getOrCreateSessionId(): string | undefined {
   if (typeof window === "undefined") return undefined;
   try {
@@ -71,7 +74,10 @@ function getOrCreateSessionId(): string | undefined {
       sessionStorage.setItem(SESSION_KEY, id);
     }
     return id;
-  } catch { return undefined; }
+  } catch {
+    memorySessionId ??= `sess_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+    return memorySessionId;
+  }
 }
 
 function sessionGet(key: string): string | undefined {

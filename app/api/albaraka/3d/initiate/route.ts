@@ -189,6 +189,10 @@ export async function POST(req: NextRequest) {
     let mode: "2D" | "3D";
     try { mode = albarakaCheckoutMode(body.securityMode, Boolean(plan), isMixedRecurringCheckout(donation.attribution), defaultMode); }
     catch { return NextResponse.json({ error: "Invalid payment verification mode", code: "INVALID_PAYMENT_MODE" }, { status: 400 }); }
+    /* While a card-testing run is under way a guest may not opt out of 3D Secure,
+       or the bot simply moves from recurring to one-time gifts. Fail-open. */
+    if (mode === "2D" && !session?.user?.id && isAlbarakaConfigured(albarakaConfig())
+      && await import("@/lib/site-security/card-attack").then((m) => m.cardAttackActive()).catch(() => false)) mode = "3D";
     const cfg = mode === "3D" ? albarakaConfig() : albaraka2DConfig();
     if (!isAlbarakaConfigured(cfg)) return NextResponse.json({ error: "Albaraka is not configured on server" }, { status: 503 });
     if (plan) {

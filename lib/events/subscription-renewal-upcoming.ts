@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { ACTIVATING_DONATION_WHERE } from "@/lib/donations/subscription-lifecycle";
 import { writeAuditLog } from "@/lib/audit-log";
 import { loadContextForSubscription } from "@/lib/templates/variables";
 import { pickLocale } from "@/lib/templates/locale-resolver";
@@ -93,7 +94,8 @@ export async function runSubscriptionRenewalReminders(
 
     const { start, end } = dayWindow(now, daysBefore);
     const subscriptions = await prisma.subscription.findMany({
-      where: { status: "ACTIVE", nextBillingDate: { gte: start, lt: end } },
+      // Only plans with a confirmed payment: one abandoned on the bank's page is never charged.
+      where: { status: "ACTIVE", nextBillingDate: { gte: start, lt: end }, donations: { some: ACTIVATING_DONATION_WHERE } },
       select: { id: true, donorId: true },
     });
     row.candidates = subscriptions.length;

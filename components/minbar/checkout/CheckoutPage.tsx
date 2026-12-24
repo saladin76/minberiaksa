@@ -54,8 +54,6 @@ import {
   chargeWithStripe,
   createDonation,
   initiateBankPayment,
-  initiateNewRecurringSignup3DS,
-  newSignup3dsTestEligible,
   OrderRejectedError,
   orderSchedule,
   orderType,
@@ -290,27 +288,10 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
      so what is previewed here is what is sent. */
   const orderTypeForCart = orderType(items);
   const planFrequency = frequencyOfOrderType(orderTypeForCart);
-  const albarakaSecurityMode = planFrequency ? "2D" : verificationMode || "2D";
+  /* A plan's first payment is always 3D Secure; its renewals are 2D (owner, 2026-12-24).
+     The server decides this itself, so this only keeps the label honest. */
+  const albarakaSecurityMode = planFrequency ? "3D" : verificationMode || "2D";
   useEffect(() => { if (planFrequency) setMethod("card"); }, [planFrequency]);
-
-  /* Test-only (owner account, see ALBARAKA_NEW_SUB_3DS_TEST_DONOR_EMAILS): a
-     real bank 3DS authentication before a brand new recurring plan's first
-     charge. This flag only decides whether the UI *attempts* that path; the
-     server re-checks the same allowlist itself and is the actual gate, so a
-     stale `true` here can never charge anyone it shouldn't. */
-  const [newSignup3dsEligible, setNewSignup3dsEligible] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    if (session?.user?.id) {
-      void newSignup3dsTestEligible().then(eligible => { if (!cancelled) setNewSignup3dsEligible(eligible); });
-    } else {
-      setNewSignup3dsEligible(false);
-    }
-    return () => { cancelled = true; };
-  }, [session?.user?.id]);
-  /* Only a single-cadence, pure recurring basket  never a mixed one-time +
-     recurring cart, which this test path does not support. */
-  const newSignup3dsCandidate = Boolean(planFrequency) && items.length > 0 && items.every(item => item.freqKey !== "once");
 
   /* When the plan will charge  shown before the donor confirms, computed
      the way the server computes it: the same rule from the donor's chosen
@@ -624,25 +605,7 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
         bankResult = albarakaResultPath(donation.id, locale, donation.accessToken);
         setActiveBankPayment({ id: donation.id, token: donation.accessToken });
       }
-      /* Test-only, owner-account-gated path: a brand new recurring plan's
-         first card gets a real bank 3DS authentication before its first
-         charge (see ALBARAKA_NEW_SUB_3DS_TEST_DONOR_EMAILS). Everyone else,
-         and anything that is not a pure new recurring signup, takes the
-         normal `initiateBankPayment` path below, completely unchanged. The
-         server re-checks eligibility itself regardless of this flag. */
-      const useNewSignup3dsTest = gateway === "ALBARAKA" && newSignup3dsCandidate && newSignup3dsEligible && Boolean(donation.subscriptionId);
-      const form = useNewSignup3dsTest
-        ? await initiateNewRecurringSignup3DS(
-            donation.id,
-            donation.subscriptionId as string,
-            locale,
-            // The bank's 3DS form always needs the CVC, saved card or not  it
-            // is never stored, so the donor retypes it for this verification
-            // the same way the proven card-swap flow already asks for it.
-            { number: cardToUse ? "" : cardNumber.replace(/\D/g, ""), expiry: cardToUse ? "" : cardExpiry, cvv: cardCvc, holder: cardToUse ? "" : cardName },
-            cardToUse || undefined,
-          )
-        : await initiateBankPayment(
+      const form = await initiateBankPayment(
         donation.id,
         locale,
         gateway,

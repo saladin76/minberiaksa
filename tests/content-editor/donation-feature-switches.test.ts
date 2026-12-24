@@ -33,7 +33,7 @@ type Gate = {
 };
 
 /** Runs the real server module with the database replaced by `stored`. */
-function load(stored: Record<string, unknown> | null, options: { fail?: "throw" | "hang" } = {}): Gate {
+function load(stored: Record<string, unknown> | null, options: { fail?: "throw" | "hang"; attack?: boolean } = {}): Gate {
   const loaded = { exports: {} as Gate };
   const code = ts.transpileModule(readFileSync("lib/site-security/feature-switches.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -63,6 +63,7 @@ function load(stored: Record<string, unknown> | null, options: { fail?: "throw" 
     "./feature-switches-policy": require("../../lib/site-security/feature-switches-policy"),
     "./feature-switches-texts": require("../../lib/site-security/feature-switches-texts"),
     "./emergency-texts": require("../../lib/site-security/emergency-texts"),
+    "./card-attack": { cardAttackActive: async () => options.attack === true },
   };
 
   new vm.Script(code).runInNewContext({
@@ -290,4 +291,16 @@ test("the admin API refuses to close a channel without a reason, and is admin-on
   assert.match(source, /reason\.length < 3/);
   assert.match(source, /SITE_FEATURE_DISABLED/, "closing a channel is audited");
   assert.match(source, /SITE_FEATURE_ENABLED/, "re-opening one is audited too");
+});
+
+test("a card-testing run closes new recurring plans to guests, and to nobody else", async () => {
+  const { donationChannelRefusal } = load(null, { attack: true });
+  const refusal = await donationChannelRefusal(request, { paymentMethod: "CARD", recurring: true, signedIn: false });
+  assert.equal(refusal?.status, 503);
+  assert.equal(refusal?.body.code, "RECURRING_DISABLED");
+  for (const order of [
+    { paymentMethod: "CARD", recurring: true, signedIn: true },
+    { paymentMethod: "CARD", recurring: false, signedIn: false },
+    { paymentMethod: "PAYPAL", recurring: false, signedIn: false },
+  ]) assert.equal(await donationChannelRefusal(request, order), null, JSON.stringify(order));
 });

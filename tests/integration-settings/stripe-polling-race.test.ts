@@ -1,3 +1,4 @@
+import * as mixedCart from "../../lib/donations/mixed-cart";
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
@@ -16,7 +17,7 @@ async function reconcile(state: string, racePaid = false) {
   };
   const deps: Record<string, unknown> = {
     stripe: class { paymentIntents = { retrieve: async () => ({ status: state, created: now.getTime() / 1000 }) }; },
-    "node:crypto": crypto, "@/lib/prisma": { prisma }, "./mongo-null": nulls, "@/lib/albaraka": {}, "./albaraka-settlement": {}, "@/lib/payfor": { PAYFOR_UNVERIFIED_APPROVAL: "UNVERIFIED" }, "@/lib/donations/paypal-donation": {},
+    "node:crypto": crypto, "./mixed-cart": mixedCart, "@/lib/prisma": { prisma }, "./mongo-null": nulls, "@/lib/albaraka": {}, "./albaraka-settlement": {}, "@/lib/payfor": { PAYFOR_UNVERIFIED_APPROVAL: "UNVERIFIED" }, "@/lib/donations/paypal-donation": {},
     "./payfor-settlement": {}, "./bank-operations-provider": {}, "./bank-operations-core": {},
     "@/lib/events/after-response": { runAfterResponse: (fn: () => unknown) => fn() }, "@/lib/events/dispatch": { dispatchDonationPaid: () => { events++; } },
   };

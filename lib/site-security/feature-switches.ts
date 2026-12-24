@@ -13,6 +13,7 @@ import {
 } from "./feature-switches-policy";
 import { featureRefusalText } from "./feature-switches-texts";
 import { requestLocale } from "./emergency-texts";
+import { cardAttackActive } from "./card-attack";
 
 /**
  * Storage and the server-side gate for the per-channel switches.
@@ -100,6 +101,11 @@ export async function donationChannelRefusal(
   let key: FeatureKey | null = null;
   try {
     key = refusedBy(await readFeatureSwitches(), order);
+    /* A card-testing run closes new recurring plans to guests for as long as it
+       lasts (card-attack.ts). Same refusal as the switch: the donor sees "not
+       available right now", and signing in is still a way through. */
+    if (!key && order.recurring && !order.signedIn && order.paymentMethod.toUpperCase() === "CARD"
+      && await cardAttackActive()) key = "recurringDonations";
   } catch {
     /* A fault in the gate leaves the channel open, exactly as a failed read
        does. Never refuse a donation because this code threw. */
