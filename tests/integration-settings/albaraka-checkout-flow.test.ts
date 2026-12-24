@@ -295,3 +295,12 @@ test("TRY checkout avoids waiting for exchange rates when no currency conversion
   assert.equal(f.calls.sales, 1);
   assert.equal(f.calls.settles, 1);
 });
+
+for (const outcome of ["authentication", "declined"] as const) test(`a plan started in 2D moves to 3D once when the bank wants authentication (${outcome})`, async () => {
+  const f = fixture({ fresh: true, recurring: true, outcome, inquiry: "absent" });
+  const body = await (await f.initiate()).json();
+  assert.equal(body.verificationUpgraded, true); assert.equal(body.actionUrl, cfg.tdsUrl);
+  assert.equal(f.calls.sales, 1); assert.equal(f.calls.failures, 0); assert.equal(f.calls.settles, 0);
+  const already = fixture({ fresh: true, recurring: true, outcome, inquiry: "approved" });
+  assert.equal((await (await already.initiate()).json()).paid, true); assert.equal(already.calls.sales, 1);
+});

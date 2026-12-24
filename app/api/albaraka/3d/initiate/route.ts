@@ -488,10 +488,10 @@ export async function POST(req: NextRequest) {
     const responseCode = sale?.ServiceResponseData?.ResponseCode ?? "";
     const responseDescription = sale?.ServiceResponseData?.ResponseDescription ?? "";
     /* Owner decision (2026-11-27): an issuer refusing a 2D sale as suspicious or by policy (59, 83,
-       82, 05) is usually refusing the missing 3-D Secure. A one-time donation is then moved to 3D
+       82, 05) is usually refusing the missing 3-D Secure. The payment (since 2026-12-25 a plan's first one too) is then moved to 3D
        once, with the same card, only after the bank confirms the 2D sale was not taken. */
     const askedAuthentication = bankRequestsAuthentication(responseCode, responseDescription);
-    const issuerSoftDecline = !plan && !askedAuthentication && ["59", "83", "82", "05"].includes(responseCode);
+    const issuerSoftDecline = !askedAuthentication && ["59", "83", "82", "05"].includes(responseCode);
     if (!approved && (askedAuthentication || issuerSoftDecline)) {
       const inquiry = await albarakaInquireSale(orderId, cfg);
       if (inquiry.state === "approved") {
@@ -503,7 +503,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ actionUrl: resultUrl, method: "GET", fields: {}, paid: false });
       }
       const secureConfig = albarakaConfig();
-      if (!plan && inquiry.state !== "unknown" && isAlbarakaConfigured(secureConfig)) {
+      if (inquiry.state !== "unknown" && isAlbarakaConfigured(secureConfig)) {
         const secureOrderId = albarakaOrderId();
         const fields = buildAlbaraka3DForm({ orderId: secureOrderId, amount, currencyCode, locale,
           returnUrl: `${origin}/api/albaraka/3d/callback?donationId=${encodeURIComponent(donation.id)}&locale=${encodeURIComponent(locale)}`,
