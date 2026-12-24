@@ -488,6 +488,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Verification failed. Please reload the page and try again.", code: "TURNSTILE_FAILED" }, { status: 400 });
     }
 
+    let robotCheckPassed = false;
     // Guest CARD checkouts only — see app/api/cart/payment/route.ts for why.
     if (paymentMethod === "CARD" && !session?.user?.id) {
       const turnstile = await verifyTurnstileToken(body.turnstileToken, clientIp);
@@ -497,6 +498,7 @@ export async function POST(request: NextRequest) {
         recordTurnstileRefusal({ reason: turnstile.reason, headers: request.headers, currency: typeof currency === "string" ? currency : null });
         return NextResponse.json({ error: "Verification failed. Please reload the page and try again.", code: "TURNSTILE_FAILED" }, { status: 400 });
       }
+      robotCheckPassed = turnstile.confirmed === true;
     }
 
     /* Per-channel switches. Always `recurring: false` here: every recurring order
@@ -765,6 +767,9 @@ export async function POST(request: NextRequest) {
       stream: "SITE",
     });
 
+    /* What the payment step needs to decide between 2D and 3D. Awaited: it asks at once. */
+    if (paymentMethod === "CARD" && !session?.user?.id) await import("@/lib/site-security/payment-risk")
+      .then((m) => m.recordCheckoutSignals(donation.id, { robotCheckPassed, checkoutPass: body.checkoutPass })).catch(() => undefined);
     void import("@/lib/site-security/donation-guard").then((m) => m.recordDonationGuardAttempt(donationGuard, [donation.id])).catch(() => undefined);
     // A guest is matched to an existing donor record by email or phone on purpose (it keeps one
     // history per donor), so the account the donation landed on may not be the guest's own. The

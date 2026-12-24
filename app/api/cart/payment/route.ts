@@ -226,6 +226,7 @@ export async function POST(request: NextRequest) {
     const clientIp = getTrackingClientIp(request.headers);
     const userAgent = request.headers.get("user-agent")?.slice(0, 500) || undefined;
 
+    let robotCheckPassed = false;
     // Guest CARD checkouts only: a 2026-12-19 card-testing bot flooded this endpoint with
     // thousands of failed $100/month attempts from a very large, distributed set of IPs (so
     // IP-based blocking alone wasn't viable). Signed-in donors are left alone — they already
@@ -238,6 +239,7 @@ export async function POST(request: NextRequest) {
         recordTurnstileRefusal({ reason: turnstile.reason, headers: request.headers, currency: typeof requestedCurrency === "string" ? requestedCurrency : null });
         return NextResponse.json({ error: "Verification failed. Please reload the page and try again.", code: "TURNSTILE_FAILED" }, { status: 400 });
       }
+      robotCheckPassed = turnstile.confirmed === true;
     }
 
     const adAttribution = sanitizeDonationAttribution({
@@ -832,6 +834,9 @@ export async function POST(request: NextRequest) {
         return { donation: root, donations, subscription: subscriptions[0], subscriptions };
       }, { timeout: 30000 });
       await writeAuditLog({ actorId: donorId, actorName: donorName, actorRole: session?.user?.role ?? "DONOR", action: "DONATION_RECURRING_CHECKOUT_START", messageAr: "بدأ دفع سلة باشتراكات مستقلة لكل دورية", entityType: "Donation", entityId: result.donation.id, metadata: { amountUSD: donationTotalUsd, via: "cart_payment", provider: "ALBARAKA", cadences, donationIds: result.donations.map(row => row.id) }, stream: "SITE" });
+      /* What the payment step needs to decide between 2D and 3D. Awaited: it asks at once. */
+      if (paymentMethod === "CARD" && !session?.user?.id) await import("@/lib/site-security/payment-risk")
+        .then((m) => m.recordCheckoutSignals(result.donation.id, { robotCheckPassed, checkoutPass: body.checkoutPass })).catch(() => undefined);
       return NextResponse.json({ success: true, ...result });
     }
 
@@ -989,6 +994,9 @@ export async function POST(request: NextRequest) {
         stream: "SITE",
       });
 
+      /* What the payment step needs to decide between 2D and 3D. Awaited: it asks at once. */
+      if (paymentMethod === "CARD" && !session?.user?.id) await import("@/lib/site-security/payment-risk")
+        .then((m) => m.recordCheckoutSignals(result.donation.id, { robotCheckPassed, checkoutPass: body.checkoutPass })).catch(() => undefined);
       void import("@/lib/site-security/donation-guard").then((m) => m.recordDonationGuardAttempt(donationGuard, [result.donation?.id, result.oneTimeDonation?.id])).catch(() => undefined);
       return NextResponse.json({
         success: true,
@@ -1088,6 +1096,9 @@ export async function POST(request: NextRequest) {
       stream: "SITE",
     });
 
+    /* What the payment step needs to decide between 2D and 3D. Awaited: it asks at once. */
+    if (paymentMethod === "CARD" && !session?.user?.id) await import("@/lib/site-security/payment-risk")
+      .then((m) => m.recordCheckoutSignals(donationRow.id, { robotCheckPassed, checkoutPass: body.checkoutPass })).catch(() => undefined);
     void import("@/lib/site-security/donation-guard").then((m) => m.recordDonationGuardAttempt(donationGuard, [donationRow.id])).catch(() => undefined);
     return NextResponse.json({
       success: true,

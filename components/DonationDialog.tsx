@@ -81,6 +81,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { useSession } from "next-auth/react";
 import SearchablePhoneInput from "@/components/SearchablePhoneInput";
 import { TurnstileWidget, type TurnstileHandle } from "@/components/security/TurnstileWidget";
+import { takeCheckoutPass } from "@/lib/minbar/checkout-pass-client";
 import { useIpCountry } from "@/hooks/useIpCountry";
 
 type DonationType = "ONE_TIME" | "MONTHLY";
@@ -2010,7 +2011,7 @@ const DonationDialog = ({
         cardDetails: null,
         locale,
         attribution: getDonationAttributionPayload(),
-        ...(paymentMethod === "CARD" && useGuestCheckout && turnstileToken ? { turnstileToken } : {}),
+        ...(paymentMethod === "CARD" && useGuestCheckout && turnstileToken ? { turnstileToken, checkoutPass: takeCheckoutPass() } : {}),
         ...(useGuestCheckout && {
           guest: {
             firstName: guestFirstName.trim() || undefined,

@@ -5,6 +5,7 @@ import { PaymentCurrencyNotice } from "@/components/PaymentCurrencyNotice";
 import { SavedCardPicker } from "@/components/minbar/checkout/SavedCardPicker";
 import { rememberGuestDonationAccess } from "@/lib/donations/guest-access-client";
 import { TurnstileWidget, type TurnstileHandle } from "@/components/security/TurnstileWidget";
+import { takeCheckoutPass } from "@/lib/minbar/checkout-pass-client";
 
 import Image from "next/image";
 import { publicCampaignImage } from "@/lib/minbar/project-image-fallback";
@@ -522,7 +523,7 @@ const CartPaymentDialog = ({
         type: "ONE_TIME",
         paymentMethod,
         locale,
-        ...(paymentMethod === "CARD" && useGuestCheckout && turnstileToken ? { turnstileToken } : {}),
+        ...(paymentMethod === "CARD" && useGuestCheckout && turnstileToken ? { turnstileToken, checkoutPass: takeCheckoutPass() } : {}),
         ...(useGuestCheckout && {
           guest: {
             firstName:   guestFirstName.trim() || undefined,

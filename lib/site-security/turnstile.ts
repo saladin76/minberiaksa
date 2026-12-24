@@ -43,7 +43,8 @@ const FAIL_OPEN_CODES = new Set(["internal-error", "invalid-input-secret", "miss
 const MAX_TOKEN_LENGTH = 2048;
 
 export type TurnstileCheck =
-  | { ok: true }
+  /** `confirmed` only when Cloudflare itself answered "human"; a fail-open is let through without it. */
+  | { ok: true; confirmed?: true }
   | { ok: false; reason: "missing_token" | "invalid_token" };
 
 function secret(): string {
@@ -99,7 +100,7 @@ export async function verifyTurnstileToken(token: unknown, remoteIp?: string | n
       return { ok: false, reason: "invalid_token" };
     }
     const data = (await res.json().catch(() => null)) as { success?: boolean; "error-codes"?: unknown } | null;
-    if (data?.success === true) return { ok: true };
+    if (data?.success === true) return { ok: true, confirmed: true };
     if (data == null) {
       console.error("[turnstile] verification skipped (fail-open): unparsable siteverify body");
       return { ok: true };

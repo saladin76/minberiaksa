@@ -189,10 +189,21 @@ export async function POST(req: NextRequest) {
     let mode: "2D" | "3D";
     try { mode = albarakaCheckoutMode(body.securityMode, Boolean(plan), isMixedRecurringCheckout(donation.attribution), defaultMode); }
     catch { return NextResponse.json({ error: "Invalid payment verification mode", code: "INVALID_PAYMENT_MODE" }, { status: 400 }); }
-    /* While a card-testing run is under way a guest may not opt out of 3D Secure,
-       or the bot simply moves from recurring to one-time gifts. Fail-open. */
-    if (mode === "2D" && !session?.user?.id && isAlbarakaConfigured(albarakaConfig())
-      && await import("@/lib/site-security/card-attack").then((m) => m.cardAttackActive()).catch(() => false)) mode = "3D";
+    /* 2D for the ordinary donor, 3D for the suspicious one (owner, 2026-12-25; the
+       rules are in lib/site-security/payment-risk-policy.ts). Two payments can end up
+       in 2D: a plan's first charge, unless the page itself asked for 3D (Ramadan
+       does), and a guest's one-time gift that opted out of 3D. Any doubt, or any
+       failure of the check, means 3D. ALBARAKA_RECURRING_FIRST_MODE=3D puts every
+       plan's first charge back on 3D without a release. */
+    let riskReasons: string[] | null = null;
+    const planMayUse2D = Boolean(plan) && body.securityMode !== "3D" && plan?.frequency !== "RAMADAN"
+      && process.env.ALBARAKA_RECURRING_FIRST_MODE !== "3D" && isAlbarakaConfigured(albaraka2DConfig());
+    const guestOptedOut = !plan && mode === "2D" && !session?.user?.id && isAlbarakaConfigured(albarakaConfig());
+    if (planMayUse2D || guestOptedOut) {
+      riskReasons = await import("@/lib/site-security/payment-risk")
+        .then((m) => m.paymentRisk(req, donation, session?.user?.id ?? null)).catch(() => ["check_failed"]);
+      mode = riskReasons?.length ? "3D" : "2D";
+    }
     const cfg = mode === "3D" ? albarakaConfig() : albaraka2DConfig();
     if (!isAlbarakaConfigured(cfg)) return NextResponse.json({ error: "Albaraka is not configured on server" }, { status: 503 });
     if (plan) {
@@ -382,6 +393,7 @@ export async function POST(req: NextRequest) {
             currencyCode,
             transactionType,
             mode,
+            ...(riskReasons ? { riskReasons } : {}),
             createdAt: new Date().toISOString(),
           },
         } as Prisma.InputJsonValue,

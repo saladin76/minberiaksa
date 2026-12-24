@@ -30,16 +30,16 @@ function matches(row: Record<string, unknown>, filter: Record<string, unknown>):
   });
 }
 
-function fixture(options: { cardVerification?: boolean; fresh?: boolean; recurring?: boolean; mixed?: boolean; newCard?: boolean; unavailable3D?: boolean; attack?: boolean | "throw"; currency?: string; totalAmount?: number; outcome?: "approved" | "declined" | "transport" | "throw" | "authentication"; inquiry?: "approved" | "absent" | "unknown"; gate?: Promise<void>; settlementFails?: boolean } = {}) {
+function fixture(options: { cardVerification?: boolean; fresh?: boolean; recurring?: boolean; mixed?: boolean; newCard?: boolean; unavailable3D?: boolean; risk?: string[] | "throw"; frequency?: string; currency?: string; totalAmount?: number; outcome?: "approved" | "declined" | "transport" | "throw" | "authentication"; inquiry?: "approved" | "absent" | "unknown"; gate?: Promise<void>; settlementFails?: boolean } = {}) {
   const state: Record<string, unknown> = {
     id, donorId: "222222222222222222222222", status: "PAID", paidAt: null, accessToken: "test-guest-token",
     currency: options.currency ?? "USD", totalAmount: options.totalAmount ?? 25, locale: "ar", provider: "ALBARAKA",
     providerOrderId: options.fresh ? null : order, providerTxnResult: options.fresh ? null : "Processing",
     providerRaw: options.fresh ? null : { albarakaRequest: { orderId: order, amount: 125000, currencyCode: "TL", transactionType: "Sale", mode: "3D" } },
     attribution: options.mixed ? { one_time_principal: 10, recurring_principal: 5 } : null,
-    subscription: options.recurring ? { id: "333333333333333333333333", provider: "ALBARAKA", frequency: "DAILY", paymentCardId: options.newCard ? null : "444444444444444444444444" } : null,
+    subscription: options.recurring ? { id: "333333333333333333333333", provider: "ALBARAKA", frequency: options.frequency ?? "DAILY", paymentCardId: options.newCard ? null : "444444444444444444444444" } : null,
   };
-  const calls = { rateReads: 0, cardVerifications: 0, sales: 0, mutations: 0, settles: 0, failures: 0, failureCode: "", cards: 0, storedCards: [] as Record<string, unknown>[], saleBodies: [] as Record<string, unknown>[], terminals: [] as string[] };
+  const calls = { riskChecks: 0, rateReads: 0, cardVerifications: 0, sales: 0, mutations: 0, settles: 0, failures: 0, failureCode: "", cards: 0, storedCards: [] as Record<string, unknown>[], saleBodies: [] as Record<string, unknown>[], terminals: [] as string[] };
   const prisma = {
     donation: {
       async findUnique() { return structuredClone(state); },
@@ -85,7 +85,7 @@ function fixture(options: { cardVerification?: boolean; fresh?: boolean; recurri
     "@/lib/minbar/routes": { miaPath },
     "@/lib/donations/access-token": { withDonationToken: (path: string, token: string | null) => path + (token ? "?t=" + token : "") },
     "@/lib/payment-gateway": { parseMainGateway: (value: string) => value },
-    "@/lib/site-security/card-attack": { cardAttackActive: async () => { if (options.attack === "throw") throw new Error("down"); return options.attack === true; } },
+    "@/lib/site-security/payment-risk": { paymentRisk: async () => { calls.riskChecks++; if (options.risk === "throw") throw new Error("down"); return options.risk ?? []; } },
     "@/lib/security/card-attempts": { checkCardAttempt: async () => ({ ok: true }) },
     "@/lib/exchange/convert": { normalizeCurrencyCode: (currency: string) => currency },
     "@/lib/exchange/rates-service": { getUsdBaseRatesForServer: async () => { calls.rateReads++; return {USD:1,TRY:50}; }, convertAmountInCurrencyToTry, convertAmountInCurrencyToUsd },
@@ -167,20 +167,33 @@ test("2D initiation (explicit opt-out) preserves the existing terminal, sale con
   assert.equal(body.MACParams, bank.ALBARAKA_NON_SECURE_MAC_PARAMS); assert.equal(body.CurrencyCode, "TL"); assert.equal(String(body.Amount), "125000");
 });
 
-for (const mode of [undefined, "2D", "3D"]) test(`a plan's first payment always goes to the bank's 3D page (client asked for ${String(mode)})`, async () => {
-  const f = fixture({ fresh: true, recurring: true }); const response = await f.initiate(mode); const form = await response.json();
-  assert.equal(response.status, 200); assert.equal(form.actionUrl, cfg.tdsUrl);
-  assert.equal(form.fields.TerminalNo, cfg.terminalNo); assert.equal(form.fields.MacNew, bank.albarakaFormMac(form.fields, cfg.encKey));
-  assert.equal(f.calls.sales, 0, "nothing may be charged before the cardholder authenticates"); assert.equal(f.calls.settles, 0);
+for (const mode of [undefined, "2D"]) test(`an ordinary donor's plan starts in 2D (client sent ${String(mode)})`, async () => {
+  const f = fixture({ fresh: true, recurring: true }); const body = await (await f.initiate(mode)).json();
+  assert.equal(body.paid, true); assert.equal(f.calls.sales, 1); assert.equal(f.calls.terminals[0], twoCfg.terminalNo);
+  assert.deepEqual((f.state.providerRaw as { albarakaRequest: { riskReasons: string[] } }).albarakaRequest.riskReasons, []);
 });
 
-test("during a card-testing run a guest's one-time 2D request is moved to 3D; otherwise, or if the check fails, the opt-out stands", async () => {
-  const raised = fixture({ fresh: true, attack: true }); const form = await (await raised.initiate("2D")).json();
-  assert.equal(form.actionUrl, cfg.tdsUrl); assert.equal(raised.calls.sales, 0);
-  const noSecure = fixture({ fresh: true, attack: true, unavailable3D: true }); await noSecure.initiate("2D");
-  assert.equal(noSecure.calls.sales, 1, "without a 3D terminal the donation still goes through");
+for (const [name, options, mode] of [
+  ["a suspicious order", { risk: ["unfamiliar_country"] }, undefined],
+  ["a failed risk check", { risk: "throw" }, "2D"],
+  ["a page that asks for 3D itself", {}, "3D"],
+  ["a Ramadan plan", { frequency: "RAMADAN" }, "2D"],
+] as const) test(`a plan's first payment goes to the bank's 3D page and is not charged before it: ${name}`, async () => {
+  const f = fixture({ fresh: true, recurring: true, ...options, risk: "risk" in options ? options.risk as string[] | "throw" : undefined });
+  const form = await (await f.initiate(mode)).json();
+  assert.equal(form.actionUrl, cfg.tdsUrl); assert.equal(form.fields.MacNew, bank.albarakaFormMac(form.fields, cfg.encKey));
+  assert.equal(f.calls.sales, 0); assert.equal(f.calls.settles, 0);
+});
+
+test("a guest's one-time 2D choice stands when nothing is suspicious, and moves to 3D otherwise", async () => {
   const calm = fixture({ fresh: true }); await calm.initiate("2D"); assert.equal(calm.calls.sales, 1);
-  const broken = fixture({ fresh: true, attack: "throw" }); await broken.initiate("2D"); assert.equal(broken.calls.sales, 1);
+  for (const risk of [["attack"], "throw"] as const) {
+    const f = fixture({ fresh: true, risk: risk as string[] | "throw" }); const form = await (await f.initiate("2D")).json();
+    assert.equal(form.actionUrl, cfg.tdsUrl); assert.equal(f.calls.sales, 0);
+  }
+  const noSecure = fixture({ fresh: true, risk: ["attack"], unavailable3D: true }); await noSecure.initiate("2D");
+  assert.equal(noSecure.calls.sales, 1, "without a 3D terminal the donation still goes through");
+  const secure = fixture({ fresh: true }); await secure.initiate("3D"); assert.equal(secure.calls.riskChecks, 0, "3D needs no check");
 });
 
 test("an invalid mode is rejected before claims or provider calls", async () => {
@@ -257,7 +270,7 @@ test("malformed card authentication nonce never falls through to a valid donatio
 });
 
 test("a mixed lira checkout authenticates once, stores the card without a CVC, and captures only after the bank's answer", async () => {
-  const f = fixture({ fresh: true, recurring: true, mixed: true, newCard: true, currency: "TRY", totalAmount: 15 });
+  const f = fixture({ fresh: true, recurring: true, mixed: true, newCard: true, currency: "TRY", totalAmount: 15, risk: ["lookalikes"] });
   const response = await f.initiate("2D"), form = await response.json();
   assert.equal(response.status, 200); assert.equal(form.actionUrl, cfg.tdsUrl);
   assert.equal(f.calls.sales, 0); assert.equal(f.calls.cards, 1); assert.equal(f.calls.storedCards[0].cvc, "");
@@ -269,8 +282,8 @@ test("a mixed lira checkout authenticates once, stores the card without a CVC, a
   assert.equal((await f.initiate("2D")).status, 400); assert.equal(f.calls.sales, 1);
 });
 
-test("a plan is refused, never charged in 2D, when the 3D terminal is missing", async () => {
-  const f = fixture({ fresh: true, recurring: true, unavailable3D: true });
+test("a suspicious plan is refused, never charged in 2D, when the 3D terminal is missing", async () => {
+  const f = fixture({ fresh: true, recurring: true, unavailable3D: true, risk: ["attack"] });
   assert.equal((await f.initiate("2D")).status, 503); assert.equal(f.calls.sales, 0); assert.equal(f.calls.mutations, 0);
 });
 
