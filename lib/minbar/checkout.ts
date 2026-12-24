@@ -83,6 +83,8 @@ export interface CreateDonationInput {
    * its widget produced. Single-use: a retry needs a fresh one.
    */
   turnstileToken?: string | null;
+  /** Signed single-use pass from `/api/checkout/pass`; without it the payment uses 3D Secure. */
+  checkoutPass?: string | null;
   /**
    * Bank transfer only: the published account the donor was shown and the
    * currency of the IBAN they picked, so the finance review knows where to
@@ -322,6 +324,7 @@ export async function createDonation(input: CreateDonationInput): Promise<Create
       locale: input.locale,
       ...(input.referralCode ? { referralCode: input.referralCode } : {}),
       ...(input.turnstileToken ? { turnstileToken: input.turnstileToken } : {}),
+      ...(input.checkoutPass ? { checkoutPass: input.checkoutPass } : {}),
       ...(input.method === "BANK_TRANSFER" && input.bank
         ? { bankSlug: input.bank.slug, bankCurrency: input.bank.currency }
         : {}),

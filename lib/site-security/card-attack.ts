@@ -1,7 +1,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { ATTACK_HOLD_MS, ATTACK_WINDOW_MS, attackDonorThreshold, cardAttackUntil } from "./card-attack-policy";
+import { ATTACK_HOLD_MS, ATTACK_WINDOW_MS, attackDonorThreshold, cardAttackUntil, type CardFailure } from "./card-attack-policy";
 
 /**
  * Whether a card-testing run is under way. While it is:
@@ -18,18 +18,32 @@ const CACHE_MS = 5000;
 const READ_TIMEOUT_MS = 1000;
 let cached: { expires: number; until: number | null } | null = null;
 
+/**
+ * Cards the bank refused. Some are not FAILED: a 2D refusal that asks for
+ * authentication is moved to 3D and stays open, and a bot walks away from that
+ * page. Those count too, until they are paid.
+ */
+async function refusedCards(since: Date): Promise<CardFailure[]> {
+  const select = { donorId: true, createdAt: true, billingReason: true, providerTxnType: true } as const;
+  const [failed, open] = await Promise.all([
+    prisma.donation.findMany({ where: { status: "FAILED", paymentMethod: "CARD", createdAt: { gte: since } }, select, orderBy: { createdAt: "desc" }, take: 1000 }),
+    prisma.donation.findMany({ where: { status: "PAID", provider: "ALBARAKA", providerTxnResult: "Processing", createdAt: { gte: since } }, select: { ...select, paidAt: true, providerRaw: true }, orderBy: { createdAt: "desc" }, take: 1000 }),
+  ]);
+  return [...failed, ...open.filter((row) => !row.paidAt && Boolean((row.providerRaw as { authenticationRecovery?: unknown } | null)?.authenticationRecovery))];
+}
+
 export async function cardAttackActive(): Promise<boolean> {
+  return (await cardAttackState()) === true;
+}
+
+/** The same answer, with `null` for "could not find out", for callers that must not read that as calm. */
+export async function cardAttackState(): Promise<boolean | null> {
   const now = Date.now();
   if (cached && cached.expires > now) return cached.until !== null && cached.until > now;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const failures = await Promise.race([
-      prisma.donation.findMany({
-        where: { status: "FAILED", paymentMethod: "CARD", createdAt: { gte: new Date(now - ATTACK_HOLD_MS - ATTACK_WINDOW_MS) } },
-        select: { donorId: true, createdAt: true, billingReason: true, providerTxnType: true },
-        orderBy: { createdAt: "desc" },
-        take: 1000,
-      }),
+      refusedCards(new Date(now - ATTACK_HOLD_MS - ATTACK_WINDOW_MS)),
       new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("CARD_ATTACK_READ_TIMEOUT")), READ_TIMEOUT_MS); }),
     ]);
     const until = cardAttackUntil(failures, now, attackDonorThreshold(process.env.CARD_ATTACK_DISTINCT_DONORS));
@@ -37,8 +51,8 @@ export async function cardAttackActive(): Promise<boolean> {
     if (until !== null) void alertOnce(now, until);
     return until !== null;
   } catch (error) {
-    console.error("[card-attack] check skipped (fail-open):", error instanceof Error ? error.message : "unknown");
-    return false;
+    console.error("[card-attack] state unknown:", error instanceof Error ? error.message : "unknown");
+    return null;
   } finally {
     clearTimeout(timer);
   }

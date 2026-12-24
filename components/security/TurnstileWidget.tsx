@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { prepareCheckoutPass } from "@/lib/minbar/checkout-pass-client";
 
 /**
  * Cloudflare Turnstile (Managed mode), used only to keep the card-testing bot
@@ -92,6 +93,7 @@ export const TurnstileWidget = forwardRef<TurnstileHandle, { onToken: (token: st
 
   useEffect(() => {
     if (!siteKey || !containerRef.current) return;
+    prepareCheckoutPass();
     let cancelled = false;
     loadTurnstileScript()
       .then(() => {

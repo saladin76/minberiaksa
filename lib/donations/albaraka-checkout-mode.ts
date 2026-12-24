@@ -13,6 +13,10 @@ export type AlbarakaCheckoutMode = "2D" | "3D";
  * reached the bank with no authentication. Later instalments never pass through
  * here: the scheduler (`albaraka-recurring.ts`) charges them in 2D as before.
  *
+ * 2026-12-25 (owner decision): "3D" here is the starting point for a plan, not
+ * the last word. `/api/albaraka/3d/initiate` lowers it to 2D for a donor whose
+ * every risk signal is clean (`lib/site-security/payment-risk-policy.ts`).
+ *
  * 2026-12-14: the one-time default itself ("3D" above) is now an admin
  * setting (GlobalSettings.albarakaDefaultVerificationMode, dashboard →
  * General → Payment gateways), passed in as `defaultMode` by the caller.

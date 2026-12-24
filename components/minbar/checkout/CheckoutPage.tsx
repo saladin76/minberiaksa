@@ -6,6 +6,7 @@ import { usePaymentRouting } from "@/hooks/usePaymentRouting";
 import { PaymentCurrencyNotice } from "@/components/PaymentCurrencyNotice";
 import { SavedCardPicker } from "./SavedCardPicker";
 import { AlbarakaVerificationChoice } from "./AlbarakaVerificationChoice";
+import { takeCheckoutPass } from "@/lib/minbar/checkout-pass-client";
 import type { AlbarakaCheckoutMode } from "@/lib/donations/albaraka-checkout-mode";
 
 import { useQuietFloatingButtons } from "@/hooks/useQuietFloatingButtons";
@@ -134,7 +135,7 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
   const [method, setMethod] = useState<PaymentMethod>("card");
   // 2026-12-13: one-time Albaraka donations now default to 3D Secure (owner
   // decision); the donor can still opt out to 2D via AlbarakaVerificationChoice.
-  // Recurring plans are untouched  see albarakaSecurityMode below, still "2D".
+  // Recurring plans: the server decides, see albarakaSecurityMode below.
   const [verificationMode, setVerificationMode] = useState<AlbarakaCheckoutMode>("3D");
   const [firstName, setFirstName] = useState(donor?.firstName ?? "");
   const [lastName, setLastName] = useState(donor?.lastName ?? "");
@@ -288,9 +289,8 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
      so what is previewed here is what is sent. */
   const orderTypeForCart = orderType(items);
   const planFrequency = frequencyOfOrderType(orderTypeForCart);
-  /* A plan's first payment is always 3D Secure; its renewals are 2D (owner, 2026-12-24).
-     The server decides this itself, so this only keeps the label honest. */
-  const albarakaSecurityMode = planFrequency ? "3D" : verificationMode || "2D";
+  /* For a plan the server chooses 2D or 3D from its own signals, so nothing is asked for here. */
+  const albarakaSecurityMode = planFrequency ? undefined : verificationMode || "2D";
   useEffect(() => { if (planFrequency) setMethod("card"); }, [planFrequency]);
 
   /* When the plan will charge  shown before the donor confirms, computed
@@ -529,7 +529,7 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
         teamSupportLocal: teamSupportCharged > 0 ? teamSupportLocal : undefined,
         teamSupportRecurring: teamRecurring,
         referralCode: readReferralCode(),
-        ...(method === "card" && !signedIn ? { turnstileToken } : {}),
+        ...(method === "card" && !signedIn ? { turnstileToken, checkoutPass: turnstileToken ? takeCheckoutPass() : null } : {}),
         bank:
           method === "bank" && selectedBank
             ? { slug: selectedBank.id, currency: chosenBankCurrency ?? currency }
@@ -1099,7 +1099,7 @@ export default function CheckoutPage({ projects, projectAliases, categories, ban
               <div className="flex justify-between gap-3 border-t pt-3 text-lg font-bold"><span>{tCart("totalForCurrency", { currency })}</span><b dir="ltr">{pricingReady ? money.formatLocal(payableDisplayTotal, { maximumFractionDigits: 2 }) : tSystem("processing")}</b></div>
             </section>
             {method === "card" && (currency === "USD" || inLocal) ? <PaymentCurrencyNotice gateway={gateway} currency={currency} amount={payableDisplayTotal} phone={phone} /> : null}
-            {requiresVerificationChoice ? <AlbarakaVerificationChoice value={verificationMode} onChange={(next) => { verificationModeDirty.current = true; setVerificationMode(next); }} disabled={submitting} invalid={!verificationMode && error === t("verificationRequired")} /> : method === "card" && (gateway === "PAYFOR" || (gateway === "ALBARAKA" && planFrequency)) ? <AlbarakaVerificationChoice value={gateway === "PAYFOR" ? "3D" : albarakaSecurityMode} onChange={() => {}} fixed /> : null}
+            {requiresVerificationChoice ? <AlbarakaVerificationChoice value={verificationMode} onChange={(next) => { verificationModeDirty.current = true; setVerificationMode(next); }} disabled={submitting} invalid={!verificationMode && error === t("verificationRequired")} /> : method === "card" && gateway === "PAYFOR" ? <AlbarakaVerificationChoice value="3D" onChange={() => {}} fixed /> : null}
 
             {belowMinimum ? (
               <div role="alert" style={{ display: "grid", gap: 6, fontSize: 13, lineHeight: 1.7, fontWeight: 800, color: "var(--red)", padding: "10px 12px", background: "rgba(169,52,40,.06)", border: "1px solid rgba(169,52,40,.3)", borderRadius: 8 }}>

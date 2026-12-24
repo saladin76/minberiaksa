@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import ts from "typescript";
+import * as policy from "../../lib/site-security/card-attack-policy";
 import { ATTACK_HOLD_MS, attackDonorThreshold, cardAttackUntil, type CardFailure } from "../../lib/site-security/card-attack-policy";
 import { hasVisitIdentifier } from "../../lib/site-security/visit-identifier";
 
@@ -52,4 +55,26 @@ test("both checkout routes refuse a guest card order without it, before any dono
     assert.ok(gate < source.indexOf("resolveGuestDonor(", gate), path);
     assert.ok(gate < source.indexOf("donation.create(", gate), path);
   }
+});
+
+/** The real server module; `open` rows are orders still waiting on the bank's 3D page. */
+async function state(failed: number, open: Array<{ moved: boolean; paid?: boolean }>, down = false) {
+  const code = ts.transpileModule(readFileSync("lib/site-security/card-attack.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const loaded = { exports: {} as { cardAttackState: () => Promise<boolean | null>; cardAttackActive: () => Promise<boolean> } };
+  const createdAt = new Date(Date.now() - 60_000);
+  const findMany = async ({ where }: { where: { status: string } }) => {
+    if (down) throw new Error("down");
+    return where.status === "FAILED" ? Array.from({ length: failed }, (_, i) => ({ donorId: `f${i}`, createdAt }))
+      : open.map((row, i) => ({ donorId: `o${i}`, createdAt, paidAt: row.paid ? createdAt : null, providerRaw: row.moved ? { authenticationRecovery: { from: "2D" } } : {} }));
+  };
+  const deps: Record<string, unknown> = { "server-only": {}, "@/lib/prisma": { prisma: { donation: { findMany }, $runCommandRaw: async () => ({ writeErrors: [{}] }) } }, "./card-attack-policy": policy };
+  vm.runInNewContext(code, { module: loaded, exports: loaded.exports, require: (name: string) => deps[name], process: { env: {} }, console: { error() {} }, setTimeout, clearTimeout, Date });
+  return [await loaded.exports.cardAttackState(), await loaded.exports.cardAttackActive()];
+}
+
+test("refusals moved to 3D and abandoned count as refusals; paid ones and ordinary 3D pages do not", async () => {
+  assert.deepEqual(await state(3, Array(3).fill({ moved: true })), [true, true]);
+  assert.deepEqual(await state(3, Array(3).fill({ moved: true, paid: true })), [false, false]);
+  assert.deepEqual(await state(3, Array(9).fill({ moved: false })), [false, false]);
+  assert.deepEqual(await state(0, [], true), [null, false], "a failed read is unknown, and refuses nobody");
 });

@@ -8,10 +8,10 @@ test("the basket is emptied only by a settled payment (paidAt), never by a new o
   assert.doesNotMatch(check, /details\.status === "PAID"/);
 });
 
-test("a 2D suspicion/policy decline moves a one-time donation to 3D once, after the bank confirms no sale", () => {
+test("a 2D suspicion/policy decline moves the payment, a plan's first one included, to 3D once, after the bank confirms no sale", () => {
   const route = fs.readFileSync("app/api/albaraka/3d/initiate/route.ts", "utf8");
-  assert.match(route, /const issuerSoftDecline = !plan && !askedAuthentication && \["59", "83", "82", "05"\]\.includes\(responseCode\);/);
-  assert.match(route, /if \(!plan && inquiry\.state !== "unknown" && isAlbarakaConfigured\(secureConfig\)\)/);
+  assert.match(route, /const issuerSoftDecline = !askedAuthentication && \["59", "83", "82", "05"\]\.includes\(responseCode\);/);
+  assert.match(route, /if \(inquiry\.state !== "unknown" && isAlbarakaConfigured\(secureConfig\)\)/);
   assert.match(route, /if \(inquiry\.state === "unknown" && askedAuthentication\)/);
   assert.match(route, /trigger: issuerSoftDecline \? "issuer-soft-decline" : "bank-requested"/);
 });
