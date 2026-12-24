@@ -271,15 +271,25 @@ export function Hero({ onPlayIntro }: { onPlayIntro: (embed: string) => void }) 
                 two read as a single run of text to crawlers and screen
                 readers  "…المرابطينحول المسجد…" (`DEPLOYED_VS_DESIGN_AUDIT.md`
                 § P2.2). The classes are unchanged, so the layout is. */}
-            <h1 className={`mia-hero-h1${locale === "ar" ? " mia-hero-h1--ar" : ""}`}>
-              <span className="mia-hero-title">
-                <AccentedTitle text={t("heroTitle")} accent={t("heroTitleAccent")} />
-              </span>
-            </h1>
-            <p className="mia-hero-sub" style={{ margin: 0 }}>
-              <span aria-hidden="true" className="mia-hero-sub-mark" />
-              {t("heroSubtitle")}
-            </p>
+            {/* This band is the most-tapped thing on the page: the mobile heat
+                map for /ar over 2,868 views put its hottest area right here,
+                while the donate button below it drew 3.4% of clicks. It reads
+                as a link already  the supporting line is gold, underscored by
+                the mark below and preceded by an arrow  and until now it was
+                plain text, so every one of those taps did nothing. It leads
+                where the page is for. The heading stays its own element inside
+                the link, so the document outline is unchanged. */}
+            <Link href={miaPath("projects", locale)} className="mia-hero-copy-link">
+              <h1 className={`mia-hero-h1${locale === "ar" ? " mia-hero-h1--ar" : ""}`}>
+                <span className="mia-hero-title">
+                  <AccentedTitle text={t("heroTitle")} accent={t("heroTitleAccent")} />
+                </span>
+              </h1>
+              <p className="mia-hero-sub" style={{ margin: 0 }}>
+                <span aria-hidden="true" className="mia-hero-sub-mark" />
+                {t("heroSubtitle")}
+              </p>
+            </Link>
 
             <p className="mia-hero-lead">{t("heroLead")}</p>
 
