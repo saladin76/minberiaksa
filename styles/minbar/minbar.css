@@ -1157,6 +1157,13 @@
 
 /* Subtitle: a short gold rule with a diamond tip leads into the line  the
    handoff's ornament, kept small enough to read as a mark, not a decoration. */
+/* The headline band is a link (see TopSections). It must look exactly as it
+   did as plain text: the gold of the supporting line and its mark are the
+   affordance, and adding an underline or a link colour on top would be louder
+   than the donate button sitting under it. Keyboard focus still shows. */
+.mia-scope .mia-hero-copy-link { display: block; color: inherit; text-decoration: none; }
+.mia-scope .mia-hero-copy-link:hover .mia-hero-sub { text-decoration: underline; text-underline-offset: 4px; }
+.mia-scope .mia-hero-copy-link:focus-visible { outline: 3px solid var(--gold); outline-offset: 6px; border-radius: 10px; }
 .mia-scope .mia-hero-sub { display: flex; align-items: center; gap: 12px; color: var(--gold-2); font-size: clamp(18px, 1.9vw, 29px); font-weight: 900; line-height: 1.3; }
 .mia-scope .mia-hero-sub-mark { position: relative; flex: 0 0 auto; width: 34px; height: 2px; background: linear-gradient(90deg, var(--gold), rgba(211,154,39,.25)); border-radius: 2px; }
 [dir="rtl"] .mia-scope .mia-hero-sub-mark { background: linear-gradient(270deg, var(--gold), rgba(211,154,39,.25)); }
