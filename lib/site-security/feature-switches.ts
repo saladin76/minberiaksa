@@ -103,9 +103,13 @@ export async function donationChannelRefusal(
     key = refusedBy(await readFeatureSwitches(), order);
     /* A card-testing run closes new recurring plans to guests for as long as it
        lasts (card-attack.ts). Same refusal as the switch: the donor sees "not
-       available right now", and signing in is still a way through. */
-    if (!key && order.recurring && !order.signedIn && order.paymentMethod.toUpperCase() === "CARD"
-      && await cardAttackActive()) key = "recurringDonations";
+       available right now", and signing in is still a way through. A one-time
+       gift is never refused or delayed here, but it still runs the check, so a
+       run made only of one-time 3D gifts reaches the owner's Telegram too. */
+    if (!key && !order.signedIn && order.paymentMethod.toUpperCase() === "CARD") {
+      const attack = cardAttackActive();
+      if (order.recurring && await attack) key = "recurringDonations";
+    }
   } catch {
     /* A fault in the gate leaves the channel open, exactly as a failed read
        does. Never refuse a donation because this code threw. */

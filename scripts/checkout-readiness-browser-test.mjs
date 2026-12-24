@@ -263,7 +263,7 @@ try {
  await page.locator("#albaraka-2d").uncheck();await page.locator(".pay-form button[type=submit]").click();await page.locator('#checkout-email[aria-invalid="true"]').waitFor();assert.equal(await page.evaluate(()=>document.activeElement.id),"checkout-email");checks++;await page.close();
  for(const frequency of ["daily","monthly","friday"]){
   const page=await browser.newPage();await page.route("https://**/*",route=>route.abort());await page.goto(origin+"/?lang=ar&frequency="+frequency);await page.locator("#checkout-cardNumber").waitFor();
-  assert.equal(await page.locator('input[name="albaraka-verification"]').count(),1,"recurring checkout explains its fixed 2D route");assert.equal(await page.locator("#albaraka-2d").isChecked(),true);assert.equal(await page.locator("#albaraka-2d").isDisabled(),true);checks++;await page.close();
+  assert.equal(await page.locator('input[name="albaraka-verification"]').count(),1,"recurring checkout explains its fixed 3D route");assert.equal(await page.locator("#albaraka-3d").isChecked(),true);assert.equal(await page.locator("#albaraka-3d").isDisabled(),true);checks++;await page.close();
  }
  // TRY keeps PayFor 3D; switching an OOS-enabled Albaraka checkout to 2D must collect the card locally.
  for (const query of ["lang=tr&currency=TRY&payfor=1", "lang=tr&oos=1"]) {
@@ -382,7 +382,7 @@ try {
   const dates={daily:"2026-11-01T06:30:00Z",friday:"2026-11-06T06:30:00Z",monthly:"2026-12-01T06:30:00Z"};
   const expected=new Intl.DateTimeFormat(lang,{dateStyle:"full",timeStyle:"short",timeZone:"Europe/Istanbul"}).format(new Date(dates[frequency]));
   assert.ok((await terms.textContent()).includes(expected));assert.equal(await terms.locator("span").count(),3);
-  assert.equal(orders,0);assert.equal(await page.locator("#albaraka-2d").isDisabled(),true);
+  assert.equal(orders,0);assert.equal(await page.locator("#albaraka-3d").isDisabled(),true);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:path.join(out,`${lang}-${width}-${frequency}-terms.png`),fullPage:true});checks+=5;await page.close();
  }

@@ -33,7 +33,7 @@ type Gate = {
 };
 
 /** Runs the real server module with the database replaced by `stored`. */
-function load(stored: Record<string, unknown> | null, options: { fail?: "throw" | "hang"; attack?: boolean } = {}): Gate {
+function load(stored: Record<string, unknown> | null, options: { fail?: "throw" | "hang"; attack?: boolean; onAttackCheck?: () => void } = {}): Gate {
   const loaded = { exports: {} as Gate };
   const code = ts.transpileModule(readFileSync("lib/site-security/feature-switches.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -63,7 +63,7 @@ function load(stored: Record<string, unknown> | null, options: { fail?: "throw" 
     "./feature-switches-policy": require("../../lib/site-security/feature-switches-policy"),
     "./feature-switches-texts": require("../../lib/site-security/feature-switches-texts"),
     "./emergency-texts": require("../../lib/site-security/emergency-texts"),
-    "./card-attack": { cardAttackActive: async () => options.attack === true },
+    "./card-attack": { cardAttackActive: async () => { options.onAttackCheck?.(); return options.attack === true; } },
   };
 
   new vm.Script(code).runInNewContext({
@@ -303,4 +303,14 @@ test("a card-testing run closes new recurring plans to guests, and to nobody els
     { paymentMethod: "CARD", recurring: false, signedIn: false },
     { paymentMethod: "PAYPAL", recurring: false, signedIn: false },
   ]) assert.equal(await donationChannelRefusal(request, order), null, JSON.stringify(order));
+});
+
+test("every guest card order runs the attack check, so a one-time-only run still raises the alert", async () => {
+  let checks = 0;
+  const { donationChannelRefusal } = load(null, { attack: true, onAttackCheck: () => { checks++; } });
+  assert.equal(await donationChannelRefusal(request, { paymentMethod: "CARD", recurring: false, signedIn: false }), null);
+  assert.equal(checks, 1);
+  await donationChannelRefusal(request, { paymentMethod: "CARD", recurring: false, signedIn: true });
+  await donationChannelRefusal(request, { paymentMethod: "BANK_TRANSFER", recurring: false, signedIn: false });
+  assert.equal(checks, 1);
 });
