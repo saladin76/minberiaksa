@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { paymentRoutingCountry } from "@/lib/donations/payment-routing-country";
-import { cardAttackActive } from "./card-attack";
+import { cardAttackState } from "./card-attack";
 import { PASS_MAX_AGE_MS, readCheckoutPass } from "./checkout-pass";
 import { TRUST_COOKIE, verifyTrustMark } from "./donation-trust";
 import { countLookalikes, riskReasons, type RiskReason } from "./payment-risk-policy";
@@ -62,7 +62,7 @@ export async function paymentRisk(request: NextRequest, order: RiskOrder, userId
       const provenBrowser = verifyTrustMark(request.cookies.get(TRUST_COOKIE)?.value, now, secret());
       const [settled, attack, signals, country, neighbours, decline] = await Promise.all([
         userId ? prisma.donation.findFirst({ where: { donorId: userId, status: "PAID", paidAt: { not: null } }, select: { id: true } }) : null,
-        cardAttackActive(),
+        cardAttackState().then((state) => { if (state === null) throw new Error("ATTACK_STATE_UNKNOWN"); return state; }),
         raw({ find: CHECKOUT_SIGNALS, filter: { _id: order.id }, limit: 1, maxTimeMS: 1000 }),
         paymentRoutingCountry(request.headers),
         prisma.donation.findMany({

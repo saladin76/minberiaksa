@@ -19,6 +19,11 @@ const READ_TIMEOUT_MS = 1000;
 let cached: { expires: number; until: number | null } | null = null;
 
 export async function cardAttackActive(): Promise<boolean> {
+  return (await cardAttackState()) === true;
+}
+
+/** The same answer, with `null` for "could not find out", for callers that must not read that as calm. */
+export async function cardAttackState(): Promise<boolean | null> {
   const now = Date.now();
   if (cached && cached.expires > now) return cached.until !== null && cached.until > now;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -37,8 +42,8 @@ export async function cardAttackActive(): Promise<boolean> {
     if (until !== null) void alertOnce(now, until);
     return until !== null;
   } catch (error) {
-    console.error("[card-attack] check skipped (fail-open):", error instanceof Error ? error.message : "unknown");
-    return false;
+    console.error("[card-attack] state unknown:", error instanceof Error ? error.message : "unknown");
+    return null;
   } finally {
     clearTimeout(timer);
   }
